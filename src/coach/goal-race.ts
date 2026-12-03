@@ -1,5 +1,6 @@
 import type { CoachConfig, DayType, Goal, PlannedSession, Sport, Step, WorkoutTemplate } from './types.ts'
 import { addDays, formatClock } from './dates.ts'
+import { pacedRaceDay, raceSharpener } from './race-pace.ts'
 import { breakLimit } from './breaks.ts'
 import { projectedRaceTime } from './feasibility.ts'
 import { formatDistance } from './format.ts'
@@ -28,9 +29,14 @@ export type GoalRacesAround = {
   readonly raceTomorrow: Goal | null
   /** A race the day after tomorrow, when the days before it are kept fresh. */
   readonly raceInTwoDays: Goal | null
+  /** A race three to five days out whose quality day becomes race pace. */
+  readonly raceSoon: { readonly goal: Goal; readonly daysOut: number } | null
 }
 
-const NONE: GoalRacesAround = { race: null, raceTomorrow: null, raceInTwoDays: null }
+const NONE: GoalRacesAround = { race: null, raceTomorrow: null, raceInTwoDays: null, raceSoon: null }
+
+/** From here on a quality day is race pace only: VO2max would still be in the legs on race day. */
+const SHARPEN_DAYS = [3, 4, 5]
 
 const raceOn = (config: CoachConfig, sports: readonly Sport[], date: string): Goal | null => {
   // A race on a declared break is not going to be run, so it shapes nothing.
@@ -44,10 +50,15 @@ const raceOn = (config: CoachConfig, sports: readonly Sport[], date: string): Go
 export const goalRacesAround = (config: CoachConfig, sports: readonly Sport[], date: string): GoalRacesAround => {
   if (breakLimit(config.breaks, date) !== null) return NONE
   const tapered = (goal: Goal | null): Goal | null => (goal !== null && tapers(goal) ? goal : null)
+  const raceSoon =
+    SHARPEN_DAYS.map((daysOut) => ({ goal: tapered(raceOn(config, sports, addDays(date, daysOut))), daysOut })).find(
+      (soon): soon is { goal: Goal; daysOut: number } => soon.goal !== null && raceSharpener(soon.goal, config) !== null,
+    ) ?? null
   return {
     race: raceOn(config, sports, date),
     raceTomorrow: tapered(raceOn(config, sports, addDays(date, 1))),
     raceInTwoDays: tapered(raceOn(config, sports, addDays(date, 2))),
+    raceSoon,
   }
 }
 
@@ -55,10 +66,11 @@ export const goalRacesAround = (config: CoachConfig, sports: readonly Sport[], d
  * Race day is a quality day whatever the plan had in mind: the race is the
  * session. The day before is easy in every sport, with short openers in the
  * race's own; two days before, no sport gets hard work. Without taper only the
- * race day itself is fixed — the athlete races out of full training.
+ * race day itself is fixed — the athlete races out of full training. Three to
+ * five days before a tapered race, a quality day stays one but is race pace.
  */
 export const aroundGoalRace = <D extends Decision>(decision: D, around: GoalRacesAround): D | Decision => {
-  const { race, raceTomorrow, raceInTwoDays } = around
+  const { race, raceTomorrow, raceInTwoDays, raceSoon } = around
   if (race) {
     return {
       dayType: 'KEY',
@@ -80,6 +92,12 @@ export const aroundGoalRace = <D extends Decision>(decision: D, around: GoalRace
       optional: false,
       easyOnly: true,
       reason: t`In zwei Tagen ${raceInTwoDays.label} — ab jetzt keine harte Einheit mehr, auch nicht in der anderen Sportart`,
+    }
+  }
+  if (raceSoon && decision.dayType === 'KEY') {
+    return {
+      ...decision,
+      reason: t`${raceSoon.goal.label} in ${raceSoon.daysOut} Tagen — statt VO2max kurz Renntempo: das Tempo einprägen, ohne müde zu werden`,
     }
   }
   return decision
@@ -126,3 +144,7 @@ export const goalRaceTemplate = (goal: Goal, config: CoachConfig): WorkoutTempla
 
 export const goalRaceSession = (goal: Goal, config: CoachConfig, date: string): PlannedSession =>
   buildSession(goalRaceTemplate(goal, config), config, t`${goal.label} — Wettkampftag.`, date)
+
+/** A paced run is the warm-up and the race plan; any other race is the race alone. */
+export const goalRaceDay = (goal: Goal, config: CoachConfig, date: string): readonly PlannedSession[] =>
+  pacedRaceDay(goal, config, date, t`${goal.label} — Wettkampftag.`) ?? [goalRaceSession(goal, config, date)]

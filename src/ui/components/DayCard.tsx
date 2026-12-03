@@ -33,6 +33,8 @@ type Props = {
   readonly coreAt?: number
   /** A plan for a new wish is on its way: what is shown is still the one before it. */
   readonly updating?: boolean
+  /** A race-day target was changed: the plan has to be rebuilt around it. */
+  readonly onPlanChanged?: () => void
   /** Today's controls; another day has no wish to change. */
   readonly children?: ReactNode
 }
@@ -53,6 +55,7 @@ export const DayCard = ({
   minutesToday,
   coreAt,
   updating = false,
+  onPlanChanged,
   children,
 }: Props) => {
   const trained = day.completed.length > 0
@@ -168,6 +171,7 @@ export const DayCard = ({
             coreAt={coreAt}
             titled={trained}
             onTier={(tier) => setTiers((previous) => ({ ...previous, [cardKey(session)]: tier }))}
+            onPlanChanged={onPlanChanged}
           />
         </div>
       ))}

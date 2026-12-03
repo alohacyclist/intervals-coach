@@ -259,6 +259,9 @@ const validateGoal = (raw: unknown, index: number, issues: string[]): Goal => {
     ...(isIsoDate(goal['targetDate']) ? { targetDate: goal['targetDate'] } : {}),
     priority: goal['priority'] === 'B' ? 'B' : 'A',
     ...(goal['taper'] === false ? { taper: false } : {}),
+    ...(goal['kind'] === 'raceTime' && positive(goal['raceDayTargetSec'])
+      ? { raceDayTargetSec: Math.round(Number(goal['raceDayTargetSec'])) }
+      : {}),
   }
 }
 

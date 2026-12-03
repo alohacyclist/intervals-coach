@@ -127,6 +127,8 @@ export type Goal = {
    * of its own, the two days before the race stay easy in every sport.
    */
   readonly taper?: boolean
+  /** A race goal's target for race day, set right before the start; absent means the goal time. */
+  readonly raceDayTargetSec?: number
 }
 
 /** Why training is on hold. Each kind recovers differently — see coach/breaks.ts. */
@@ -592,6 +594,21 @@ export type PlannedSession = {
   /** The same session at each configured time budget, shortest first. */
   readonly variants: readonly SessionVariant[]
   readonly race?: RaceDetails
+  /** The plan of a race goal's race day, with what the threshold says about its target. */
+  readonly racePlan?: RacePlanDetails
+}
+
+export type RaceVerdict = 'ambitious' | 'fitting' | 'conservative'
+
+export type RacePlanDetails = {
+  readonly goalId: string
+  readonly distanceKm: number
+  readonly targetSec: number
+  readonly goalSec: number
+  readonly lastSec: number
+  /** From the threshold; null without a pace threshold. */
+  readonly projectedSec: number | null
+  readonly verdict: RaceVerdict | null
 }
 
 export type RaceDetails = {

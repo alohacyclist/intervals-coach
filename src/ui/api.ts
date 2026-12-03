@@ -121,6 +121,10 @@ export const putConfig = (config: CoachConfig): Promise<CoachConfig> =>
 export const chooseLevel = (family: string, level: number | null): Promise<CoachConfig> =>
   request<CoachConfig>('/api/level', { method: 'PUT', body: JSON.stringify({ family, level }) })
 
+/** Sets a race goal's target for race day; null goes back to the goal time. */
+export const putRaceTarget = (goalId: string, targetSec: number | null): Promise<CoachConfig> =>
+  request<CoachConfig>('/api/race-target', { method: 'PUT', body: JSON.stringify({ goalId, targetSec }) })
+
 export const fetchZwiftRoutes = (): Promise<readonly ZwiftRoute[]> =>
   request<readonly ZwiftRoute[]>('/api/zwift-routes')
 
