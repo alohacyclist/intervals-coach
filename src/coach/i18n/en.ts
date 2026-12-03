@@ -1188,6 +1188,7 @@ export const EN: Readonly<Record<string, string>> = {
   "Der Demo-Betrieb läuft ohne Zugang zu echten Konten. Bitte entfernen: {0}.":
     "The demo runs without access to real accounts. Please remove: {0}.",
   "Nicht konfiguriert: DEMO_PASSWORD fehlt.": "Not configured: DEMO_PASSWORD is missing.",
+  "DEMO_TODAY ist kein Datum der Form JJJJ-MM-TT: {0}.": "DEMO_TODAY is not a date of the form YYYY-MM-DD: {0}.",
   "Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen.":
     "Too many failed attempts. Please try again in 15 minutes.",
   "Passwort falsch": "Wrong password",

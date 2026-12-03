@@ -7,6 +7,12 @@ import { defineConfig } from '@playwright/test'
  */
 const PORT = 8799
 export const DEMO_PASSWORD = 'e2e-password'
+/**
+ * The demo is laid out around today, and some days have no interval core (an easy day),
+ * so the second time slider would be missing. A fixed key day keeps the tests from
+ * depending on the date they run on.
+ */
+const DEMO_TODAY = '2026-12-02'
 
 export default defineConfig({
   testDir: 'e2e',
@@ -21,7 +27,7 @@ export default defineConfig({
     launchOptions: process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {},
   },
   webServer: {
-    command: `npm run build && npx wrangler dev --env demo --port ${PORT} --var DEMO_PASSWORD:${DEMO_PASSWORD}`,
+    command: `npm run build && npx wrangler dev --env demo --port ${PORT} --var DEMO_PASSWORD:${DEMO_PASSWORD} --var DEMO_TODAY:${DEMO_TODAY}`,
     url: `http://localhost:${PORT}/api/me`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
