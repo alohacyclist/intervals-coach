@@ -30,6 +30,10 @@ export const usualVariant = (session: PlannedSession) =>
   session.variants.find((variant) => variant.tier === 'normal') ??
   session.variants[session.variants.length - 1]
 
+/** Race day of a paced run: warm-up and race plan are run one after the other, not chosen between. */
+export const runsTogether = (day: PlannedDay): boolean =>
+  day.options.length > 1 && day.options.every((option) => option.template.occasion === 'race')
+
 const PAST_NOTE: Readonly<Record<AdherenceDay['status'], string>> = {
   done: '✓',
   race: t('⚑ Rennen'),
@@ -85,6 +89,16 @@ export const planRow = (day: PlannedDay): LineRow => {
   }
   if (day.recommended === 'REST') {
     return { ...base, mark: 'rest', sport: null, title: t('Ruhetag'), load: null, note: '' }
+  }
+  if (runsTogether(day)) {
+    return {
+      ...base,
+      mark: 'key',
+      sport: day.options[0]!.sport,
+      title: day.options.map((option) => option.template.name).join(' + '),
+      load: day.options.reduce((sum, option) => sum + option.template.load, 0),
+      note: `${day.options.reduce((sum, option) => sum + option.template.minutes, 0)} min`,
+    }
   }
   const pick = day.options.find((option) => option.sport === day.recommended)
   if (!pick) return { ...base, mark: 'rest', sport: null, title: t('Kein Vorschlag'), load: null, note: '' }
