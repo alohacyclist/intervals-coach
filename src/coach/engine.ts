@@ -32,7 +32,8 @@ import { findTemplate, flattenBlocks, intensityClass, isPreferredSport, strength
 import { buildSession } from './session.ts'
 import { BASE_LOAD_PER_HOUR, MIN_SAVING_MINUTES } from './variant.ts'
 import { aroundRace, raceSession, racesAround, withRace } from './race-day.ts'
-import { aroundGoalRace, goalRaceSession, goalRacesAround } from './goal-race.ts'
+import { aroundGoalRace, goalRaceDay, goalRacesAround } from './goal-race.ts'
+import { raceSharpener } from './race-pace.ts'
 import { locale, t } from './lang.ts'
 
 /** The openers the day before a race, in the race's own sport. */
@@ -1003,19 +1004,23 @@ export const planDays = (
       const eveSport: Sport | null = goalAround.raceTomorrow?.sport ?? (around.raceTomorrow ? 'Ride' : null)
       const openers =
         eveSport !== null && dayType === 'EASY' ? findTemplate(OPENERS[eveSport] ?? '') : undefined
+      // A few days out a quality day is race pace in the race's sport, whatever the rotation had due.
+      const sharpener = dayType === 'KEY' && goalAround.raceSoon ? raceSharpener(goalAround.raceSoon.goal, config) : null
       // On race day the race is the plan; the day before, the openers are.
       const recommended: Sport | 'REST' = goalAround.race
         ? goalAround.race.sport
         : (around.race && dayType === 'KEY') || openers
           ? (openers?.sport ?? 'Ride')
-          : chooseRecommended(dayType, simulation, config, date, sports)
+          : sharpener
+            ? sharpener.sport
+            : chooseRecommended(dayType, simulation, config, date, sports)
 
       // A quality day is the only slot a maximal test can have, and the plan
       // takes it rather than waiting for the athlete to volunteer. Every sport
       // that is due gets its own, because which one to test is the athlete's
       // choice exactly as which one to train is.
       const testable =
-        dayType === 'KEY' && simulation.daysSinceTest >= TEST_SPACING_DAYS && !raceDay && !raceEve
+        dayType === 'KEY' && simulation.daysSinceTest >= TEST_SPACING_DAYS && !raceDay && !raceEve && !sharpener
 
       // While the legs recover, a quality day's run is a light one — unless running
       // is all there is, which on a quality day means the athlete asked for it.
@@ -1044,6 +1049,8 @@ export const planDays = (
           if (template) return buildSession(template, config, test.reason, date)
         }
         if (openers && sport === openers.sport) return buildSession(openers, config, decision.reason, date)
+        // Three short kilometres at race pace: light enough even for legs still recovering.
+        if (sharpener && sport === sharpener.sport) return buildSession(sharpener, config, decision.reason, date)
         const goalKind = goalForSport(config.goals, sport, date)?.kind
         // Legs held back from a hard run may still run longer: what is added is easy.
         const stretchTo = extra.ceilings[sport]
@@ -1086,7 +1093,7 @@ export const planDays = (
       // A race the athlete set as a goal is the one session of its day; a league
       // race keeps its alternative, since whether to ride it is decided on the day.
       const options = goalAround.race
-        ? [goalRaceSession(goalAround.race, config, date)]
+        ? goalRaceDay(goalAround.race, config, date)
         : withRace(
             regular,
             around.race ? raceSession(around.race, state, config, dayType) : null,

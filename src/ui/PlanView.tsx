@@ -214,6 +214,7 @@ export const PlanView = ({ me, onNeedsOnboarding }: Props) => {
               outlook={index >= SHORT_HORIZON}
               strengthDone={config?.strengthLog.includes(day.date) ?? false}
               onStrengthLogged={() => void load()}
+              onPlanChanged={() => void load()}
               destinations={destinationLabels}
               scheduled={plan.scheduled.filter((entry) => entry.date === day.date)}
               intent={shownWish.intent}

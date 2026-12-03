@@ -50,14 +50,14 @@ describe('the days around a race goal', () => {
   // Wednesday today, the race on Saturday.
   const saturday = nikolauslauf({ targetDate: '2026-09-05' })
 
-  it('is raced on its day, and the race is the only session', () => {
+  it('is raced on its day: the warm-up, then the race plan', () => {
     const days = planDays(rested, withGoals(saturday), 4)
     const race = days[3]!
     expect(race.date).toBe('2026-09-05')
     expect(race.dayType).toBe('KEY')
     expect(race.recommended).toBe('Run')
-    expect(race.options.map((option) => option.template.id)).toEqual(['goal-race'])
-    expect(race.options[0]!.template.minutes).toBeGreaterThan(50)
+    expect(race.options.map((option) => option.template.id)).toEqual(['run-race-warmup', 'run-race-plan-2279'])
+    expect(race.options[1]!.template.minutes).toBe(38)
     expect(race.strength).toBeNull()
   })
 
@@ -76,7 +76,7 @@ describe('the days around a race goal', () => {
 
   it('without taper fixes the race day alone', () => {
     const days = planDays(rested, withGoals({ ...saturday, taper: false }), 4)
-    expect(days[3]!.options.map((option) => option.template.id)).toEqual(['goal-race'])
+    expect(days[3]!.options.map((option) => option.template.id)).toEqual(['run-race-warmup', 'run-race-plan-2279'])
     expect(days[2]!.options.map((option) => option.template.id)).not.toContain('run-race-openers')
     expect(days[2]!.options.map((option) => option.reason).join(' ')).not.toContain('Nikolauslauf')
   })

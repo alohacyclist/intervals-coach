@@ -62,6 +62,8 @@ const ACTIVITY_ID = /^[A-Za-z0-9_-]{1,40}$/
 export const DEFAULT_TIMEZONE = 'Europe/Berlin'
 /** Longer than this is not a break any more, it is a different training year. */
 const MAX_BREAK_DAYS = 120
+/** A race-day target beyond a day is a typo, not a race. */
+const MAX_RACE_SEC = 24 * 3600
 const ACTIVITY_HISTORY_DAYS = 180
 const WELLNESS_HISTORY_DAYS = 60
 const ADHERENCE_DAYS = 7
@@ -611,6 +613,22 @@ export const createApiRoutes = (resolve: DepsResolver): Hono => {
   /** Every rideable Zwift route, for entering a league round. Not athlete data. */
   app.get('/api/zwift-routes', (context) => context.json(ZWIFT_ROUTES))
 
+  /** The race-day target of a race goal; null goes back to the goal time. */
+  app.put('/api/race-target', async (context) => {
+    const { store } = await resolve(context)
+    const { goalId, targetSec } = (await context.req.json()) as { goalId?: unknown; targetSec?: unknown }
+    if (targetSec !== null && !(typeof targetSec === 'number' && targetSec > 0 && targetSec < MAX_RACE_SEC)) {
+      return context.json({ error: t('targetSec muss eine Zeit in Sekunden oder null sein') }, 400)
+    }
+    const config = await store.load()
+    const goal = config.goals.find((entry) => entry.id === goalId && entry.kind === 'raceTime')
+    if (!goal) return context.json({ error: t`Kein Wettkampfziel: ${String(goalId)}` }, 404)
+    const { raceDayTargetSec: _previous, ...rest } = goal
+    const updated = targetSec === null ? rest : { ...rest, raceDayTargetSec: Math.round(targetSec) }
+    const goals = config.goals.map((entry) => (entry.id === goal.id ? updated : entry))
+    return context.json(await store.save(validateConfig({ ...config, goals })))
+  })
+
   /** Replaces the entered Zwift Racing League dates; route details come from the route list, not the client. */
   app.put('/api/zrl-settings', async (context) => {
     const { store } = await resolve(context)
@@ -753,11 +771,9 @@ export const createApiRoutes = (resolve: DepsResolver): Hono => {
       minutes?: number
       coreAt?: number
     }
-    const template = body.templateId ? findTemplate(body.templateId) : undefined
     if (!body.date || !/^\d{4}-\d{2}-\d{2}$/.test(body.date)) {
       return context.json({ error: 'date muss YYYY-MM-DD sein' }, 400)
     }
-    if (!template) return context.json({ error: t`Unbekanntes Workout: ${body.templateId}` }, 400)
     if (body.variant !== undefined && !TIERS.includes(body.variant as SessionTier)) {
       return context.json({ error: t`variant muss eines von ${TIERS.join(', ')} sein` }, 400)
     }
@@ -772,9 +788,12 @@ export const createApiRoutes = (resolve: DepsResolver): Hono => {
     const intent = body.intent === 'hard' || body.intent === 'easy' || body.intent === 'rest' ? body.intent : undefined
     const plan = await buildPlan(deps, 7, intent, minutesWish(body.minutes), coreWish(body.coreAt))
     const config = await deps.store.load()
+    // Race sessions are built for their day and exist in the plan alone, not in the library.
     const planned = plan.days
       .find((day) => day.date === body.date)
-      ?.options.find((option) => option.template.id === template.id)
+      ?.options.find((option) => option.template.id === body.templateId)
+    const template = planned?.template ?? (body.templateId ? findTemplate(body.templateId) : undefined)
+    if (!template) return context.json({ error: t`Unbekanntes Workout: ${body.templateId}` }, 400)
     // Rebuilt, the plan may no longer offer what was tapped — new data, another
     // day. The versions follow from the template and the profile alone, so the
     // one on screen is built here rather than refused.
