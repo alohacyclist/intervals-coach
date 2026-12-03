@@ -71,6 +71,11 @@ export type Bindings = {
    */
   readonly DEMO_MODE?: string
   readonly DEMO_PASSWORD?: string
+  /**
+   * Demo only: a fixed "today" (YYYY-MM-DD). The demo is laid out around today, and not
+   * every day has an interval core; the browser tests pin one that has.
+   */
+  readonly DEMO_TODAY?: string
 
   /** Optional in either mode: set all three to open the waitlist on the landing page. */
   readonly BREVO_API_KEY?: string

@@ -97,10 +97,12 @@ export type RouteDeps = {
   readonly store: ConfigStore
   /** From the athlete's intervals.icu profile; Berlin where it is unknown. */
   readonly timezone?: string
+  /** A fixed day instead of the clock's: only the demo sets it, for browser tests. */
+  readonly today?: string
 }
 
 /** "Today" is the athlete's day, not the server's. */
-const todayFor = (deps: RouteDeps): string => localToday(new Date(), deps.timezone)
+const todayFor = (deps: RouteDeps): string => deps.today ?? localToday(new Date(), deps.timezone)
 
 /**
  * Resolves per-request dependencies: fixed under Node, derived from the signed

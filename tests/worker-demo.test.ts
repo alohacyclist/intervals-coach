@@ -74,6 +74,16 @@ describe('demo sign in', () => {
     expect(network).not.toHaveBeenCalled()
   })
 
+  it('plans around the day DEMO_TODAY names instead of the clock, and refuses one that is no date', async () => {
+    const env = demoEnv(fakeKv(), { DEMO_TODAY: '2026-12-02' })
+    const plan = await call('/api/plan', { headers: { Cookie: await sessionOf(env) } }, env)
+    expect(((await plan.json()) as { days: { date: string }[] }).days[0]?.date).toBe('2026-12-02')
+
+    const broken = await call('/api/me', {}, demoEnv(fakeKv(), { DEMO_TODAY: '2026-02-30' }))
+    expect(broken.status).toBe(500)
+    expect(await broken.text()).toContain('DEMO_TODAY')
+  })
+
   it('ends the session on logout', async () => {
     const response = await call('/auth/logout', {}, demoEnv())
     expect(response.status).toBe(302)

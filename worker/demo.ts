@@ -28,6 +28,7 @@ import { withinLimit } from './api-throttle.ts'
 import { clearSessionCookie, createSessionCookie, readSession, shouldRenew } from './session.ts'
 import type { Session } from './session.ts'
 import { t } from '../src/coach/lang.ts'
+import { isIsoDate } from '../src/coach/config-schema.ts'
 
 /** How long a visitor's changes outlive their last one. */
 export const SANDBOX_SECONDS = 2 * 60 * 60
@@ -57,6 +58,9 @@ export const demoMisconfiguration = (env: Bindings): string | null => {
     return t`Der Demo-Betrieb läuft ohne Zugang zu echten Konten. Bitte entfernen: ${present.join(', ')}.`
   }
   if (!env.DEMO_PASSWORD) return t('Nicht konfiguriert: DEMO_PASSWORD fehlt.')
+  if (env.DEMO_TODAY !== undefined && !isIsoDate(env.DEMO_TODAY)) {
+    return t`DEMO_TODAY ist kein Datum der Form JJJJ-MM-TT: ${env.DEMO_TODAY}.`
+  }
   return null
 }
 
@@ -89,11 +93,12 @@ export const sandboxStore = (namespace: KVNamespace, subject: string, today: str
 })
 
 const demoDeps = (env: Bindings, subject: string): RouteDeps => {
-  const today = localToday(new Date(), DEFAULT_TIMEZONE)
+  const today = env.DEMO_TODAY ?? localToday(new Date(), DEFAULT_TIMEZONE)
   return {
     source: fixtureSource(demoData(today)),
     store: sandboxStore(env.COACH_CONFIG, subject, today),
     timezone: DEFAULT_TIMEZONE,
+    today,
   }
 }
 
