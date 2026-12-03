@@ -176,6 +176,11 @@ const segmentsOf = (race: PacedRace): readonly Segment[] => {
 const segmentNote = (segment: Segment): string =>
   `${segment.label} ${distance(segment.km).replace('mtr', ' m')}: ${formatSeconds(segment.secPerKm)}/km`
 
+const RACE_PLAN_PREFIX = 'run-race-plan-'
+
+/** The race plan of a race day, whatever target it was built for. */
+export const isRacePlan = (templateId: string): boolean => templateId.startsWith(RACE_PLAN_PREFIX)
+
 const racePlanOf = (race: PacedRace, details: RacePlanDetails): WorkoutTemplate => {
   const segments = segmentsOf(race)
   const percent = race.thresholdSecPerKm / racePace(race)
@@ -184,7 +189,7 @@ const racePlanOf = (race: PacedRace, details: RacePlanDetails): WorkoutTemplate 
   return {
     ...base,
     // The target is in the id: another target is another workout on the calendar.
-    id: `run-race-plan-${race.targetSec}`,
+    id: `${RACE_PLAN_PREFIX}${race.targetSec}`,
     stimulus: 'THRESHOLD',
     occasion: 'race',
     name: t`Rennplan ${race.goal.label} ${clock}`,

@@ -45,6 +45,9 @@ export const fixtureSource = (data: DemoData): IntervalsSource => {
     createWorkout: async () => {
       throw new SourceReadOnlyError(notSent())
     },
+    deleteWorkout: async () => {
+      throw new SourceReadOnlyError(notSent())
+    },
     updateThreshold: async () => {
       throw new SourceReadOnlyError(notSent())
     },

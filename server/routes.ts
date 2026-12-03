@@ -21,7 +21,8 @@ import { assessGoals } from '../src/coach/feasibility.ts'
 import { weekOutlook } from '../src/coach/week.ts'
 import { seasonBand } from '../src/coach/phase.ts'
 import { buildHistory } from '../src/coach/adherence.ts'
-import { chosenLevel, completionsFrom, familyLevels, scheduledFrom, toJudge, withHeld } from '../src/coach/progression.ts'
+import { chosenLevel, completionsFrom, familyLevels, pushedOf, scheduledFrom, toJudge, withHeld } from '../src/coach/progression.ts'
+import { isRacePlan } from '../src/coach/race-pace.ts'
 import type { IntervalVerdict } from '../src/coach/progression.ts'
 import { executionSuggestions, readHeld } from './work-readings.ts'
 import { buildStanding } from '../src/coach/standing.ts'
@@ -363,6 +364,21 @@ export const apiErrorResponse = (error: Error, context: Context): Response => {
   if (error instanceof SyntaxError) return context.json({ error: t('Ungültige Anfrage') }, 400)
   console.error(error)
   return context.json({ error: t('Unerwarteter Fehler. Bitte später noch einmal versuchen.') }, 500)
+}
+
+/**
+ * The target is in a race plan's id, so a plan sent for another target is another
+ * event and would stand beside the new one with its old paces. One already run stays.
+ */
+const replacedRacePlans = async (source: IntervalsSource, date: string, templateId: string): Promise<readonly string[]> => {
+  if (!isRacePlan(templateId)) return []
+  const events = await source.events(date, date)
+  return events
+    .filter((event) => {
+      const pushed = pushedOf(event)
+      return event.pairedActivityId === null && pushed !== null && isRacePlan(pushed.templateId) && pushed.templateId !== templateId
+    })
+    .map((event) => event.id)
 }
 
 export const createApiRoutes = (resolve: DepsResolver): Hono => {
@@ -813,22 +829,26 @@ export const createApiRoutes = (resolve: DepsResolver): Hono => {
     const alreadyScheduled = plan.scheduled.some(
       (entry) => entry.date === body.date && entry.templateId === template.id && entry.minutes === minutes,
     )
-    if (alreadyScheduled) return context.json({ ok: true, date: body.date, name, alreadyScheduled })
+    // Read before the new one is sent, removed after: a failed send leaves the old plan standing.
+    const replaced = await replacedRacePlans(deps.source, body.date, template.id)
 
-    // intervals.icu forwards per athlete: the switches are set to this sport's
-    // destinations first, so a run does not land on the turbo trainer.
-    const wanted = config.destinations[template.sport]
-    if (wanted) await deps.source.applyDestinations(wanted)
+    if (!alreadyScheduled) {
+      // intervals.icu forwards per athlete: the switches are set to this sport's
+      // destinations first, so a run does not land on the turbo trainer.
+      const wanted = config.destinations[template.sport]
+      if (wanted) await deps.source.applyDestinations(wanted)
 
-    await deps.source.createWorkout({
-      date: body.date,
-      sport: template.sport,
-      templateId: template.id,
-      name,
-      description:
-        resized?.description ?? session.description,
-      minutes,
-    })
+      await deps.source.createWorkout({
+        date: body.date,
+        sport: template.sport,
+        templateId: template.id,
+        name,
+        description: resized?.description ?? session.description,
+        minutes,
+      })
+    }
+    // Also when already sent, so a removal that failed before is done on the next tap.
+    await Promise.all(replaced.map((eventId) => deps.source.deleteWorkout(eventId)))
 
     return context.json({ ok: true, date: body.date, name, alreadyScheduled })
   })
