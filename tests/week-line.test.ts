@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import type { AdherenceDay, PlannedDay } from '../src/coach/types.ts'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { DayCard } from '../src/ui/components/DayCard.tsx'
+import type { AdherenceDay, CoachConfig, PlannedDay } from '../src/coach/types.ts'
 import { planDays } from '../src/coach/engine.ts'
 import { buildState } from '../src/coach/state.ts'
-import { dayState, pastRows, planRow } from '../src/ui/week-line.ts'
+import { addDays } from '../src/coach/dates.ts'
+import { dayState, pastRows, planRow, runsTogether } from '../src/ui/week-line.ts'
 import { activity, baselineWellness, config, TODAY, wellness } from './fixtures.ts'
 
 const history = (date: string, patch: Partial<AdherenceDay> = {}): AdherenceDay =>
@@ -110,5 +114,61 @@ describe('planRow', () => {
   it('says so when a day has no proposal instead of showing a stale session', () => {
     const none: PlannedDay = { ...trainable, options: [], completed: [] }
     expect(planRow(none)).toMatchObject({ mark: 'rest', title: 'Kein Vorschlag' })
+  })
+})
+
+describe('race day of a paced run', () => {
+  const raceIn4: CoachConfig = {
+    ...config,
+    goals: config.goals.map((goal) => (goal.id === '10k-sub36' ? { ...goal, targetDate: addDays(TODAY, 4) } : goal)),
+  }
+  const raceDay = planDays(
+    buildState([activity(3, 'Ride'), activity(5, 'Run')], [wellness(0), ...baselineWellness()], TODAY),
+    raceIn4,
+    5,
+  )[4]!
+  const trainable = plannedDays.find((day) => day.recommended !== 'REST' && day.options.length > 1)!
+
+  it('runs warm-up and race plan one after the other instead of offering a choice', () => {
+    expect(raceDay.options.map((option) => option.template.id)).toEqual(['run-race-warmup', 'run-race-plan-2160'])
+    expect(runsTogether(raceDay)).toBe(true)
+  })
+
+  it('keeps a choice for a normal day, a single race and a race next to an alternative', () => {
+    expect(runsTogether(trainable)).toBe(false)
+    expect(runsTogether({ ...raceDay, options: [raceDay.options[1]!] })).toBe(false)
+    expect(runsTogether({ ...raceDay, options: [raceDay.options[0]!, trainable.options[0]!] })).toBe(false)
+  })
+
+  it('shows both sessions in the week line, with their minutes and load added up', () => {
+    const [warmup, plan] = raceDay.options
+    expect(planRow(raceDay)).toMatchObject({
+      mark: 'key',
+      sport: 'Run',
+      title: `${warmup!.template.name} + ${plan!.template.name}`,
+      load: warmup!.template.load + plan!.template.load,
+      note: `${warmup!.template.minutes + plan!.template.minutes} min`,
+    })
+  })
+
+  it('shows both cards on the day card, each titled and with its own send button', () => {
+    const html = renderToStaticMarkup(
+      createElement(DayCard, {
+        day: raceDay,
+        index: 4,
+        strengthDone: false,
+        onStrengthLogged: () => {},
+        destinations: {},
+        scheduled: [],
+        onPlanChanged: () => {},
+      }),
+    )
+    const [warmup, plan] = raceDay.options
+    expect(html).toContain(`<h3>${warmup!.template.name}</h3>`)
+    expect(html).toContain(`<h3>${plan!.template.name}</h3>`)
+    expect(html).not.toMatch(/hidden=""/)
+    expect(html).not.toContain('class="picks"')
+    expect(html.match(/class="session__push"/g)).toHaveLength(2)
+    expect(html).toContain('race-target')
   })
 })

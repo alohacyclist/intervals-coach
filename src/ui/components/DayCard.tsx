@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import type { PlannedDay, PlannedSession, ScheduledWorkout, SessionTier } from '../../coach/types.ts'
 import { PHASE_LABELS } from '../../coach/phase.ts'
-import { dayState, usualVariant } from '../week-line.ts'
+import { dayState, runsTogether, usualVariant } from '../week-line.ts'
 import { SessionCard } from './SessionCard.tsx'
 import { SportIcon } from './SportIcon.tsx'
 import { StrengthCard } from './StrengthCard.tsx'
@@ -67,6 +67,8 @@ export const DayCard = ({
   const [tiers, setTiers] = useState<Readonly<Record<string, SessionTier>>>({})
   const chosenId = choice && choice.forPick === pick ? choice.id : pick
   const chosen = day.options.find((option) => option.template.id === chosenId)
+  // Race day's warm-up and race plan are both the plan: shown and sent together, nothing to choose.
+  const together = runsTogether(day)
 
   const shownVariant = (session: PlannedSession) =>
     session.variants.find((variant) => variant.tier === tiers[cardKey(session)]) ?? usualVariant(session)
@@ -81,11 +83,13 @@ export const DayCard = ({
   ].join(' · ')
   const title = trained
     ? day.completed.map((entry) => entry.name || t('Einheit ohne Namen')).join(' · ')
-    : chosen
-      ? (shownVariant(chosen)?.name ?? chosen.template.name)
-      : day.recommended === 'REST'
-        ? t('Ruhetag')
-        : t('Kein Vorschlag')
+    : together
+      ? day.options.map((session) => session.template.name).join(' + ')
+      : chosen
+        ? (shownVariant(chosen)?.name ?? chosen.template.name)
+        : day.recommended === 'REST'
+          ? t('Ruhetag')
+          : t('Kein Vorschlag')
 
   return (
     <section className="panel" data-state={dayState(day.dayType)}>
@@ -118,7 +122,7 @@ export const DayCard = ({
 
       {trained && <DoneStrip sessions={day.completed} date={day.date} />}
 
-      {day.options.length > 0 && (
+      {day.options.length > 0 && !together && (
         <div className="picks" role="group" aria-label={t('Einheit wählen')}>
           {day.options.map((session) => {
             const variant = shownVariant(session)
@@ -153,14 +157,14 @@ export const DayCard = ({
       {day.options.map((session) => (
         <div
           key={cardKey(session)}
-          hidden={session.template.id !== chosenId}
+          hidden={!together && session.template.id !== chosenId}
           className={updating ? 'day__session--updating' : undefined}
           aria-busy={updating || undefined}
         >
           <SessionCard
             session={session}
             date={day.date}
-            recommended={session.template.id === pick}
+            recommended={together || session.template.id === pick}
             done={day.completed.some((entry) => entry.templateId === session.template.id)}
             scheduledMinutes={scheduled
               .filter((entry) => entry.templateId === session.template.id)
@@ -169,7 +173,7 @@ export const DayCard = ({
             intent={intent}
             minutesToday={minutesToday}
             coreAt={coreAt}
-            titled={trained}
+            titled={trained || together}
             onTier={(tier) => setTiers((previous) => ({ ...previous, [cardKey(session)]: tier }))}
             onPlanChanged={onPlanChanged}
           />
