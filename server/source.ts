@@ -7,6 +7,7 @@ import {
   applyDestinations,
   bypassingReads,
   createWorkoutEvent,
+  deleteWorkoutEvent,
   fetchActivities,
   fetchActivity,
   fetchActivityIntervals,
@@ -49,6 +50,7 @@ export type IntervalsSource = {
 
   readonly applyDestinations: (wanted: readonly WorkoutDestination[]) => Promise<readonly DestinationState[]>
   readonly createWorkout: (event: CalendarEvent) => Promise<unknown>
+  readonly deleteWorkout: (eventId: string) => Promise<void>
   readonly updateThreshold: (sport: Sport, value: number) => Promise<unknown>
   readonly replaceHeartRate: (activityId: string, heartRate: readonly (number | null)[]) => Promise<void>
   readonly addActivityNote: (activityId: string, content: string) => Promise<void>
@@ -83,6 +85,7 @@ export const httpSource = (auth: IntervalsAuth): IntervalsSource => ({
   destinations: () => fetchDestinations(auth),
   applyDestinations: (wanted) => applyDestinations(auth, wanted),
   createWorkout: (event) => createWorkoutEvent(auth, event),
+  deleteWorkout: (eventId) => deleteWorkoutEvent(auth, eventId),
   updateThreshold: (sport, value) => updateSportThreshold(auth, sport, value),
   replaceHeartRate: (activityId, heartRate) => replaceHeartRate(auth, activityId, heartRate),
   addActivityNote: (activityId, content) => addActivityNote(auth, activityId, content),

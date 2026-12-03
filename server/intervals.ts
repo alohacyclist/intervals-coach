@@ -588,6 +588,11 @@ export const fetchActivityIntervals = async (
 export const fetchActivity = async (auth: IntervalsAuth, activityId: string): Promise<Activity> =>
   mapActivity(await request<RawActivity>(auth, `/activity/${activityId}`))
 
+/** Takes a workout off the calendar: one the app sent and has since replaced. */
+export const deleteWorkoutEvent = async (auth: IntervalsAuth, eventId: string): Promise<void> => {
+  await request(auth, `/athlete/${auth.athleteId}/events/${eventId}`, { method: 'DELETE' })
+}
+
 export const createWorkoutEvent = async (
   auth: IntervalsAuth,
   event: CalendarEvent,

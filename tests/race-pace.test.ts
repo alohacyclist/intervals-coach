@@ -8,7 +8,7 @@ import { projectedRaceTime } from '../src/coach/feasibility.ts'
 import { validateConfig } from '../src/coach/config-schema.ts'
 import { createApiRoutes } from '../server/routes.ts'
 import { demoData, fixtureSource } from '../server/demo/source.ts'
-import type { Block, CoachConfig, Goal } from '../src/coach/types.ts'
+import type { Block, CoachConfig, Goal, PlannedEvent } from '../src/coach/types.ts'
 import { activity, baselineWellness, config, TODAY, wellness } from './fixtures.ts'
 
 /** The 10 km goal of the fixtures, moved to a race `daysOut` days from TODAY. */
@@ -182,5 +182,52 @@ describe('POST /api/push of a race session', () => {
     expect(createWorkout).toHaveBeenCalledWith(
       expect.objectContaining({ date: today, templateId: 'run-race-warmup', sport: 'Run' }),
     )
+  })
+
+  it('replaces the race plan sent for an earlier target on the same day', async () => {
+    const today = '2026-10-22'
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(`${today}T08:00:00Z`))
+    const data = demoData(today)
+    const stored: CoachConfig = {
+      ...data.config,
+      breaks: [],
+      goals: data.config.goals.map((goal) => (goal.sport === 'Run' ? { ...goal, targetDate: today } : goal)),
+    }
+    const planId = goalRaceDay(stored.goals.find((goal) => goal.sport === 'Run')!, stored, today)[1]!.template.id
+    const sent = (id: string, date: string, templateId: string, pairedActivityId: string | null = null): PlannedEvent => ({
+      id,
+      date,
+      name: templateId,
+      sport: 'Run',
+      externalId: `coach:${date}:${templateId}:40`,
+      pairedActivityId,
+    })
+    const calendar = [
+      sent('old-plan', today, 'run-race-plan-1'),
+      sent('warm-up', today, 'run-race-warmup'),
+      sent('ran-it', today, 'run-race-plan-2', 'a1'),
+      sent('other-day', addDays(today, 1), 'run-race-plan-3'),
+    ]
+    const createWorkout = vi.fn(async () => ({}))
+    const deleteWorkout = vi.fn(async () => {})
+    const base = fixtureSource({ ...data, config: stored })
+    const source = {
+      ...base,
+      events: async (oldest: string, newest: string) => [
+        ...(await base.events(oldest, newest)),
+        ...calendar.filter((event) => event.date >= oldest && event.date <= newest),
+      ],
+      createWorkout,
+      deleteWorkout,
+      applyDestinations: async () => [],
+      fresh: () => source,
+    }
+    const app = createApiRoutes(async () => ({ source, store: memoryStore(stored) }))
+
+    const response = await app.request('/api/push', request('POST', { date: today, templateId: planId }))
+    expect(response.status).toBe(200)
+    expect(createWorkout).toHaveBeenCalledWith(expect.objectContaining({ date: today, templateId: planId }))
+    expect(deleteWorkout.mock.calls).toEqual([['old-plan']])
   })
 })
