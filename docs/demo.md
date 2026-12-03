@@ -91,6 +91,10 @@ npm run demo:preview                       # Plan und Verlauf der Demo als Text
 npm run demo:preview -- 2026-12-24         # … an einem beliebigen Tag
 ```
 
+Die Demo legt alles um heute herum an. Mit der Variable `DEMO_TODAY` (JJJJ-MM-TT) gilt ein
+fester Tag statt der Uhr. Die Browser-Tests in `playwright.config.ts` setzen so einen Tag mit
+Intervallkern, damit sie nicht vom Datum abhängen.
+
 ## Dateien
 
 | Datei | Inhalt |
