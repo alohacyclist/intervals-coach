@@ -17,10 +17,10 @@
     "test:watch": "vitest",
     "coverage": "vitest run --coverage",
     "e2e": "playwright test",
-    "deploy": "npm run build && wrangler deploy",
+    "deploy": "vitest run tests/wrangler-config.test.ts && npm run build && wrangler deploy",
     "cf": "npm run build && wrangler dev",
     "cf:demo": "npm run build && wrangler dev --env demo",
-    "deploy:demo": "npm run build && wrangler deploy --env demo",
+    "deploy:demo": "vitest run tests/wrangler-config.test.ts && npm run build && wrangler deploy --env demo",
     "demo:preview": "tsx scripts/demo-preview.ts"
   },
   "dependencies": {
