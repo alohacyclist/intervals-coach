@@ -386,4 +386,18 @@ Risiken:
     - Widersprechen sich Stunden und Einheiten, gewinnen die Stunden.
   - Tests: `tests/week-target.test.ts`, dazu `tests/phase.test.ts`, `tests/config-store.test.ts`, `tests/volume.test.ts`.
   - Gerät: ungetestet. Die Wochenkarte wurde nicht im Browser angesehen.
-- Nächster Schritt: Schritt Sport-Anteil.
+- Erledigt: Schritt Sport-Anteil.
+  - `session-choice.ts`: `chooseRecommended` bekommt den Platz der Woche (`WeekRoom`: harte Einheiten, freie Lauf-Minuten).
+  - `engine.ts`: reicht das harte Budget und `runCap − Lauf-Minuten der Woche` durch.
+  - Entscheidungen bei der Umsetzung:
+    - Harter Tag: die Sportart des steuernden Ziels. Bisher wechselten die Sportarten sich ab.
+    - Zweite Sportart mit eigenem Ziel: eine harte Einheit pro Woche, sobald zwei erlaubt sind und die erste gelaufen ist.
+    - Zweite Sportart ohne Ziel: nie die harte Einheit, nur lockere Tage.
+    - Ohne steuerndes Ziel bleibt der Wechsel wie bisher.
+    - Lauf-Ziel: auch die lockeren Tage werden gelaufen, solange der Lauf-Deckel Platz hat. Danach Rad. Grund: Laufen lernt man durch Laufen, der Deckel schützt die Sehnen.
+    - Ist der Lauf-Deckel verbraucht, geht auch der harte Tag aufs Rad.
+    - Ein Lauf passt, solange ein halber kurzer Lauf Platz hat (`sessionMinutes.min / 2`). Sonst bliebe ein Neuling bei einem Lauf pro Woche stehen.
+    - Wer nur läuft, läuft weiter, auch über dem Deckel. Die Länge begrenzt dann das Wochenziel.
+  - Tests: `tests/sport-share.test.ts`.
+  - Offen für später: lockere Tage bieten auch mittlere Einheiten an (Tempo, Hügel). Das war schon vorher so.
+- Nächster Schritt: Schritt Stufen.

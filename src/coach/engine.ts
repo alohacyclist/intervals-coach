@@ -153,7 +153,11 @@ export const planDays = (
       const recommended =
         (around.race && dayType === 'KEY') || openers
           ? 'Ride'
-          : goalRaceSport(goalRace, dayType) ?? chooseRecommended(dayType, simulation, config, date, sports)
+          : goalRaceSport(goalRace, dayType) ??
+            chooseRecommended(dayType, simulation, config, date, sports, {
+              hardBudget: budget,
+              runMinutes: target.runCap === null ? null : target.runCap - progress.runMinutes,
+            })
 
       // A quality day is the only slot a maximal test can have, and the plan
       // takes it rather than waiting for the athlete to volunteer. Every sport

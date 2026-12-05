@@ -13,7 +13,7 @@ import type {
 } from './types.ts'
 import { STIMULUS_LABELS } from './types.ts'
 import { formNote } from './wording.ts'
-import { PHASE_LABELS, primaryGoal } from './phase.ts'
+import { PHASE_LABELS, goalForSport, primaryGoal } from './phase.ts'
 import { breakLimit, returnWindow } from './breaks.ts'
 import { intensityClass, isPreferredSport, templatesFor } from './library.ts'
 import { STALE_STIMULUS_DAYS, stimulusAge } from './simulation.ts'
@@ -215,30 +215,75 @@ export const reasonFor = (
   return `Regeneration hat Vorrang (${PHASE_LABELS[phase]})`
 }
 
+/** What the week still has room for when a day is handed to a sport. */
+export type WeekRoom = {
+  /** Hard sessions the week allows in all. */
+  readonly hardBudget: number
+  /** Running minutes left under the cap; null for an athlete who does not run. */
+  readonly runMinutes: number | null
+}
+
+/**
+ * The hard day of the week. The sport of the steering goal carries the hard work.
+ * A second sport gets one hard session a week when it has a goal of its own and
+ * the week allows two; without one it is there for easy volume.
+ */
+const hardSport = (
+  steering: Sport,
+  open: readonly Sport[],
+  simulation: Simulation,
+  config: CoachConfig,
+  date: string,
+  hardBudget: number,
+): Sport => {
+  const lead = open.includes(steering) ? steering : (open[0] ?? steering)
+  if (hardBudget < 2 || simulation.hardThisWeekBySport[steering] === 0) return lead
+  const second = open.find(
+    (sport) =>
+      sport !== steering &&
+      simulation.hardThisWeekBySport[sport] === 0 &&
+      goalForSport(config.goals, sport, date) !== undefined,
+  )
+  return second ?? lead
+}
+
+/** A run still fits while the cap has room for half a short one: a few minutes over are the same week. */
+const runFits = (room: WeekRoom, config: CoachConfig): boolean =>
+  room.runMinutes === null || room.runMinutes >= config.profile.sessionMinutes.min / 2
+
 export const chooseRecommended = (
   dayType: DayType,
   simulation: Simulation,
   config: CoachConfig,
   date: string,
   sports: readonly Sport[],
+  room: WeekRoom,
 ): Sport | 'REST' => {
   if (dayType === 'REST') return 'REST'
   const fallback = sports[0] ?? 'Ride'
   const goalSport = primaryGoal(config.goals, date)?.sport
-  const primarySport = goalSport && sports.includes(goalSport) ? goalSport : fallback
+  const steering = goalSport && sports.includes(goalSport) ? goalSport : undefined
 
   const mostRested = [...sports].sort(
     (left, right) => simulation.daysSinceHard[right] - simulation.daysSinceHard[left],
   )
+  // Running minutes stay under the cap, hard ones too; what the week has left goes to the other sports.
+  const fitting = mostRested.filter((sport) => sport !== 'Run' || runFits(room, config))
+  const open = fitting.length > 0 ? fitting : mostRested
 
   if (dayType === 'KEY') {
-    // A sport with no quality work this week comes first; among several, the
-    // one that has waited longest.
-    const neglected = mostRested.filter((sport) => simulation.hardThisWeekBySport[sport] === 0)
-    if (neglected.length > 0 && !neglected.includes(primarySport)) return neglected[0] ?? primarySport
-    return primarySport
+    if (steering) return hardSport(steering, open, simulation, config, date, room.hardBudget)
+    // Without a goal no sport leads: one with no quality work this week comes
+    // first; among several, the one that has waited longest.
+    const first = open.includes(fallback) ? fallback : (open[0] ?? fallback)
+    const neglected = open.filter((sport) => simulation.hardThisWeekBySport[sport] === 0)
+    if (neglected.length > 0 && !neglected.includes(first)) return neglected[0] ?? first
+    return first
   }
-  return mostRested[0] ?? primarySport
+
+  // A running goal is built by running: its easy minutes come first, as far as the cap carries them.
+  if (steering === 'Run' && open.includes('Run')) return 'Run'
+  return open[0] ?? fallback
 }
 
 export const notesFor = (
