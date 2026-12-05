@@ -207,7 +207,7 @@ export const planDays = (
             scoreTemplate(left, simulation, view, phase, budgetMinutes, returning, goalKind, season.focus),
         )[0]
         if (!best) return null
-        const session = buildSession(best, config, reasonFor(best, dayType, phase, simulation, ceilings), date)
+        const session = buildSession(best, config, reasonFor(best, dayType, phase, simulation, ceilings, budgetMinutes), date)
         return sizedFor(session, target, progress, config.profile.sessionMinutes)
       }).filter((session): session is PlannedSession => session !== null)
       const raceDay = raceDaySessions(goalRace, dayType, config, date, decision.reason)

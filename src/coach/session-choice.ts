@@ -16,6 +16,7 @@ import { formNote } from './wording.ts'
 import { PHASE_LABELS, goalForSport, primaryGoal } from './phase.ts'
 import { breakLimit, returnWindow } from './breaks.ts'
 import { intensityClass, isPreferredSport, templatesFor } from './library.ts'
+import { ladderTest } from './progression.ts'
 import { STALE_STIMULUS_DAYS, stimulusAge } from './simulation.ts'
 import type { Simulation } from './simulation.ts'
 import type { DayDecision } from './day-decision.ts'
@@ -184,18 +185,30 @@ export const candidatesFor = (
   )
 }
 
-/** Where the session sits on its ladder, and on the top offered rung what opens the next one. */
-const levelNote = (template: WorkoutTemplate, ceilings: Readonly<Record<string, number>>): string => {
-  if (template.family === undefined) return ''
+/**
+ * Where the session sits on its ladder, and on the top offered rung what opens
+ * the next one. A level longer than the athlete's longest session is not a next one.
+ */
+const levelNote = (
+  template: WorkoutTemplate,
+  ceilings: Readonly<Record<string, number>>,
+  budgetMinutes: number,
+): string => {
+  const { family } = template
+  if (family === undefined) return ''
   const own = template.level ?? 1
-  const level = ceilings[template.family] ?? 1
-  if (own < level) return ` · Stufe ${own} von ${level} verfügbar`
-  const next = templatesFor(template.sport).some(
-    (candidate) => candidate.family === template.family && (candidate.level ?? 1) === own + 1,
-  )
-  return next
-    ? ` · Stufe ${own} — Stufe ${own + 1} kommt, sobald jedes Intervall voll und mindestens im Zielbereich gefahren ist`
-    : ` · Stufe ${own}`
+  const fitting = templatesFor(template.sport)
+    .filter((candidate) => candidate.family === family && candidate.minutes <= budgetMinutes)
+    .map((candidate) => candidate.level ?? 1)
+  const ceiling = ceilings[family] ?? 1
+  const offered = Math.max(own, ...fitting.filter((level) => level <= ceiling))
+  if (own < offered) return ` · Stufe ${own} von ${offered} verfügbar`
+  if (fitting.includes(own + 1)) {
+    return ` · Stufe ${own} — Stufe ${own + 1} kommt, sobald jedes Intervall voll und mindestens im Zielbereich gefahren ist`
+  }
+  return ladderTest(family) === undefined
+    ? ` · Stufe ${own}`
+    : ` · Stufe ${own} — hältst du sie zweimal, kommt der nächste Test früher`
 }
 
 export const reasonFor = (
@@ -204,13 +217,14 @@ export const reasonFor = (
   phase: Phase,
   simulation: Simulation,
   ceilings: Readonly<Record<string, number>>,
+  budgetMinutes: number,
 ): string => {
   const age = stimulusAge(simulation, template.sport, template.stimulus)
   const ageText =
     age >= STALE_STIMULUS_DAYS
       ? 'dieser Reiz fehlt seit über vier Wochen'
       : `${STIMULUS_LABELS[template.stimulus]} zuletzt vor ${age} Tagen`
-  if (dayType === 'KEY') return `${PHASE_LABELS[phase]}, Qualitätstag — ${ageText}${levelNote(template, ceilings)}`
+  if (dayType === 'KEY') return `${PHASE_LABELS[phase]}, Qualitätstag — ${ageText}${levelNote(template, ceilings, budgetMinutes)}`
   if (dayType === 'EASY') return `Lockerer Tag zwischen zwei harten Einheiten (${PHASE_LABELS[phase]})`
   return `Regeneration hat Vorrang (${PHASE_LABELS[phase]})`
 }

@@ -400,4 +400,21 @@ Risiken:
     - Wer nur läuft, läuft weiter, auch über dem Deckel. Die Länge begrenzt dann das Wochenziel.
   - Tests: `tests/sport-share.test.ts`.
   - Offen für später: lockere Tage bieten auch mittlere Einheiten an (Tempo, Hügel). Das war schon vorher so.
-- Nächster Schritt: Schritt Stufen.
+- Erledigt: Schritt Stufen.
+  - `library-bike.ts`, `library-run.ts`: elf neue Einheiten. Rad: Schwelle bis Stufe 5, VO₂max bis 4, lang bis 5. Lauf: Schwelle bis 5, VO₂max bis 3, lang bis 4, Renntempo bis 3.
+  - `progression.ts`: `levelFor` liest die Abschlüsse nach Datum, `ladderTest`, `ladderDone`.
+  - `measurement.ts`: früher Test nach 28 Tagen mit eigenem Grund-Text.
+  - `session-choice.ts`, `progress.ts`, `server/routes.ts`, `LevelLadder.tsx`: Hinweis und Leiter zeigen nur erreichbare Stufen.
+  - Entscheidungen bei der Umsetzung:
+    - Schwimmen bekommt keine neuen Stufen.
+    - Neue Lauf-Schwellen-Stufen laufen nach Zeit, nicht nach Kilometern. So bekommt ein langsamer Läufer keine unmögliche Einheit.
+    - Ein Schwellentest der Sportart setzt harte Leitern zwei Stufen zurück, nie unter die erste. Danach steigt die Leiter neu.
+    - Jeder Test setzt zurück. Die App liest nicht, ob die Schwelle gestiegen ist.
+    - Lange Leitern setzen nie zurück. Sie wachsen über Zeit, nicht über die Schwelle.
+    - Ausgestiegen heißt: die höchste Stufe, die in die längste Einheit passt, wurde seit dem letzten Test zweimal gehalten.
+    - Dann ist der Test nach 28 statt 56 Tagen fällig. Alle Ausschlüsse bleiben: Tapering, Erholungswoche, Müdigkeit, Pause, Rennen im Block, Lauf-Neuling, Länge.
+    - Hinweis und Fortschritt zählen nur Stufen, die in die längste Einheit passen.
+    - Folge: wer nur kurze Einheiten hat, testet alle vier Wochen. Sein Fortschritt kommt dann über die neue Schwelle.
+  - Tests: `tests/ladder.test.ts`, dazu `tests/season.test.ts`, `tests/engine.test.ts`, `tests/progression.test.ts`.
+  - Gerät: ungetestet. Leiter und Hinweistext wurden nicht im Browser angesehen.
+- Nächster Schritt: Schritt Prognose.

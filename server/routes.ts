@@ -220,6 +220,7 @@ const buildProgressView = async (deps: RouteDeps, span: ProgressSpan): Promise<P
     benchmark: benchmarkStatus(config, completions, activities, today, readings),
     feasibility: assessGoals(config.goals, config.profile, today),
     sports: config.profile.sports.map((setting) => setting.sport),
+    longestMinutes: config.profile.sessionMinutes.max,
     season: seasonBand(config, today, undefined, history),
     seasonNote: seasonNote(config, today, history),
   })

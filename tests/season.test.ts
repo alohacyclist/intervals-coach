@@ -259,6 +259,29 @@ describe('when a block measures', () => {
     expect(due?.templateId).toBe('bench-bike-4x4')
   })
 
+  it('pulls the test forward once the top level was held twice', () => {
+    // 90 minutes fit every level of the threshold ladder: 2x25 is its top.
+    const held = [done('bike-thr-2x25', addDays(BLOCK_START, -9)), done('bike-thr-2x25', addDays(BLOCK_START, -2))]
+    const due = measurementDue('Ride', context(noGoal, SECOND_WEEK, [...tested(SECOND_WEEK, 30), ...held]), null)
+    expect(due?.templateId).toBe(BIKE_TEST)
+    expect(due?.reason).toContain('oberste Stufe zweimal gehalten')
+    // Held once is not climbed out: the calendar decides.
+    const once = [...tested(SECOND_WEEK, 30), ...held.slice(1)]
+    expect(measurementDue('Ride', context(noGoal, SECOND_WEEK, once), null)?.templateId).not.toBe(BIKE_TEST)
+  })
+
+  it('leaves a block between two tests even on the top level', () => {
+    const held = [done('bike-thr-2x25', addDays(SECOND_WEEK, -9)), done('bike-thr-2x25', addDays(SECOND_WEEK, -2))]
+    const early = [...tested(SECOND_WEEK, 20), ...held]
+    expect(measurementDue('Ride', context(noGoal, SECOND_WEEK, early), null)?.templateId).not.toBe(BIKE_TEST)
+  })
+
+  it('keeps the early test out of the reduced week', () => {
+    const reduced = '2026-09-22'
+    const held = [done('bike-thr-2x25', addDays(reduced, -9)), done('bike-thr-2x25', addDays(reduced, -2))]
+    expect(measurementDue('Ride', context(noGoal, reduced, [...tested(reduced, 30), ...held]), null)).toBeNull()
+  })
+
   it('skips the reference session right after a test', () => {
     expect(measurementDue('Ride', context(noGoal, BLOCK_START, tested(BLOCK_START, 14)), null)).toBeNull()
   })

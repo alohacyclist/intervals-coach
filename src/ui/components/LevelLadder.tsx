@@ -63,8 +63,9 @@ export const LevelLadder = ({ levels }: Props) => {
       {/* The rule once for all rungs, instead of once in every one. */}
       <p className="ladder__rule">
         Die nächste Stufe wird frei, sobald du in einer Einheit jedes Intervall voll und mindestens im
-        Zielbereich fährst. Zu hart gefahren hebt die Schwelle, nicht die Stufe. Auf der obersten
-        steigern sich die Einheiten über die Schwellenwerte.
+        Zielbereich fährst. Zu hart gefahren hebt die Schwelle, nicht die Stufe. Hältst du die oberste
+        zweimal, kommt der nächste Test früher. Danach beginnen die Stufen zwei tiefer, mit den neuen
+        Werten.
       </p>
     </section>
   )

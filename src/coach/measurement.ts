@@ -1,5 +1,6 @@
 import type { Fitness, Goal, Sport } from './types.ts'
 import type { Completion } from './progression.ts'
+import { ladderDone } from './progression.ts'
 import type { SeasonPosition } from './season.ts'
 import { addDays } from './dates.ts'
 import { thresholdTestFor } from './library.ts'
@@ -14,12 +15,18 @@ import { LAYOFF_DAYS, TEST_INTERVAL_WEEKS, daysSinceLast, thresholdTestDue } fro
  * The threshold test comes every second block, the reference session in the
  * blocks between. A measurement that was skipped stays due on the next hard day.
  * The entry weeks before the first block are for getting going, not for measuring.
+ * A ladder that is climbed out does not wait for the calendar: only a new
+ * threshold moves its sessions on, so the test comes a block early.
  */
 
 /** In a block's first week a test counts as due two weeks early: the next chance is a block away. */
 const FIRST_WEEK_INTERVAL_DAYS = (TEST_INTERVAL_WEEKS - 2) * 7
 /** A reference session this soon after a test would compare against nothing new. */
 const REFERENCE_GAP_DAYS = 21
+/** A ladder climbed out waits one block for its test, not two. */
+const EARLY_TEST_DAYS = 28
+const LADDER_REASON =
+  'Standortbestimmung: Du hast die oberste Stufe zweimal gehalten. Der Test zeigt, wo deine Schwelle jetzt liegt. Danach beginnen die Stufen zwei tiefer, mit den neuen Werten.'
 /** Fewer runs than this in six weeks: the legs are not ready for an effort at the limit. */
 const NOVICE_RUNS = 6
 
@@ -72,6 +79,7 @@ export const measurementDue = (
   const template = thresholdTestFor(sport)
   const sinceTest = template ? daysSinceLast(completions, template.id, date) : null
   const raced = goalInBlock(context.goals, sport, season)
+  const climbed = sinceTest !== null && ladderDone(sport, completions, budgetMinutes)
 
   // Never measured is never replaced: every target hangs on that number.
   if (!raced || sinceTest === null || goalWeekFrom !== null) {
@@ -85,9 +93,9 @@ export const measurementDue = (
       budgetMinutes,
       context.daysSinceAnySession,
       goalWeekFrom,
-      firstWeek ? FIRST_WEEK_INTERVAL_DAYS : undefined,
+      climbed ? EARLY_TEST_DAYS : firstWeek ? FIRST_WEEK_INTERVAL_DAYS : undefined,
     )
-    if (test) return test
+    if (test) return climbed && goalWeekFrom === null ? { ...test, reason: LADDER_REASON } : test
   }
   if (raced) return null
   // The reference session sits between two tests: without a first one there is no between.

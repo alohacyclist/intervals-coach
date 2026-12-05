@@ -488,6 +488,20 @@ describe('levels in the plan', () => {
     const first = today?.options.find((option) => option.template.level === 1 && option.template.family !== undefined)
     expect(first?.reason).toContain(`Stufe 2 kommt, sobald jedes Intervall voll und mindestens im Zielbereich gefahren ist`)
   })
+
+  it('promises no level the longest session has no room for', () => {
+    // 75 minutes: the second threshold level fits, the third does not.
+    const days = planDays(stateFrom(rested), config, 7, clearedLevelOne('bike-thr-short-3x8'))
+    const reasons = days
+      .flatMap((day) => day.options)
+      .filter((option) => option.template.family === 'bike-threshold' && option.template.level === 2)
+      .map((option) => option.reason)
+    expect(reasons.length).toBeGreaterThan(0)
+    for (const reason of reasons) {
+      expect(reason).toContain('hältst du sie zweimal, kommt der nächste Test früher')
+      expect(reason).not.toContain('Stufe 3 kommt')
+    }
+  })
 })
 
 describe('strength progression', () => {

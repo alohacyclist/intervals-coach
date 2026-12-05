@@ -107,6 +107,7 @@ const weeklyLoads = (
 const familyLevels = (
   completions: readonly Completion[],
   sports: readonly Sport[],
+  longestMinutes: number,
 ): readonly FamilyLevel[] => {
   const families = [...new Set(LIBRARY.map((template) => template.family).filter(Boolean))]
   return families
@@ -117,23 +118,30 @@ const familyLevels = (
         ? true
         : LIBRARY.some((template) => template.family === family && sports.includes(template.sport)),
     )
-    .map((family) => {
-      const members = LIBRARY.filter((template) => template.family === family)
+    .flatMap((family) => {
+      // A level longer than the longest session is never offered, so it is not a step of this ladder.
+      const members = LIBRARY.filter(
+        (template) => template.family === family && template.minutes <= longestMinutes,
+      )
+      if (members.length === 0) return []
       const levels = [...new Set(members.map((template) => template.level ?? 1))].sort(
         (left, right) => left - right,
       )
-      const level = levelFor(family, completions)
+      const top = levels[levels.length - 1] ?? 1
+      const level = Math.min(levelFor(family, completions), top)
       const next = members.find((template) => (template.level ?? 1) === level + 1)
       const here = members.find((template) => (template.level ?? 1) === level)
-      return {
-        family,
-        sport: members[0]?.sport ?? ('Ride' as Sport),
-        label: STIMULUS_LABELS[members[0]?.stimulus ?? 'ENDURANCE'],
-        level,
-        top: levels[levels.length - 1] ?? 1,
-        current: here?.name ?? null,
-        next: next?.name ?? null,
-      }
+      return [
+        {
+          family,
+          sport: members[0]?.sport ?? ('Ride' as Sport),
+          label: STIMULUS_LABELS[members[0]?.stimulus ?? 'ENDURANCE'],
+          level,
+          top,
+          current: here?.name ?? null,
+          next: next?.name ?? null,
+        },
+      ]
     })
     .sort((left, right) => left.sport.localeCompare(right.sport) || left.label.localeCompare(right.label))
 }
@@ -143,6 +151,8 @@ type Achievements = {
   readonly feasibility: readonly Feasibility[]
   /** The athlete's own sports; empty means every family in the library. */
   readonly sports: readonly Sport[]
+  /** The athlete's longest session; without it every level of the library counts. */
+  readonly longestMinutes?: number
   readonly season?: readonly SeasonWeek[]
   readonly seasonNote?: string | null
 }
@@ -168,7 +178,7 @@ export const buildProgress = (
     historyDays,
     fitness: fitnessSeries(activities, today, historyDays),
     weeks: weeklyLoads(activities, today, weeks),
-    levels: familyLevels(completions, achieved.sports),
+    levels: familyLevels(completions, achieved.sports, achieved.longestMinutes ?? Infinity),
     benchmark: achieved.benchmark,
     feasibility: achieved.feasibility,
     // The band comes from the calendar, not from activities; the route fills it.
