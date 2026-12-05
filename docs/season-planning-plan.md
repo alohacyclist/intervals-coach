@@ -339,5 +339,10 @@ Risiken:
 
 - Analyse: `docs/training-planning-review.md`.
 - Dieser Plan: `docs/season-planning-plan.md`.
-- Code: unverändert. Branch `feat/dashboard`, nichts committed.
-- Nächster Schritt nach Freigabe: Dashboard-Stand über `/commit` sichern, Branch anlegen, Schritt Aufteilen.
+- Freigabe am 05.12.2026: alle 9 Schritte in Reihenfolge, je ein Commit, kein Push.
+- Branch `feat/season-planning`, abgezweigt vom committeten Dashboard-Stand.
+- Erledigt: Schritt Aufteilen.
+  - `engine.ts` → `simulation.ts`, `day-decision.ts`, `session-choice.ts`, Rest in `engine.ts`.
+  - `library.ts` → `library-steps.ts`, `library-bike.ts`, `library-run.ts`, `library-swim.ts`, `library-benchmarks.ts`, `strength.ts`.
+  - `types.ts` → `types-config.ts`, `types-state.ts`, `types-plan.ts`. `types.ts` reicht nur noch durch.
+- Nächster Schritt: Schritt Ziel-Rang.

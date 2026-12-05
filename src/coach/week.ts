@@ -1,6 +1,6 @@
 import type { CoachConfig, Sport, Stimulus, StimulusRecency, TrainingState, WeekOutlook } from './types.ts'
 import { diffDays, startOfWeek } from './dates.ts'
-import { effectiveWeeklyMin } from './engine.ts'
+import { effectiveWeeklyMin } from './day-decision.ts'
 import { LIBRARY } from './library.ts'
 import { isRecoveryWeek, phaseForSport, primaryGoal, weeklyHardBudget } from './phase.ts'
 import { selectedSports } from './thresholds.ts'

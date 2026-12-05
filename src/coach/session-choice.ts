@@ -1,0 +1,273 @@
+import type {
+  CoachConfig,
+  DayType,
+  GoalKind,
+  IntensityClass,
+  Phase,
+  RecentWorkout,
+  Sport,
+  Stimulus,
+  TrainingState,
+  WorkoutTemplate,
+} from './types.ts'
+import { STIMULUS_LABELS } from './types.ts'
+import { formNote } from './wording.ts'
+import { PHASE_LABELS, primaryGoal } from './phase.ts'
+import { breakLimit, returnWindow } from './breaks.ts'
+import { intensityClass, isPreferredSport, templatesFor } from './library.ts'
+import { STALE_STIMULUS_DAYS, stimulusAge } from './simulation.ts'
+import type { Simulation } from './simulation.ts'
+import type { DayDecision } from './day-decision.ts'
+import { effectiveWeeklyMin } from './day-decision.ts'
+
+/** A gap this long means the body has detrained; VO2max is the wrong way back in. */
+const LAYOFF_DAYS = 10
+
+const ALLOWED_CLASSES: Readonly<Record<DayType, readonly IntensityClass[]>> = {
+  KEY: ['hard'],
+  EASY: ['easy', 'moderate'],
+  RECOVERY: ['easy'],
+  REST: ['easy'],
+}
+
+/**
+ * What a day may fall back to when everything it would normally offer is the
+ * session the athlete has just done. Repeating a workout two days later is worse
+ * than dropping one notch in intensity, which is what a coach would say too.
+ */
+const FALLBACK_CLASSES: Readonly<Record<DayType, readonly IntensityClass[]>> = {
+  KEY: ['hard', 'moderate'],
+  EASY: ['easy', 'moderate'],
+  RECOVERY: ['easy', 'moderate'],
+  REST: ['easy'],
+}
+
+/** Words worth comparing: real terms and rep patterns, not units or filler. */
+const SIGNIFICANT = /[a-zäöüß]{4,}|\d+x\d+/g
+
+const signature = (name: string): readonly string[] => name.toLowerCase().match(SIGNIFICANT) ?? []
+
+/**
+ * A session done outside the app carries the device's own name: "Cologne —
+ * Schwelle kompakt 3x1@3:50/km" is what this library calls "Schwelle kompakt
+ * 3x1km". A substring test misses that and offers the same workout two days
+ * later, so two shared terms count as a repeat — one common word like
+ * "Schwelle" does not, or every threshold session would block the next.
+ */
+const looksLikeRepeat = (
+  template: WorkoutTemplate,
+  recent: readonly RecentWorkout[],
+): boolean => {
+  const wanted = signature(template.name)
+  return recent
+    // Only within one sport: "Schwelle kompakt" means a different session on a
+    // bike than in running shoes, and the words alone cannot tell them apart.
+    .filter((workout) => workout.sport === template.sport)
+    .some((workout) => {
+      const seen = new Set(signature(workout.name))
+      return wanted.filter((term) => seen.has(term)).length >= 2
+    })
+}
+
+/** How well a stimulus serves the current phase — keeps the block focused. */
+const phaseAffinity = (phase: Phase, stimulus: Stimulus): number => {
+  const affinities: Readonly<Record<Phase, Partial<Record<Stimulus, number>>>> = {
+    BASE: { SWEETSPOT: 1.5, TEMPO: 1.2, THRESHOLD: 1, LONG: 1.2, NEURO: 0.8, ENDURANCE: 0.8 },
+    BUILD: { VO2: 1.5, THRESHOLD: 1.3, SWEETSPOT: 0.8, LONG: 0.8 },
+    SPECIFIC: { THRESHOLD: 1.5, VO2: 1.2, TEMPO: 0.8, LONG: 0.6 },
+    TAPER: { VO2: 1, THRESHOLD: 0.8, NEURO: 0.8, RECOVERY: 1 },
+    RECOVERY: { RECOVERY: 1.5, ENDURANCE: 1.2, NEURO: 0.6 },
+  }
+  return affinities[phase][stimulus] ?? 0
+}
+
+export const scoreTemplate = (
+  template: WorkoutTemplate,
+  simulation: Simulation,
+  state: TrainingState,
+  phase: Phase,
+  budgetMinutes: number,
+  returning: boolean,
+  goalKind: GoalKind | undefined,
+): number => {
+  const dueness = Math.min(stimulusAge(simulation, template.sport, template.stimulus), STALE_STIMULUS_DAYS) / STALE_STIMULUS_DAYS
+  const fit = template.minutes <= budgetMinutes ? 1 : -5
+  const usesBudget = template.minutes / budgetMinutes
+  // The sport that normally carries this stimulus gets the nod, all else equal.
+  const roleBonus = isPreferredSport(template.stimulus, template.sport) ? 1 : 0
+  // Coming back, the first hard session is threshold, not VO2max — whether the
+  // gap was measured or declared.
+  const layoffPenalty =
+    (state.daysSinceAnySession >= LAYOFF_DAYS || returning) && template.stimulus === 'VO2' ? -4 : 0
+  const alreadyOffered = simulation.usedTemplateIds.includes(template.id) ? -2.5 : 0
+  // Doing the same workout again days later is a different matter from seeing it
+  // twice in the three day view, and needs to lose against anything else on offer.
+  const alreadyDone = looksLikeRepeat(template, state.recentWorkouts) ? -5 : 0
+  // Written for this athlete's kind of goal — decisive in the specific phase,
+  // a nudge while the block is still general.
+  const goalBonus =
+    template.goalKind !== undefined && template.goalKind === goalKind
+      ? phase === 'SPECIFIC'
+        ? 1.5
+        : 0.7
+      : 0
+  return (
+    3 * dueness +
+    phaseAffinity(phase, template.stimulus) +
+    goalBonus +
+    roleBonus +
+    layoffPenalty +
+    fit +
+    0.5 * usesBudget +
+    alreadyOffered +
+    alreadyDone
+  )
+}
+
+/** A level is a ceiling, not an exact match, so the short version stays available. */
+const withinLevel = (
+  template: WorkoutTemplate,
+  ceilings: Readonly<Record<string, number>>,
+): boolean =>
+  template.family === undefined || (template.level ?? 1) <= (ceilings[template.family] ?? 1)
+
+export const candidatesFor = (
+  sport: Sport,
+  dayType: DayType,
+  phase: Phase,
+  budgetMinutes: number,
+  ceilings: Readonly<Record<string, number>>,
+  recent: readonly RecentWorkout[],
+  goalKind: GoalKind | undefined,
+  easyOnly: boolean,
+): readonly WorkoutTemplate[] => {
+  const available = templatesFor(sport)
+    // Benchmarks are scheduled deliberately, never offered as ordinary work; nor is anything made for a race.
+    .filter((template) => template.benchmark !== true && template.occasion === undefined)
+    // Race pace belongs to whoever is racing; a watt goal has no use for it.
+    .filter((template) => template.goalKind === undefined || template.goalKind === goalKind)
+    .filter((template) => withinLevel(template, ceilings))
+
+  const byClass = (classes: readonly IntensityClass[]) =>
+    available.filter((template) => classes.includes(intensityClass(template.stimulus)))
+  const inPhase = (list: readonly WorkoutTemplate[]) =>
+    list.filter((template) => template.phases.includes(phase))
+  const fitting = (list: readonly WorkoutTemplate[]) =>
+    list.filter((template) => template.minutes <= budgetMinutes)
+  const fresh = (list: readonly WorkoutTemplate[]) =>
+    list.filter((template) => !looksLikeRepeat(template, recent))
+
+  // An easy day that exists because yesterday was hard, or because fatigue,
+  // recovery values or a break call for it, is a recovery day in all but name.
+  // Tempo would turn the week into one long middle, which is the most common way
+  // an amateur plan fails.
+  const restricted = dayType === 'EASY' && easyOnly
+  const pool = byClass(restricted ? ['easy'] : ALLOWED_CLASSES[dayType])
+  // Nor does running out of fresh easy sessions bring tempo back on such a day.
+  const wider = restricted ? pool : byClass(FALLBACK_CLASSES[dayType])
+
+  return (
+    [
+      fresh(fitting(inPhase(pool))),
+      fresh(fitting(inPhase(wider))),
+      fresh(fitting(pool)),
+      fitting(inPhase(pool)),
+      fitting(pool),
+      inPhase(pool),
+      pool,
+    ].find((list) => list.length > 0) ?? pool
+  )
+}
+
+/** Where the session sits on its ladder, and on the top offered rung what opens the next one. */
+const levelNote = (template: WorkoutTemplate, ceilings: Readonly<Record<string, number>>): string => {
+  if (template.family === undefined) return ''
+  const own = template.level ?? 1
+  const level = ceilings[template.family] ?? 1
+  if (own < level) return ` · Stufe ${own} von ${level} verfügbar`
+  const next = templatesFor(template.sport).some(
+    (candidate) => candidate.family === template.family && (candidate.level ?? 1) === own + 1,
+  )
+  return next
+    ? ` · Stufe ${own} — Stufe ${own + 1} kommt, sobald jedes Intervall voll und mindestens im Zielbereich gefahren ist`
+    : ` · Stufe ${own}`
+}
+
+export const reasonFor = (
+  template: WorkoutTemplate,
+  dayType: DayType,
+  phase: Phase,
+  simulation: Simulation,
+  ceilings: Readonly<Record<string, number>>,
+): string => {
+  const age = stimulusAge(simulation, template.sport, template.stimulus)
+  const ageText =
+    age >= STALE_STIMULUS_DAYS
+      ? 'dieser Reiz fehlt seit über vier Wochen'
+      : `${STIMULUS_LABELS[template.stimulus]} zuletzt vor ${age} Tagen`
+  if (dayType === 'KEY') return `${PHASE_LABELS[phase]}, Qualitätstag — ${ageText}${levelNote(template, ceilings)}`
+  if (dayType === 'EASY') return `Lockerer Tag zwischen zwei harten Einheiten (${PHASE_LABELS[phase]})`
+  return `Regeneration hat Vorrang (${PHASE_LABELS[phase]})`
+}
+
+export const chooseRecommended = (
+  dayType: DayType,
+  simulation: Simulation,
+  config: CoachConfig,
+  date: string,
+  sports: readonly Sport[],
+): Sport | 'REST' => {
+  if (dayType === 'REST') return 'REST'
+  const fallback = sports[0] ?? 'Ride'
+  const goalSport = primaryGoal(config.goals, date)?.sport
+  const primarySport = goalSport && sports.includes(goalSport) ? goalSport : fallback
+
+  const mostRested = [...sports].sort(
+    (left, right) => simulation.daysSinceHard[right] - simulation.daysSinceHard[left],
+  )
+
+  if (dayType === 'KEY') {
+    // A sport with no quality work this week comes first; among several, the
+    // one that has waited longest.
+    const neglected = mostRested.filter((sport) => simulation.hardThisWeekBySport[sport] === 0)
+    if (neglected.length > 0 && !neglected.includes(primarySport)) return neglected[0] ?? primarySport
+    return primarySport
+  }
+  return mostRested[0] ?? primarySport
+}
+
+export const notesFor = (
+  decision: DayDecision,
+  state: TrainingState,
+  simulation: Simulation,
+  config: CoachConfig,
+  dayIndex: number,
+  date: string,
+): readonly string[] => {
+  const notes: string[] = [decision.reason]
+  if (dayIndex === 0 && state.readiness.reasons[0] !== 'Keine Warnsignale') {
+    notes.push(...state.readiness.reasons)
+  }
+  notes.push(formNote(simulation.fitness))
+  if (state.daysSinceAnySession >= LAYOFF_DAYS && state.daysSinceAnySession < 99) {
+    notes.push(
+      `${state.daysSinceAnySession} Tage ohne Training — Wiedereinstieg über die Schwelle, VO₂max erst danach`,
+    )
+  }
+  const coming = returnWindow(config.breaks, date)
+  if (coming) notes.push(coming.note)
+
+  const promised = config.profile.weeklySessions.min
+  const min = effectiveWeeklyMin(config, state)
+  // A break is not a shortfall, so the weekly count stays quiet during and just after one.
+  if (simulation.sessionsThisWeek < min && !breakLimit(config.breaks, date) && !coming) {
+    notes.push(`Diese Woche ${simulation.sessionsThisWeek} von mindestens ${min} Einheiten`)
+  }
+  if (min < promised) {
+    notes.push(
+      `Vorgenommen ${promised} Einheiten/Woche, zuletzt ${state.sessionsPerWeekRecent.toLocaleString('de-DE')} — geplant wird mit ${min}`,
+    )
+  }
+  if (state.rampRate > 6) notes.push(`Fitness steigt schnell (+${state.rampRate}/Woche) — Verletzungsrisiko beachten`)
+  return notes
+}
