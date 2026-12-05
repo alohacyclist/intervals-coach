@@ -427,6 +427,14 @@ Die Verbindung liegt verschlüsselt in KV und folgt derselben Frist wie das Kont
 des Crons verlängern sie nicht. „Strava trennen“ und das Löschen des Kontos entziehen der App auch
 auf Strava den Zugriff.
 
+## Dashboard
+
+`/dashboard` zeigt Radfahrten der letzten 8, 12 oder 26 Wochen: Wochenlast mit Mittel der vier
+Wochen davor, Effizienz, Kennzahlen je Fahrt und zwei Puls-Regeln auf dem ruhigen Block einer
+Fahrt (Puls-Drift, Puls über der eigenen Basis). Fahrten ohne ruhigen Block bekommen keine
+Aussage; die Abdeckung sagt, wie viele das sind. Ab 1100 px Breite ein Cockpit mit Animationen,
+schmaler eine einfache Ansicht. Warum so: [docs/adr/0001-dashboard.md](docs/adr/0001-dashboard.md).
+
 ## Demo
 
 Ein eigener Worker mit Beispieldaten zum Zeigen, ohne intervals.icu und ohne echte
@@ -455,6 +463,8 @@ src/coach/     reine Trainingslogik, ohne IO — hier liegt die gesamte Fachlich
   threshold-drift.ts  Abgleich der Schwellenwerte mit intervals.icu
   config-schema.ts    Validierung und Migration der gespeicherten Konfiguration
   feasibility.ts  Realismus-Check der Ziele
+  steady-block.ts ruhiger Block einer Fahrt und die zwei Puls-Regeln darauf
+  dashboard.ts Wochen, Fahrten und Auswertung für das Dashboard
 server/        intervals.icu-Client, HTTP-Routen, Node-Entry für die Entwicklung
   source.ts    IntervalsSource: was die Routen lesen und schreiben, ohne das Wie
   demo/        Beispieldaten für die Demo und ihre Quelle hinter derselben Schnittstelle
@@ -469,6 +479,7 @@ worker/        Cloudflare-Worker-Entry
 src/ui/        React-Oberfläche
   styles/      Designrichtung „Messgerät“, Tokens für hell und dunkel
   theme.ts     Moduswahl, gespeichert je Browser
+  dashboard/   Cockpit für breite Bildschirme, einfache Ansicht fürs Handy
 tests/         Vitest (npm test)
 scripts/demo.ts  Plan aus synthetischen Daten, läuft ohne API-Zugang
 scripts/demo-preview.ts  was der Demo-Zugang an einem Tag zeigt, durch die echten Routen
