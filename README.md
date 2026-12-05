@@ -205,10 +205,18 @@ nach intervals.icu zurückgeschrieben (`ftp` und `indoor_ftp` gemeinsam).
 
 Gerechnet wird von heute bis zum Stichtag, nicht vom Wert bei Planstart: Ausgangspunkt ist,
 was jetzt gemessen ist — die FTP aus dem Profil, die Zielzeit aus der Schwellenpace über
-Riegel (`T = 3600 × (D / D₆₀)^1,06`) hochgerechnet. Daraus folgt, was pro Woche nötig wäre
-(+W/Woche bzw. Sekunden/Woche) und wie das zu realistischen Zuwächsen steht: 2,5 % FTP pro
-Monat, 0,8 % Rennzeit pro Monat. Zu viel verlangt heißt „ambitioniert", das Doppelte davon
-„nicht realistisch". Für 10 km kommt die Laufhäufigkeit als eigener Engpass dazu.
+Riegel (`T = 3600 × (D / D₆₀)^1,06`) hochgerechnet. Die Prognose ist eine Spanne, keine Zahl:
+
+- Zuwachs in zwölf Wochen: FTP 2–6 %, Rennzeit 1–3 % (Erfahrungswerte, keine Studie).
+- Jede weiteren zwölf Wochen bringen das 0,6-Fache der vorigen.
+- Ein alter Bestwert (höchstens drei Jahre alt) verdoppelt den oberen Rand, bis er erreicht ist.
+- Gleicher Umfang wie bisher: untere Hälfte der Spanne. Ab 25 % mehr: obere Hälfte.
+- Zwei eigene Schwellentests mit acht Wochen Abstand ersetzen die Erfahrungswerte.
+- CTL fließt nicht ein: ohne Pulsgurt fällt er, obwohl trainiert wurde.
+
+Liegt das Ziel in der unteren Hälfte der geltenden Spanne, heißt es „wahrscheinlich", in der
+oberen „möglich", darüber „unwahrscheinlich". Dann nennt die App die Auswege: mehr Zeit, Ziel
+anpassen, später.
 
 ## Zwift Racing League
 
@@ -462,7 +470,7 @@ src/coach/     reine Trainingslogik, ohne IO — hier liegt die gesamte Fachlich
   heart-check.ts  Pulsaufzeichnung gegen die Arbeit prüfen, Störungen schätzen
   threshold-drift.ts  Abgleich der Schwellenwerte mit intervals.icu
   config-schema.ts    Validierung und Migration der gespeicherten Konfiguration
-  feasibility.ts  Realismus-Check der Ziele
+  forecast.ts     Prognose der Ziele als Spanne, mit Auswegen
   steady-block.ts ruhiger Block einer Fahrt und die zwei Puls-Regeln darauf
   dashboard.ts Wochen, Fahrten und Auswertung für das Dashboard
 server/        intervals.icu-Client, HTTP-Routen, Node-Entry für die Entwicklung

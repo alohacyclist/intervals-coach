@@ -2,7 +2,7 @@
 import { addDays } from '../src/coach/dates.ts'
 import { buildState } from '../src/coach/state.ts'
 import { planDays } from '../src/coach/engine.ts'
-import { assessGoals } from '../src/coach/feasibility.ts'
+import { forecastGoals } from '../src/coach/forecast.ts'
 import { toIntervalsText } from '../src/coach/format.ts'
 import { DEFAULT_CONFIG } from '../src/coach/config-schema.ts'
 import type { Activity, Wellness } from '../src/coach/types.ts'
@@ -56,6 +56,7 @@ const first = days[0]?.options.find((option) => option.sport === days[0]?.recomm
 if (first) console.log(toIntervalsText(first.template.blocks))
 
 console.log('\n--- Ziel-Check ---')
-for (const item of assessGoals(DEFAULT_CONFIG.goals, DEFAULT_CONFIG.profile, today)) {
+for (const item of forecastGoals(DEFAULT_CONFIG, { today })) {
   console.log(`[${item.verdict}] ${item.message}`)
+  for (const option of item.options) console.log(`  ${option.text}`)
 }

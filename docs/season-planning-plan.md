@@ -417,4 +417,26 @@ Risiken:
     - Folge: wer nur kurze Einheiten hat, testet alle vier Wochen. Sein Fortschritt kommt dann über die neue Schwelle.
   - Tests: `tests/ladder.test.ts`, dazu `tests/season.test.ts`, `tests/engine.test.ts`, `tests/progression.test.ts`.
   - Gerät: ungetestet. Leiter und Hinweistext wurden nicht im Browser angesehen.
-- Nächster Schritt: Schritt Prognose.
+- Erledigt: Schritt Prognose.
+  - `forecast.ts` ersetzt `feasibility.ts`: `forecastGoals(config, { today, history, completions, measurements })`.
+  - `types-plan.ts`: `Forecast` mit `verdict`, `range`, `basis`, `firstEstimate`, `options`. `Progress.forecast`.
+  - `types-config.ts`, `config-schema.ts`: `Goal.formerBest` mit Wert und Jahr.
+  - `server/threshold-tests.ts`: `readMeasurements` liest den ersten und letzten gehaltenen Test je Sportart.
+  - `GoalsPanel.tsx`: Urteil wahrscheinlich, möglich, unwahrscheinlich. Darunter die Auswege als Liste.
+  - Entscheidungen bei der Umsetzung:
+    - Erfahrungswerte je 12 Wochen: FTP 2–6 %, Wettkampfzeit 1–3 %. Jede weiteren 12 Wochen bringen 60 % der vorigen.
+    - Training wie bisher oder ohne Historie: untere Hälfte der Spanne. Ab 25 % mehr Zeit als üblich: obere Hälfte.
+    - Urteil: Ziel bis zur Mitte der geltenden Spanne ist wahrscheinlich, bis zum oberen Rand möglich, darüber unwahrscheinlich.
+    - Alter Bestwert: doppeltes Tempo am oberen Rand, nur bis zum Bestwert, nur 3 Jahre lang.
+    - Eigene Messungen: zwei Tests mit mindestens 8 Wochen Abstand ersetzen die Erfahrungswerte. Spanne von der halben bis zur ganzen gemessenen Rate, höchstens das Doppelte des oberen Erfahrungswerts.
+    - Messungen gelten nicht für ein Rad-Zeitziel. Watt lassen sich nicht in eine Zeit umrechnen.
+    - Erste Schätzung: gilt, solange in den letzten 120 Tagen kein Test der Sportart gehalten wurde.
+    - Auswege nur, wenn das Ziel nicht wahrscheinlich ist: Mehr Zeit, Ziel anpassen, Später.
+    - Mehr Zeit nur, wenn die übliche Woche bekannt ist und die obere Hälfte das Ziel erreicht.
+    - Ohne Termin: keine Spanne, dafür die Dauer bis zum Ziel. Nie erreichbar heißt: Ziel für ein Jahr vorschlagen.
+    - Der alte Hinweis auf zu wenige Läufe pro Woche entfällt. Das regelt jetzt der Sport-Anteil.
+    - Ein gefallener CTL ändert die Prognose nicht. Sie liest nur Minuten, Schwelle und Tests.
+  - Tests: `tests/forecast.test.ts`, `tests/measurements.test.ts`, dazu `tests/config-store.test.ts`.
+  - Offen für Schritt Planungs-Abfrage: Rennen als Messung über `Goal.outcome`. Eingabefeld für den alten Bestwert.
+  - Gerät: ungetestet. Zielkarte mit Auswegen wurde nicht im Browser angesehen.
+- Nächster Schritt: Schritt Planungs-Abfrage.

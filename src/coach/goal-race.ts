@@ -14,7 +14,7 @@ import type {
 import { diffDays, formatClock, formatSeconds } from './dates.ts'
 import { breakLimit } from './breaks.ts'
 import { buildSession } from './session.ts'
-import { projectedRaceTime } from './feasibility.ts'
+import { projectedRaceTime } from './forecast.ts'
 import { thresholdFor } from './thresholds.ts'
 import { primaryGoal } from './phase.ts'
 

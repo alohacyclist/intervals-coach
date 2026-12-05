@@ -166,13 +166,31 @@ export type CompletedSession = {
   readonly templateId: string | null
 }
 
-export type Feasibility = {
+/** A way out of a goal that is not likely: train more, aim lower, or take longer. */
+export type ForecastOption = {
+  readonly kind: 'more-time' | 'adjust' | 'later'
+  readonly text: string
+  /** Hours per week, the adjusted goal in its unit, or weeks from today. */
+  readonly value?: number
+}
+
+export type Forecast = {
   readonly goalId: string
-  readonly verdict: 'on-track' | 'ambitious' | 'unrealistic'
+  readonly verdict: 'likely' | 'possible' | 'unlikely'
   /** Where the athlete stands today, measured rather than entered at plan start. */
   readonly currentValue: number
   readonly weeksLeft: number | null
+  /**
+   * What the goal date can bring, in the goal's unit and in numeric order: for a
+   * race time the low end is the fast one. Null once reached or without a date.
+   */
+  readonly range: { readonly low: number; readonly high: number } | null
+  /** `measured` once two of the athlete's own tests replace the assumed rates. */
+  readonly basis: 'assumption' | 'measured'
+  /** The threshold it starts from was never tested. */
+  readonly firstEstimate: boolean
   readonly message: string
+  readonly options: readonly ForecastOption[]
 }
 
 /** Configured threshold has drifted away from what intervals.icu observes. */
@@ -395,7 +413,7 @@ export type Progress = {
   readonly weeks: readonly WeekLoad[]
   readonly levels: readonly FamilyLevel[]
   readonly benchmark: BenchmarkStatus
-  readonly feasibility: readonly Feasibility[]
+  readonly forecast: readonly Forecast[]
   readonly season: readonly SeasonWeek[]
   /** One sentence when the season leaves the base work out, else null. */
   readonly seasonNote: string | null

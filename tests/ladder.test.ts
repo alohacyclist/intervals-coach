@@ -111,7 +111,7 @@ describe('the ladder as shown', () => {
   const shown = (longestMinutes: number) =>
     buildProgress([], [], TODAY, 180, 12, {
       benchmark: { due: false, weeksSinceLast: null, intervalWeeks: 0, sessions: [], results: [] },
-      feasibility: [],
+      forecast: [],
       sports: ['Ride'],
       longestMinutes,
     }).levels

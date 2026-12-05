@@ -2,8 +2,8 @@ import type {
   Activity,
   BenchmarkStatus,
   FamilyLevel,
-  Feasibility,
   FitnessPoint,
+  Forecast,
   Progress,
   SeasonWeek,
   Sport,
@@ -148,7 +148,7 @@ const familyLevels = (
 
 type Achievements = {
   readonly benchmark: BenchmarkStatus
-  readonly feasibility: readonly Feasibility[]
+  readonly forecast: readonly Forecast[]
   /** The athlete's own sports; empty means every family in the library. */
   readonly sports: readonly Sport[]
   /** The athlete's longest session; without it every level of the library counts. */
@@ -163,7 +163,7 @@ export const buildProgress = (
   today: string,
   historyDays = 180,
   weeks = 12,
-  achieved: Achievements = { benchmark: EMPTY_BENCHMARK, feasibility: [], sports: [] },
+  achieved: Achievements = { benchmark: EMPTY_BENCHMARK, forecast: [], sports: [] },
 ): Progress => {
   const from = addDays(today, -historyDays)
   const inRange = activities.filter((entry) => entry.date >= from && entry.date <= today)
@@ -180,7 +180,7 @@ export const buildProgress = (
     weeks: weeklyLoads(activities, today, weeks),
     levels: familyLevels(completions, achieved.sports, achieved.longestMinutes ?? Infinity),
     benchmark: achieved.benchmark,
-    feasibility: achieved.feasibility,
+    forecast: achieved.forecast,
     // The band comes from the calendar, not from activities; the route fills it.
     season: achieved.season ?? [],
     seasonNote: achieved.seasonNote ?? null,

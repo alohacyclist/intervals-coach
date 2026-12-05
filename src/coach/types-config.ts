@@ -124,6 +124,11 @@ export type Goal = {
   readonly targetDate?: string
   readonly priority: 'A' | 'B'
   /**
+   * The best the athlete ever had, in the unit of `currentValue`. What was
+   * reached once comes back faster, so the forecast opens up to it.
+   */
+  readonly formerBest?: { readonly value: number; readonly year: number }
+  /**
    * Seconds. What the athlete decides to run on race day, which may differ from
    * the goal once the taper shows how the legs feel. Absent: the goal itself.
    */

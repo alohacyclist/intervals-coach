@@ -1,11 +1,11 @@
-import type { Feasibility, Goal } from '../../coach/types.ts'
+import type { Forecast, Goal } from '../../coach/types.ts'
 import { formatClock } from '../../coach/dates.ts'
 import { formatDistance } from '../../coach/format.ts'
 
-const VERDICT_LABEL: Record<Feasibility['verdict'], string> = {
-  'on-track': 'realistisch',
-  ambitious: 'ambitioniert',
-  unrealistic: 'nicht realistisch',
+const VERDICT_LABEL: Record<Forecast['verdict'], string> = {
+  likely: 'wahrscheinlich',
+  possible: 'möglich',
+  unlikely: 'unwahrscheinlich',
 }
 
 /** Where the athlete stands now, not where they stood when the plan was set up. */
@@ -22,10 +22,10 @@ const remaining = (goal: Goal, weeksLeft: number | null): string => {
 
 type Props = {
   readonly goals: readonly Goal[]
-  readonly feasibility: readonly Feasibility[]
+  readonly forecast: readonly Forecast[]
 }
 
-export const GoalsPanel = ({ goals, feasibility }: Props) => (
+export const GoalsPanel = ({ goals, forecast }: Props) => (
   <section className="goals">
     <h2>Ziele</h2>
     {goals.length === 0 && (
@@ -35,7 +35,7 @@ export const GoalsPanel = ({ goals, feasibility }: Props) => (
       </p>
     )}
     {goals.map((goal) => {
-      const assessment = feasibility.find((entry) => entry.goalId === goal.id)
+      const assessment = forecast.find((entry) => entry.goalId === goal.id)
       return (
         <article key={goal.id} className="goal">
           <div className="goal__head">
@@ -51,6 +51,13 @@ export const GoalsPanel = ({ goals, feasibility }: Props) => (
             {remaining(goal, assessment?.weeksLeft ?? null)}
           </p>
           {assessment && <p className="goal__message">{assessment.message}</p>}
+          {assessment && assessment.options.length > 0 && (
+            <ul className="goal__options">
+              {assessment.options.map((option) => (
+                <li key={option.kind}>{option.text}</li>
+              ))}
+            </ul>
+          )}
         </article>
       )
     })}

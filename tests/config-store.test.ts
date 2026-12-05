@@ -31,6 +31,19 @@ describe('config validation', () => {
     expect(() => validateConfig(withHours('viel'))).toThrow(/weeklyHours/)
   })
 
+  it('keeps a former best through saving and loading', () => {
+    const goal = { ...config.goals[0]!, formerBest: { value: 310, year: 2024 } }
+    const loaded = validateConfig(JSON.parse(JSON.stringify(validateConfig({ ...config, goals: [goal] }))))
+    expect(loaded.goals[0]?.formerBest).toEqual({ value: 310, year: 2024 })
+    expect('formerBest' in validateConfig(config).goals[0]!).toBe(false)
+  })
+
+  it('rejects a former best without a value or a year', () => {
+    const withBest = (formerBest: unknown) => ({ ...config, goals: [{ ...config.goals[0]!, formerBest }] })
+    expect(() => validateConfig(withBest({ value: 310 }))).toThrow(/formerBest/)
+    expect(() => validateConfig(withBest({ value: 0, year: 2024 }))).toThrow(/formerBest/)
+  })
+
   it('accepts the default configuration', () => {
     expect(validateConfig(DEFAULT_CONFIG).profile.sports).toHaveLength(2)
   })

@@ -2,7 +2,7 @@ import type { AthleteProfile, Goal, GoalKind, Sport } from '../coach/types.ts'
 import { SPORT_LABELS } from '../coach/types.ts'
 import { isIsoDate } from '../coach/config-schema.ts'
 import { formatDistance } from '../coach/format.ts'
-import { projectedRaceTime } from '../coach/feasibility.ts'
+import { projectedRaceTime } from '../coach/forecast.ts'
 import { ftpOf } from '../coach/thresholds.ts'
 import { formatClock, parseTime, timeError } from './format-input.ts'
 

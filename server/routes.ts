@@ -16,7 +16,7 @@ import { correctionNote } from '../src/coach/heart-check.ts'
 import { addDays } from '../src/coach/dates.ts'
 import { buildState } from '../src/coach/state.ts'
 import { planFromMorning } from '../src/coach/today.ts'
-import { assessGoals } from '../src/coach/feasibility.ts'
+import { forecastGoals } from '../src/coach/forecast.ts'
 import { weekOutlook } from '../src/coach/week.ts'
 import { seasonBand, seasonNote } from '../src/coach/season.ts'
 import { weeklyMinutes } from '../src/coach/volume.ts'
@@ -40,7 +40,7 @@ import type { ObservedThresholds } from '../src/coach/threshold-drift.ts'
 import { matchedCompletions, mergeCompletions } from '../src/coach/matching.ts'
 import { withProposal } from '../src/coach/proposals.ts'
 import type { BenchmarkResult, CoachConfig, DayProposal, Execution, PlannedDay, Sport, WorkoutTemplate } from '../src/coach/types.ts'
-import { readThresholdTests } from './threshold-tests.ts'
+import { readMeasurements, readThresholdTests } from './threshold-tests.ts'
 import { garminAttribution } from '../src/coach/attribution.ts'
 import { ZWIFT_ROUTES, findRoute } from './zwift-routes.ts'
 import { isZrlRace } from '../src/coach/zrl.ts'
@@ -216,9 +216,11 @@ const buildProgressView = async (deps: RouteDeps, span: ProgressSpan): Promise<P
     () => new Map<string, WorkReading>(),
   )
   const history = { today, weeklyMinutes: weeklyMinutes(activities, today) }
+  // Two tests far enough apart say how fast this athlete improves; without them the forecast assumes.
+  const measurements = await readMeasurements(deps.source, completions).catch(() => [])
   const progress = buildProgress(activities, completions, today, span, weeksFor(span), {
     benchmark: benchmarkStatus(config, completions, activities, today, readings),
-    feasibility: assessGoals(config.goals, config.profile, today),
+    forecast: forecastGoals(config, { today, history, completions, measurements }),
     sports: config.profile.sports.map((setting) => setting.sport),
     longestMinutes: config.profile.sessionMinutes.max,
     season: seasonBand(config, today, undefined, history),

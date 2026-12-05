@@ -3,6 +3,7 @@ import type { Completion } from '../src/coach/progression.ts'
 import type { CoachConfig, Sport, ThresholdSuggestion } from '../src/coach/types.ts'
 import { diffDays } from '../src/coach/dates.ts'
 import { findTemplate } from '../src/coach/library.ts'
+import type { Measurement } from '../src/coach/forecast.ts'
 import { TEST_INTERVAL_WEEKS } from '../src/coach/threshold-test.ts'
 import { thresholdFromTest } from '../src/coach/test-result.ts'
 import { measuredSuggestion } from '../src/coach/threshold-drift.ts'
@@ -99,4 +100,35 @@ export const readThresholdTests = async (
       .map(([sport, value]) => measuredSuggestion(config.profile, sport, value))
       .filter((entry): entry is ThresholdSuggestion => entry !== null),
   }
+}
+
+const measure = async (source: IntervalsSource, completion: Completion): Promise<Measurement | null> => {
+  const sport = findTemplate(completion.templateId)?.sport
+  if (!sport) return null
+  const efforts = await source.workIntervals(completion.activityId).catch(() => [])
+  const result = thresholdFromTest(sport, efforts)
+  return result ? { sport, date: completion.date, value: result.value } : null
+}
+
+/**
+ * The first and the last test of each sport with what they measured, for the
+ * forecast: how fast this athlete really improves. Only tests sent as a
+ * structured workout count, and only the two ends are read, so a history full
+ * of tests costs two calls per sport and a single test none.
+ */
+export const readMeasurements = async (
+  source: IntervalsSource,
+  completions: readonly Completion[],
+): Promise<readonly Measurement[]> => {
+  const tests = completions
+    .filter((completion) => isTest(completion) && completion.evidence === 'calendar')
+    .filter((completion) => (completion.compliance ?? 0) >= MIN_TEST_COMPLIANCE)
+    .sort((left, right) => left.date.localeCompare(right.date))
+  const sportOf = (completion: Completion) => findTemplate(completion.templateId)?.sport
+  const ends = [...new Set(tests.map(sportOf))].flatMap((sport) => {
+    const own = tests.filter((test) => sportOf(test) === sport)
+    return own.length > 1 ? [own[0]!, own[own.length - 1]!] : []
+  })
+  const readings = await Promise.all(ends.map((completion) => measure(source, completion)))
+  return readings.filter((reading): reading is Measurement => reading !== null)
 }
