@@ -457,4 +457,17 @@ Risiken:
   - Tests: `tests/planning.test.ts`, `tests/planning-ui.test.ts`, `tests/replan.test.ts`, dazu `tests/config-store.test.ts`, `tests/goal-draft.test.ts`.
   - Gerät: getestet im Browser mit den Demo-Daten, 375x812 und Desktop. Onboarding, Abfrage, Auswege, Karte Neue Planung, Ziele im Verlauf.
   - Bekannt: eine eingetragene aktuelle Zeit wird ignoriert, sobald eine Schwellenpace da ist (`forecast.ts:346`).
-- Nächster Schritt: Schritt Demo und Doku.
+- Erledigt: Schritt Demo und Doku.
+  - `server/demo/fixtures.ts`: B-Ziel `demo-10k`, Termin am Sonntag der Vorwoche, ohne Ergebnis.
+  - `phase.ts`: `goalAhead(goal, today)` als eine Regel für „Ziel steht noch an“.
+  - `forecast.ts`: keine Prognose mehr für ein Ziel, dessen Tag vorbei ist.
+  - `measurement.ts`: ein vergangenes Rennen ohne Ergebnis ersetzt Test und Formkontrolle nicht.
+  - `GoalsPanel.tsx`: solches Ziel mit Marke „vorbei“, Zieltag und „Ergebnis noch offen.“
+  - `README.md`, `docs/demo.md`, `docs/adr/0002-season-planning.md`.
+  - Geprüft: Demo-Plan für 19.–25.10.2026 mit und ohne `demo-10k` ist gleich, bis auf `replan`.
+- Alle 9 Schritte sind erledigt. Nichts gepusht, kein PR.
+- Offen für später:
+  - Eine eingetragene aktuelle Zeit wird ignoriert, sobald eine Schwellenpace da ist (`forecast.ts`).
+  - Lockere Tage bieten auch mittlere Einheiten an (Tempo, Hügel).
+  - Zwei Leiter-Zeilen heißen beide „LAUFEN · SCHWELLE“ (Schwelle und Renntempo).
+  - „zuletzt vor 1 Wochen“ in der Formkontrolle.

@@ -4,7 +4,8 @@ Formkurve mit Beispieldaten, zum Zeigen in Bewerbungen und Gesprächen. Eine erf
 Athletin (Rad, Lauf, Schwimmen) mit einem Jahr Training: ruhige Grundlage, danach zwölf
 strukturierte Wochen im 3:1-Rhythmus mit Schwellentests, Formkontrolle, einer Erkältung
 als eingetragener Pause und einer ausgefallenen Qualitätseinheit kurz vor heute. Am
-Plan sieht man so, wie die App nach einem Ausfall umplant. Alles liegt relativ zu
+Plan sieht man so, wie die App nach einem Ausfall umplant. Ein B-Rennen über 10 km vom
+letzten Sonntag hat kein Ergebnis: über dem Plan steht deshalb die Karte Neue Planung. Alles liegt relativ zu
 „heute“, die Demo wirkt also an jedem Tag aktuell, und derselbe Tag ergibt immer
 dieselben Daten.
 

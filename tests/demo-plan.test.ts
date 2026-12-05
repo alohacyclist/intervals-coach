@@ -48,6 +48,21 @@ describe('planner on demo data', () => {
     expect(offered.every((option: { template: { measures?: string } }) => option.template.measures !== 'threshold')).toBe(true)
   })
 
+  it.each(WEEK)('asks on %s what comes next after the B race that passed without a result', async (today) => {
+    const { get } = routesOn(today)
+    const plan = await get('/api/plan')
+    expect(plan['replan']).toEqual({
+      goalId: 'demo-10k',
+      label: '10 km unter 44:00',
+      reason: 'passed',
+      result: null,
+    })
+    // The race that is over is not forecast any more; the goals ahead are.
+    const progress = await get('/api/progress')
+    const forecast = progress['forecast'].map((entry: { goalId: string }) => entry.goalId)
+    expect(forecast).toEqual(['demo-ftp', 'demo-halbmarathon'])
+  })
+
   it('recommends a quality run today after the missed one, once the week has room', async () => {
     // Friday: Thursday's threshold run did not happen. The run follows the A goal's
     // build block, which works on the threshold, so today's quality run makes up for it.

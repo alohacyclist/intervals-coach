@@ -81,9 +81,11 @@ Einstellungen in der App.
    entstehen CTL/ATL/TSB gesamt und je Sportart, Abstand zur letzten harten Einheit,
    Rampenrate und ein Readiness-Score aus HRV-, Ruhepuls-, Schlaf- und Formabweichung
    gegenüber der 30-Tage-Baseline.
-2. **Phase** — aus dem nächstliegenden Ziel: >10 Wochen Grundlage, 10–5 Aufbau,
-   4–2 spezifisch, letzte Woche Tapering. Jede vierte Woche ab `planStart` ist
-   Erholungswoche. Ziele ohne Datum durchlaufen 4-Wochen-Blöcke Grundlage/Aufbau.
+2. **Saison** — Vier-Wochen-Blöcke, rückwärts vom steuernden Ziel gerechnet (A-Ziel vor
+   B-Ziel, dann Datum): der Wettkampf-Block endet in der Zielwoche, zwei Aufbau-Blöcke
+   führen hinein, davor wechseln Umfang und Aufbau. Die vierte Woche eines Blocks ist
+   Erholungswoche, das Tapering zählt tagesgenau. Ohne Termin wiederholen sich Umfang und
+   Aufbau. Mehr dazu unter [Saison, Wochenziel, Sport-Anteil](#saison-wochenziel-sport-anteil).
 3. **Tagestyp** — Regeln in dieser Reihenfolge: Readiness rot → Regeneration/Ruhe;
    Form < −30 → Regeneration; weniger als 48 h seit der letzten harten Einheit → locker;
    Wochenbudget harter Einheiten erschöpft → locker; sonst Qualitätstag. Nach zwei vollen
@@ -116,6 +118,26 @@ zeigt Lockeres nur als freiwillig an und zählt die Woche nicht als verpasst. Wi
 nichts vorgeschlagen wird und wie lange danach die Intensität zurückgehalten wird, hängt
 vom Grund ab: bei Krankheit drei Tage nichts und eine Woche Rücksicht danach, bei einer
 Impfung zwei Tage und drei. Wer früher wieder fit ist, beendet die Pause mit einem Klick.
+
+## Saison, Wochenziel, Sport-Anteil
+
+- **Blöcke.** Einstieg, Umfang, Aufbau (Hauptreiz Schwelle oder VO₂max), Wettkampf. Nichts
+  wird gespeichert: der Block folgt aus Kalender, Ziel und den trainierten Wochen davor.
+- **Umfang-Block** nur mit 15 % Luft im Wochenbudget, sonst folgt ein Aufbau-Block. Reichen
+  die Wochen bis zum Ziel nicht, entfällt die Grundlage, und die App sagt das in einem Satz.
+- **Wochenziel.** Startet beim Schnitt der zuletzt trainierten Wochen, nicht beim Budget.
+  Nur ein Umfang-Block hebt es: 8 % je Belastungswoche, nie über das Budget. Erholungswoche
+  65 %, Tapering 50 %. Es schlägt die Länge einer Einheit vor und sperrt nichts.
+- **Lauf-Deckel.** Höchstens 15 % über der stärksten der letzten drei Lauf-Wochen.
+- **Sport-Anteil.** Die harten Tage gehören der Sportart des steuernden Ziels. Eine zweite
+  Sportart mit eigenem Ziel bekommt eine harte Einheit pro Woche, ohne Ziel nur lockere Tage.
+- **Messen.** Schwellentest alle acht Wochen in der ersten Blockwoche, Formkontrolle in den
+  Blöcken dazwischen. Ein Rennen im Block ersetzt beides, solange es ansteht oder ein
+  Ergebnis hat.
+- **Stufen.** Ein Schwellentest setzt die harten Leitern zwei Stufen zurück. Wer die oberste
+  erreichbare Stufe zweimal gehalten hat, testet nach vier statt acht Wochen.
+
+Warum so: [docs/adr/0002-season-planning.md](docs/adr/0002-season-planning.md).
 
 ## Drei Zeitfenster statt einer Obergrenze
 
@@ -217,6 +239,17 @@ Riegel (`T = 3600 × (D / D₆₀)^1,06`) hochgerechnet. Die Prognose ist eine S
 Liegt das Ziel in der unteren Hälfte der geltenden Spanne, heißt es „wahrscheinlich", in der
 oberen „möglich", darüber „unwahrscheinlich". Dann nennt die App die Auswege: mehr Zeit, Ziel
 anpassen, später.
+
+**Planungs-Abfrage.** Drei Schritte: Ziel, Zeit, Einschätzung. Die Zeit ist mit dem gefüllt,
+was zuletzt trainiert wurde; Stufe und Historie werden gelesen, nicht gefragt. Die
+Einschätzung zeigt die Spanne als Schätzung, jeder Ausweg ist ein Knopf, der neu rechnet.
+„Kein konkretes Ziel" ist eine eigene Wahl.
+
+**Neue Planung.** Ist ein Ziel erreicht oder sein Termin vorbei, steht über dem Plan eine
+Karte: Ergebnis eintragen (optional), dann dieselbe Abfrage. Ein Rennen aus den Aktivitäten
+oder ein Schwellentest füllt das Ergebnis vor. Mit Ergebnis bleibt das Ziel als Messung für
+die Prognose, ohne fällt es weg. Bis dahin steuert es nichts mehr: keine Phase, keine
+Prognose, kein Ersatz für die Formkontrolle.
 
 ## Zwift Racing League
 
@@ -446,12 +479,15 @@ schmaler eine einfache Ansicht. Warum so: [docs/adr/0001-dashboard.md](docs/adr/
 ## Demo
 
 Ein eigener Worker mit Beispieldaten zum Zeigen, ohne intervals.icu und ohne echte
-Daten: eine erfundene Athletin, ein Jahr Training, eine ausgefallene Einheit kurz vor heute.
+Daten: eine erfundene Athletin, ein Jahr Training, eine ausgefallene Einheit kurz vor heute
+und ein B-Rennen vom letzten Sonntag ohne Ergebnis, also mit der Karte Neue Planung.
 Zugang mit `DEMO_PASSWORD`, jeder Besucher in seiner eigenen Sandbox, die nach zwei Stunden
 verfällt. Einrichten, zurücksetzen, weitergeben: [docs/demo.md](docs/demo.md).
 
 ```bash
 npm run deploy:demo     # Umgebung "demo" in wrangler.jsonc, nie automatisch
+npm run demo:server     # dieselben Daten lokal auf :8787, ohne Anmeldung; dazu npm run dev:web
+npm run demo:server -- fresh   # ohne Konfiguration: zeigt Onboarding und Planungs-Abfrage
 ```
 
 ## Struktur
@@ -460,7 +496,11 @@ npm run deploy:demo     # Umgebung "demo" in wrangler.jsonc, nie automatisch
 src/coach/     reine Trainingslogik, ohne IO — hier liegt die gesamte Fachlichkeit
   fitness.ts   CTL/ATL/TSB, Reiz-Erkennung aus vergangenen Aktivitäten
   readiness.ts HRV-, Ruhepuls-, Schlaf- und Form-Flags gegen die 30-Tage-Baseline
-  phase.ts     Periodisierung und Wochenbudget
+  phase.ts     Rang der Ziele und Budget harter Einheiten
+  season.ts    Saison als Vier-Wochen-Blöcke, rückwärts vom steuernden Ziel
+  volume.ts    trainierte Minuten je Woche, Wochenbudget
+  week-target.ts  Wochenziel in Minuten, Lauf-Deckel, vorgeschlagene Länge
+  measurement.ts  wann ein Block misst: Schwellentest, Formkontrolle, Rennen
   library.ts   Workout-Bibliothek (Rad, Lauf, Schwimmen) und Kraftübungen
   variant.ts   leitet aus jeder Einheit die Kurzfassung ab
   engine.ts    Regel-Engine für die nächsten Tage
@@ -471,6 +511,8 @@ src/coach/     reine Trainingslogik, ohne IO — hier liegt die gesamte Fachlich
   threshold-drift.ts  Abgleich der Schwellenwerte mit intervals.icu
   config-schema.ts    Validierung und Migration der gespeicherten Konfiguration
   forecast.ts     Prognose der Ziele als Spanne, mit Auswegen
+  planning.ts     Planungs-Abfrage: Entwurf aus Ziel und Zeit
+  replan.ts       Neue Planung nach einem erreichten oder vergangenen Ziel
   steady-block.ts ruhiger Block einer Fahrt und die zwei Puls-Regeln darauf
   dashboard.ts Wochen, Fahrten und Auswertung für das Dashboard
 server/        intervals.icu-Client, HTTP-Routen, Node-Entry für die Entwicklung
@@ -491,6 +533,7 @@ src/ui/        React-Oberfläche
 tests/         Vitest (npm test)
 scripts/demo.ts  Plan aus synthetischen Daten, läuft ohne API-Zugang
 scripts/demo-preview.ts  was der Demo-Zugang an einem Tag zeigt, durch die echten Routen
+scripts/demo-server.ts   API mit den Demo-Daten für die lokale Entwicklung, ohne Anmeldung
 ```
 
 ## Konfiguration

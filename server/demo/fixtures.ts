@@ -144,6 +144,18 @@ export const demoConfig = (today: string): CoachConfig => ({
       targetDate: addDays(weekStart(today, 26), 6),
       priority: 'B',
     },
+    {
+      id: 'demo-10k',
+      sport: 'Run',
+      kind: 'raceTime',
+      // Last Sunday's race with no result on record, so the plan asks what comes next.
+      label: '10 km unter 44:00',
+      targetValue: 2640,
+      currentValue: 2700,
+      distanceKm: 10,
+      targetDate: addDays(weekStart(today, -1), 6),
+      priority: 'B',
+    },
   ],
   strengthLog: [],
   breaks: [illness(today)],
