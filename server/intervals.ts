@@ -4,6 +4,7 @@ import type {
   Activity,
   DestinationState,
   PlannedEvent,
+  RideStats,
   Sport,
   Wellness,
   WorkoutDestination,
@@ -176,7 +177,22 @@ const mapActivity = (raw: RawActivity): Activity => ({
   averageHr: nullableNum(raw['average_heartrate']),
   zoneSeconds: mapZoneTimes(raw['icu_zone_times'] ?? raw['icu_hr_zone_times']),
   device: typeof raw['device_name'] === 'string' && raw['device_name'].length > 0 ? raw['device_name'] : null,
+  rideStats: mapRideStats(raw),
 })
+
+/** Field names from the Activity schema of the official API description (api/v1/docs). */
+export const mapRideStats = (raw: RawActivity): RideStats | null => {
+  const averageWatts = nullableNum(raw['icu_average_watts'])
+  if (toSport(raw['type']) !== 'Ride' || averageWatts === null || averageWatts <= 0) return null
+  return {
+    averageWatts,
+    normalizedWatts: nullableNum(raw['icu_weighted_avg_watts']),
+    efficiencyFactor: nullableNum(raw['icu_efficiency_factor']),
+    variabilityIndex: nullableNum(raw['icu_variability_index']),
+    decouplingPct: nullableNum(raw['decoupling']),
+    indoor: raw['type'] === 'VirtualRide' || raw['trainer'] === true,
+  }
+}
 
 const mapEvent = (raw: Record<string, unknown>): PlannedEvent => ({
   id: String(raw['id'] ?? ''),
