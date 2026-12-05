@@ -4,6 +4,7 @@ import { SPORT_LABELS, TIER_LABELS } from '../../coach/types.ts'
 import { pushWorkout } from '../api.ts'
 import { WorkoutProfile } from './WorkoutProfile.tsx'
 import { Term } from './Term.tsx'
+import { RaceTarget } from './RaceTarget.tsx'
 
 type Props = {
   readonly session: PlannedSession
@@ -17,6 +18,8 @@ type Props = {
   readonly destinations: readonly string[]
   /** Today's wish, sent along so the push rebuilds the plan that was on screen. */
   readonly intent?: string
+  /** A setting on the card changed the plan; it has to be fetched again. */
+  readonly onPlanChanged: () => void
 }
 
 type PushState = { readonly status: 'idle' | 'busy' | 'error'; readonly message?: string }
@@ -50,6 +53,7 @@ export const SessionCard = ({
   scheduledMinutes,
   destinations,
   intent,
+  onPlanChanged,
 }: Props) => {
   const [push, setPush] = useState<PushState>({ status: 'idle' })
   const [sent, setSent] = useState<readonly number[]>([])
@@ -114,6 +118,7 @@ export const SessionCard = ({
       {/* The pick says why in one line; an alternative keeps it with the rest of the why. */}
       {recommended && <p className="session__reason">{session.reason}</p>}
       {session.race && <p className="session__race readout">{raceFacts(session.race)}</p>}
+      {session.racePlan && <RaceTarget details={session.racePlan} onChanged={onPlanChanged} />}
 
       {variants.length > 1 ? (
         <div className="variants" role="group" aria-label="Dauer wählen">

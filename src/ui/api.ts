@@ -1,5 +1,6 @@
 import type { SessionTier } from '../coach/types.ts'
 import type { CoachConfig, Execution, Plan, Progress, ZrlSettings, ZwiftRoute } from '../coach/types.ts'
+import type { BlockReading, DashboardSummary, RideTrace } from '../coach/dashboard.ts'
 import type { ZrlRaceInput } from './zrl-rows.ts'
 import { OFFLINE, humanError } from './error-message.ts'
 
@@ -112,6 +113,10 @@ export const getConfig = (): Promise<CoachConfig> => request<CoachConfig>('/api/
 export const putConfig = (config: CoachConfig): Promise<CoachConfig> =>
   request<CoachConfig>('/api/config', { method: 'PUT', body: JSON.stringify(config) })
 
+/** A goal race's race-day target in seconds; null goes back to the goal time. */
+export const putRaceTarget = (goalId: string, targetSec: number | null): Promise<CoachConfig> =>
+  request<CoachConfig>('/api/race-target', { method: 'PUT', body: JSON.stringify({ goalId, targetSec }) })
+
 export const fetchZwiftRoutes = (): Promise<readonly ZwiftRoute[]> =>
   request<readonly ZwiftRoute[]>('/api/zwift-routes')
 
@@ -196,3 +201,14 @@ export const postToStrava = async (activityId: string, templateId: string, date:
   if (outcome.status === 'posted') void getStrava(true)
   return outcome
 }
+
+/** Everything the activity summaries tell, without a single stream. */
+export const getDashboard = (weeks: number): Promise<DashboardSummary> =>
+  request<DashboardSummary>(`/api/dashboard?wochen=${weeks}`)
+
+/** Steady blocks of at most BLOCK_BATCH rides; the page asks batch by batch. */
+export const getDashboardBlocks = (ids: readonly string[]): Promise<readonly BlockReading[]> =>
+  request<readonly BlockReading[]>(`/api/dashboard/blocks?ids=${ids.map(encodeURIComponent).join(',')}`)
+
+export const getRideTrace = (activityId: string): Promise<RideTrace> =>
+  request<RideTrace>(`/api/dashboard/ride/${encodeURIComponent(activityId)}`)

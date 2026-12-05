@@ -777,3 +777,28 @@
     margin-left: calc(14px + 12px);
   }
 }
+
+.race-target {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+}
+.race-target__row,
+.race-target__picks {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.race-target__label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.race-target__label input {
+  width: 88px;
+  font-family: var(--mono);
+}
+.race-target__facts {
+  margin: 0;
+}

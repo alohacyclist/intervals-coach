@@ -17,6 +17,7 @@ type Props = {
   readonly index: number
   readonly strengthDone: boolean
   readonly onStrengthLogged: () => void
+  readonly onPlanChanged: () => void
   readonly destinations: Readonly<Record<string, readonly string[]>>
   readonly scheduled: readonly ScheduledWorkout[]
   /** Today's wish, so a push finds the plan that was on screen. */
@@ -55,6 +56,7 @@ export const DayCard = ({
   index,
   strengthDone,
   onStrengthLogged,
+  onPlanChanged,
   destinations,
   scheduled,
   intent,
@@ -135,6 +137,7 @@ export const DayCard = ({
               .map((entry) => entry.minutes)}
             destinations={destinations[session.sport] ?? []}
             intent={intent}
+            onPlanChanged={onPlanChanged}
           />
         ))}
       </div>
