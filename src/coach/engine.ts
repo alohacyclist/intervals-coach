@@ -32,6 +32,14 @@ import type { Completion } from './progression.ts'
 import { findTemplate, flattenBlocks, intensityClass, isPreferredSport, strengthSession, templatesFor } from './library.ts'
 import { buildSession } from './session.ts'
 import { aroundRace, raceSession, racesAround, withRace } from './race-day.ts'
+import {
+  aroundGoalRace,
+  goalRaceAround,
+  goalRaceSession,
+  goalRaceSport,
+  keepsStrengthOut,
+  raceDaySessions,
+} from './goal-race.ts'
 
 /** Minimum days between two hard sessions, regardless of sport. */
 const HARD_SPACING_DAYS = 2
@@ -685,10 +693,11 @@ export const planDays = (
       const phase = phases[primarySport]
       const budget = weeklyHardBudget(phase, config.profile)
       const around = racesAround(config, sports, date)
+      const goalRace = goalRaceAround(config, sports, date)
       const exhausted =
         (state.readiness.score === 'red' && isToday) || simulation.fitness.tsb < -30
       const decision = applyIntent(
-        aroundRace(
+        aroundGoalRace(aroundRace(
           applyWeeklyCapacity(
             decideDay(simulation, state, config, budget, dayIndex, date, sports),
             simulation,
@@ -699,7 +708,7 @@ export const planDays = (
           phases.Ride === 'RECOVERY',
           exhausted,
           minDaysSinceHard(simulation, sports) < HARD_SPACING_DAYS,
-        ),
+        ), goalRace),
         // A wish applies to today only; the days after follow from what it costs.
         dayIndex === 0 ? intent : undefined,
         simulation,
@@ -715,14 +724,14 @@ export const planDays = (
       const recommended =
         (around.race && dayType === 'KEY') || openers
           ? 'Ride'
-          : chooseRecommended(dayType, simulation, config, date, sports)
+          : goalRaceSport(goalRace, dayType) ?? chooseRecommended(dayType, simulation, config, date, sports)
 
       // A quality day is the only slot a maximal test can have, and the plan
       // takes it rather than waiting for the athlete to volunteer. Every sport
       // that is due gets its own, because which one to test is the athlete's
       // choice exactly as which one to train is.
       const testable =
-        dayType === 'KEY' && !simulation.testedThisWeek && !around.race && !around.raceTomorrow
+        dayType === 'KEY' && !simulation.testedThisWeek && !around.race && !around.raceTomorrow && !goalRace
 
       const regular = sports.map((sport) => {
         const sportPhase = phases[sport]
@@ -751,6 +760,8 @@ export const planDays = (
           if (template) return buildSession(template, config, reference.reason, date)
         }
         if (openers && sport === 'Ride') return buildSession(openers, config, decision.reason, date)
+        const raceWork = goalRaceSession(goalRace, sport, dayType, config, date, decision.reason)
+        if (raceWork) return raceWork
         const goalKind = goalForSport(config.goals, sport, date)?.kind
         const candidates = candidatesFor(
           sport,
@@ -770,14 +781,14 @@ export const planDays = (
         if (!best) return null
         return buildSession(best, config, reasonFor(best, dayType, sportPhase, simulation, ceilings), date)
       }).filter((session): session is PlannedSession => session !== null)
-      const options = withRace(
-        regular,
-        around.race ? raceSession(around.race, state, config, dayType) : null,
-        dayType,
-      )
+      const raceDay = raceDaySessions(goalRace, dayType, config, date, decision.reason)
+      const options =
+        raceDay ?? withRace(regular, around.race ? raceSession(around.race, state, config, dayType) : null, dayType)
       // The race is the one session of its day.
-      const strength = around.race ? null : strengthFor(dayType, simulation, isToday ? morningConfig : config)
-      const chosen = options.find((session) => session.sport === recommended) ?? null
+      const strength =
+        around.race || keepsStrengthOut(goalRace) ? null : strengthFor(dayType, simulation, isToday ? morningConfig : config)
+      // On race day the race, not its warm-up, is what the days after recover from.
+      const chosen = raceDay?.at(-1) ?? options.find((session) => session.sport === recommended) ?? null
 
       const day: PlannedDay = {
         date,

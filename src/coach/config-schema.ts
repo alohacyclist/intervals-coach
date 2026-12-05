@@ -244,6 +244,10 @@ const validateGoal = (raw: unknown, index: number, issues: string[]): Goal => {
     ...(positive(goal['distanceKm']) ? { distanceKm: Number(goal['distanceKm']) } : {}),
     ...(isIsoDate(goal['targetDate']) ? { targetDate: goal['targetDate'] } : {}),
     priority: goal['priority'] === 'B' ? 'B' : 'A',
+    // Only a race has a race day; anything else is a stale field, dropped rather than refused.
+    ...(goal['kind'] === 'raceTime' && positive(goal['raceDayTargetSec'])
+      ? { raceDayTargetSec: Math.round(Number(goal['raceDayTargetSec'])) }
+      : {}),
   }
 }
 

@@ -14,7 +14,8 @@ const byUrgency = (today: string) => (left: Goal, right: Goal): number => {
 
 /** Goals whose date has passed no longer steer the plan. */
 const active = (goals: readonly Goal[], today: string): readonly Goal[] =>
-  goals.filter((goal) => (weeksToGoal(goal, today) ?? 1) >= 0)
+  // Days, not weeks: a goal six days past rounds up to -0 weeks, which is not below zero.
+  goals.filter((goal) => goal.targetDate === undefined || diffDays(today, goal.targetDate) >= 0)
 
 export const primaryGoal = (goals: readonly Goal[], today: string): Goal | undefined =>
   [...active(goals, today)].sort(byUrgency(today))[0]

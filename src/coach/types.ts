@@ -118,6 +118,11 @@ export type Goal = {
   /** ISO date (YYYY-MM-DD). Absent for open-ended goals. */
   readonly targetDate?: string
   readonly priority: 'A' | 'B'
+  /**
+   * Seconds. What the athlete decides to run on race day, which may differ from
+   * the goal once the taper shows how the legs feel. Absent: the goal itself.
+   */
+  readonly raceDayTargetSec?: number
 }
 
 /** Why training is on hold. Each kind recovers differently — see coach/breaks.ts. */
@@ -253,6 +258,25 @@ export type Activity = {
   readonly zoneSeconds: Readonly<Record<string, number>>
   /** The recording device as intervals.icu names it, e.g. "Garmin Edge 530". */
   readonly device?: string | null
+  /** Power and heart rate summary intervals.icu computes per ride; absent without a power meter. */
+  readonly rideStats?: RideStats | null
+}
+
+/**
+ * Per-ride numbers as intervals.icu computes them over the whole ride. Only the
+ * dashboard reads them; the steady block rules work on the streams instead.
+ */
+export type RideStats = {
+  readonly averageWatts: number
+  readonly normalizedWatts: number | null
+  /** Normalized power per heartbeat, W/bpm. */
+  readonly efficiencyFactor: number | null
+  /** Normalized power over average power; 1.0 is perfectly even. */
+  readonly variabilityIndex: number | null
+  /** Pw:HR change between the halves of the whole ride, in percent. */
+  readonly decouplingPct: number | null
+  /** On a trainer: a virtual ride or the activity's trainer flag. */
+  readonly indoor: boolean
 }
 
 /**
@@ -496,6 +520,23 @@ export type PlannedSession = {
   /** The same session at each configured time budget, shortest first. */
   readonly variants: readonly SessionVariant[]
   readonly race?: RaceDetails
+  /** On a goal race's race plan: the target and what the threshold says about it. */
+  readonly racePlan?: RacePlanDetails
+}
+
+/** How a race-day target compares with what the current threshold projects. */
+export type RaceVerdict = 'ambitious' | 'fitting' | 'conservative'
+
+export type RacePlanDetails = {
+  readonly goalId: string
+  readonly distanceKm: number
+  readonly targetSec: number
+  readonly goalSec: number
+  /** The athlete's latest result over the distance. */
+  readonly lastSec: number
+  /** From the current threshold; null where there is none to project from. */
+  readonly projectedSec: number | null
+  readonly verdict: RaceVerdict | null
 }
 
 export type RaceDetails = {
