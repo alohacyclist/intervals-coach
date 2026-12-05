@@ -120,12 +120,12 @@ export const advance = (
     hardThisWeek: sameWeek
       ? simulation.hardThisWeek + efforts.filter((effort) => effort.hard).length
       : 0,
-    sessionsThisWeek: (sameWeek ? simulation.sessionsThisWeek : 0) + sessions.length,
+    sessionsThisWeek: sameWeek ? simulation.sessionsThisWeek + sessions.length : 0,
     hardThisWeekBySport: Object.fromEntries(
-      ALL_SPORTS.map((sport) => {
-        const carried = sameWeek ? simulation.hardThisWeekBySport[sport] : 0
-        return [sport, carried + hardIn(sport)]
-      }),
+      ALL_SPORTS.map((sport) => [
+        sport,
+        sameWeek ? simulation.hardThisWeekBySport[sport] + hardIn(sport) : 0,
+      ]),
     ) as Record<Sport, number>,
     stimulusAge: { ...bumpedAges, ...freshAges },
     // Every option shown counts as used, so the next day offers different work.
@@ -133,7 +133,7 @@ export const advance = (
       ...simulation.usedTemplateIds,
       ...offered.map((option) => option.template.id),
     ],
-    strengthThisWeek: (sameWeek ? simulation.strengthThisWeek : 0) + (strengthAdded ? 1 : 0),
+    strengthThisWeek: sameWeek ? simulation.strengthThisWeek + (strengthAdded ? 1 : 0) : 0,
     testedThisWeek: (sameWeek && simulation.testedThisWeek) || tested,
     consecutiveRest: efforts.length > 0 ? 0 : simulation.consecutiveRest + 1,
     weekStart: sameWeek ? simulation.weekStart : startOfWeek(nextDate),
