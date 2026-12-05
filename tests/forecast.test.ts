@@ -46,6 +46,13 @@ describe('where a goal stands today', () => {
     expect(weeksLeft).toBeLessThan(13)
   })
 
+  it('leaves a goal out once its day is gone, and keeps it on the day itself', () => {
+    const on = (targetDate: string) =>
+      forecastGoals({ ...config, goals: [{ ...ftpGoal, targetDate }] }, { today: TODAY })
+    expect(on(addDays(TODAY, -1))).toEqual([])
+    expect(on(TODAY)).toHaveLength(1)
+  })
+
   it('says so when the goal is already reached', () => {
     const reached = forecast(ftpGoal, withFtp(305))
     expect(reached.message).toContain('erreicht')

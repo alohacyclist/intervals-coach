@@ -332,6 +332,20 @@ describe('when a block measures', () => {
       expect(measurementDue('Run', context(noGoal, BLOCK_START, runTested), null)?.templateId).toBe(RUN_TEST)
     })
 
+    it('measures as usual once the race day passed without a result', () => {
+      const yesterday = addDays(BLOCK_START, -1)
+      const missed: CoachConfig = {
+        ...racing,
+        goals: [racing.goals[0]!, { ...racing.goals[1]!, targetDate: yesterday }],
+      }
+      const run: CoachConfig = {
+        ...racing,
+        goals: [racing.goals[0]!, { ...racing.goals[1]!, targetDate: yesterday, outcome: { date: yesterday, value: 2700 } }],
+      }
+      expect(measurementDue('Run', context(missed, BLOCK_START, runTested), null)?.templateId).toBe(RUN_TEST)
+      expect(measurementDue('Run', context(run, BLOCK_START, runTested), null)).toBeNull()
+    })
+
     it('still measures the other sport', () => {
       const due = measurementDue('Ride', context(racing, BLOCK_START, tested(BLOCK_START, 44)), null)
       expect(due?.templateId).toBe(BIKE_TEST)

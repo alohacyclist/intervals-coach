@@ -48,15 +48,19 @@ export type Measurement = {
   readonly reason: string
 }
 
-/** A race or a goal test in this block is the block's measurement. */
-const goalInBlock = (goals: readonly Goal[], sport: Sport, season: SeasonPosition): boolean => {
+/**
+ * A race or a goal test in this block is the block's measurement. One whose day
+ * passed without a result measured nothing, so the block measures as usual.
+ */
+const goalInBlock = (goals: readonly Goal[], sport: Sport, season: SeasonPosition, date: string): boolean => {
   const end = addDays(season.blockStart, season.blockWeeks * 7)
   return goals.some(
     (goal) =>
       goal.sport === sport &&
       goal.targetDate !== undefined &&
       goal.targetDate >= season.blockStart &&
-      goal.targetDate < end,
+      goal.targetDate < end &&
+      (goal.outcome !== undefined || goal.targetDate >= date),
   )
 }
 
@@ -78,7 +82,7 @@ export const measurementDue = (
     season.phase !== 'TAPER'
   const template = thresholdTestFor(sport)
   const sinceTest = template ? daysSinceLast(completions, template.id, date) : null
-  const raced = goalInBlock(context.goals, sport, season)
+  const raced = goalInBlock(context.goals, sport, season, date)
   const climbed = sinceTest !== null && ladderDone(sport, completions, budgetMinutes)
 
   // Never measured is never replaced: every target hangs on that number.

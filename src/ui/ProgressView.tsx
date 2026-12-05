@@ -187,7 +187,7 @@ export const ProgressView = ({ onNeedsOnboarding }: Props) => {
         <BenchmarkCard status={progress.benchmark} />
       )}
 
-      {config && <GoalsPanel goals={config.goals} forecast={progress.forecast} />}
+      {config && <GoalsPanel goals={config.goals} forecast={progress.forecast} today={progress.today} />}
     </>
   )
 }

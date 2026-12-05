@@ -4,6 +4,7 @@ import type { VolumeHistory } from './season.ts'
 import { diffDays, formatClock, formatSeconds } from './dates.ts'
 import { formatDistance, racePaceSecPer100m, racePaceSecPerKm } from './format.ts'
 import { findTemplate, thresholdTestFor } from './library.ts'
+import { goalAhead } from './phase.ts'
 import { ftpOf, thresholdFor } from './thresholds.ts'
 import { weekTarget } from './week-target.ts'
 
@@ -372,8 +373,9 @@ const forecastGoal = (goal: Goal, config: CoachConfig, volume: Volume, context: 
 
 export const forecastGoals = (config: CoachConfig, context: ForecastContext): readonly Forecast[] => {
   const volume = volumeOf(config, context)
+  // A goal whose day is gone has nothing left to forecast: the plan asks for its result instead.
   return config.goals
-    .filter((goal) => goal.outcome === undefined)
+    .filter((goal) => goalAhead(goal, context.today))
     .map((goal) => forecastGoal(goal, config, volume, context))
 }
 

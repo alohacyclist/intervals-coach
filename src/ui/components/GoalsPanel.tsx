@@ -1,6 +1,7 @@
 import type { Forecast, Goal } from '../../coach/types.ts'
 import { formatClock } from '../../coach/dates.ts'
 import { formatDistance } from '../../coach/format.ts'
+import { goalAhead } from '../../coach/phase.ts'
 
 const VERDICT_LABEL: Record<Forecast['verdict'], string> = {
   likely: 'wahrscheinlich',
@@ -29,27 +30,44 @@ const outcomeText = (goal: Goal, outcome: NonNullable<Goal['outcome']>): string 
   return `Ergebnis ${value}${distance} · ${germanDate(outcome.date)}`
 }
 
-/** Goals still ahead first; results below them. */
-const ordered = (goals: readonly Goal[]): readonly Goal[] => [
-  ...goals.filter((goal) => goal.outcome === undefined),
+/** A goal whose day is gone and whose result nobody entered yet. */
+const openResult = (goal: Goal, today: string): boolean => goal.outcome === undefined && !goalAhead(goal, today)
+
+const targetText = (goal: Goal): string => {
+  if (goal.kind === 'ftp') return `Ziel ${goal.targetValue} W`
+  const distance = goal.distanceKm === undefined ? '' : ` auf ${formatDistance(goal.sport, goal.distanceKm)}`
+  return `Ziel ${formatClock(goal.targetValue)}${distance}`
+}
+
+/** Goals still ahead first; the ones that are over below them. */
+const ordered = (goals: readonly Goal[], today: string): readonly Goal[] => [
+  ...goals.filter((goal) => goalAhead(goal, today)),
+  ...goals.filter((goal) => openResult(goal, today)),
   ...goals.filter((goal) => goal.outcome !== undefined),
 ]
+
+const valueText = (goal: Goal, assessment: Forecast | undefined, today: string): string => {
+  if (goal.outcome) return outcomeText(goal, goal.outcome)
+  if (openResult(goal, today) && goal.targetDate) return `${targetText(goal)} · war am ${germanDate(goal.targetDate)}`
+  return `${goalValue(goal, assessment?.currentValue ?? goal.currentValue)} · ${remaining(goal, assessment?.weeksLeft ?? null)}`
+}
 
 type Props = {
   readonly goals: readonly Goal[]
   readonly forecast: readonly Forecast[]
+  readonly today: string
 }
 
-export const GoalsPanel = ({ goals, forecast }: Props) => (
+export const GoalsPanel = ({ goals, forecast, today }: Props) => (
   <section className="goals">
     <h2>Ziele</h2>
-    {goals.every((goal) => goal.outcome !== undefined) && (
+    {!goals.some((goal) => goalAhead(goal, today)) && (
       <p className="goal__message">
         Kein konkretes Ziel – fit bleiben. Der Plan wechselt Grundlage und Aufbau in
         Vier-Wochen-Blöcken; ein Ziel legst du in den Einstellungen an.
       </p>
     )}
-    {ordered(goals).map((goal) => {
+    {ordered(goals, today).map((goal) => {
       const assessment = forecast.find((entry) => entry.goalId === goal.id)
       return (
         <article key={goal.id} className="goal">
@@ -61,12 +79,10 @@ export const GoalsPanel = ({ goals, forecast }: Props) => (
               </span>
             )}
             {goal.outcome && <span className="badge badge--done">abgeschlossen</span>}
+            {openResult(goal, today) && <span className="badge">vorbei</span>}
           </div>
-          <p className="goal__value">
-            {goal.outcome
-              ? outcomeText(goal, goal.outcome)
-              : `${goalValue(goal, assessment?.currentValue ?? goal.currentValue)} · ${remaining(goal, assessment?.weeksLeft ?? null)}`}
-          </p>
+          <p className="goal__value">{valueText(goal, assessment, today)}</p>
+          {openResult(goal, today) && <p className="goal__message">Ergebnis noch offen.</p>}
           {assessment && <p className="goal__message">{assessment.message}</p>}
           {assessment && assessment.options.length > 0 && (
             <ul className="goal__options">
