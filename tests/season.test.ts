@@ -37,7 +37,7 @@ const phases = (cfg: CoachConfig, from: number, count: number): readonly string[
   Array.from({ length: count }, (_unused, index) => phaseAt(cfg, week(from + index)))
 
 const minutesFrom = (from: string, minutes: readonly number[]) =>
-  minutes.map((value, index) => ({ start: addDays(from, index * 7), minutes: value }))
+  minutes.map((value, index) => ({ start: addDays(from, index * 7), minutes: value, runMinutes: 0 }))
 
 describe('the season as four-week blocks', () => {
   it('fills 39 weeks with cycles instead of one long base phase', () => {

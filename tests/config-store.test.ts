@@ -15,6 +15,22 @@ describe('config validation', () => {
     expect(validateConfig(stored).zrl).toEqual({ enabled: true, taper: false })
   })
 
+  it('keeps the weekly hours through saving and loading', () => {
+    const stored = { ...DEFAULT_CONFIG, profile: { ...DEFAULT_CONFIG.profile, weeklyHours: 5.5 } }
+    const loaded = validateConfig(JSON.parse(JSON.stringify(validateConfig(stored))))
+    expect(loaded.profile.weeklyHours).toBe(5.5)
+    expect('weeklyHours' in validateConfig(DEFAULT_CONFIG).profile).toBe(false)
+  })
+
+  it('rejects weekly hours that are not a positive number', () => {
+    const withHours = (weeklyHours: unknown) => ({
+      ...DEFAULT_CONFIG,
+      profile: { ...DEFAULT_CONFIG.profile, weeklyHours },
+    })
+    expect(() => validateConfig(withHours(0))).toThrow(/weeklyHours/)
+    expect(() => validateConfig(withHours('viel'))).toThrow(/weeklyHours/)
+  })
+
   it('accepts the default configuration', () => {
     expect(validateConfig(DEFAULT_CONFIG).profile.sports).toHaveLength(2)
   })

@@ -367,4 +367,23 @@ Risiken:
   - Demo: FTP-Ziel in Woche 10, Formtest in Woche −9 und −1, Tests in Woche −5 (Rad) und −4 (Schwimmen, Lauf nach der Erkältung).
   - Tests: `tests/season.test.ts`, `tests/volume.test.ts`. Sport-Rollen-Test in `tests/engine.test.ts` prüft jetzt den Block-Hauptreiz.
   - Gerät: ungetestet. Das Saisonband wurde nicht im Browser angesehen.
-- Nächster Schritt: Schritt Wochenziel.
+- Erledigt: Fehler beim Wochenwechsel (`a0b25cc`). Die Vorschau nahm den Sonntag in die neue Woche mit.
+- Erledigt: Schritt Wochenziel.
+  - `week-target.ts` (neu): Wochenziel in Minuten, Lauf-Deckel, Längen-Vorschlag je Einheit.
+  - `volume.ts`: Wochenbudget (`weeklyHours`, sonst `weeklySessions.max × sessionMinutes.normal`) und Untergrenze. Wochen tragen jetzt auch die Lauf-Minuten.
+  - `types-config.ts`, `config-schema.ts`: `profile.weeklyHours` optional, muss > 0 sein.
+  - `phase.ts`: harte Einheiten = kleinerer Wert aus Phasen-Deckel und der aufgerundeten Hälfte von `weeklySessions.max`.
+  - `session.ts`, `types-plan.ts`: jede Einheit trägt `suggestedTier`. `SessionCard.tsx` und `DayCard.tsx` zeigen diese Länge zuerst.
+  - `simulation.ts`, `done.ts`, `state.ts`: Minuten und Lauf-Minuten der Woche laufen in der Vorschau mit.
+  - `week.ts`, `WeekOutlookCard.tsx`: dritte Zahl „Umfang“ (`h:mm von h:mm h`) und der Satz „Du trainierst mehr als eingestellt.“
+  - Entscheidungen bei der Umsetzung:
+    - Das Ziel schlägt nur die Länge vor. Es sperrt nichts, die Wahl bleibt beim Nutzer.
+    - Harte Einheiten behalten ihre übliche Länge. Der Umfang bewegt sich über lockere und lange Einheiten.
+    - Die lange Einheit bekommt, was die übrigen Einheiten bei knapper Länge übrig lassen.
+    - Tests, Rennen und Formtests bleiben ganz, auch in einer vollen oder reduzierten Woche.
+    - Der Lauf-Deckel gilt auch für harte Läufe. Ohne Lauf-Wochen: zwei knappe Läufe.
+    - Der Satz erscheint erst ab 10 % über dem Budget.
+    - Widersprechen sich Stunden und Einheiten, gewinnen die Stunden.
+  - Tests: `tests/week-target.test.ts`, dazu `tests/phase.test.ts`, `tests/config-store.test.ts`, `tests/volume.test.ts`.
+  - Gerät: ungetestet. Die Wochenkarte wurde nicht im Browser angesehen.
+- Nächster Schritt: Schritt Sport-Anteil.

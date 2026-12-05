@@ -24,6 +24,7 @@ import type { Completion } from './progression.ts'
 import { findTemplate, flattenBlocks } from './library.ts'
 import { strengthSession } from './strength.ts'
 import { buildSession } from './session.ts'
+import { sizedFor, usualSessions, weekTarget } from './week-target.ts'
 import { aroundRace, raceSession, racesAround, withRace } from './race-day.ts'
 import {
   aroundGoalRace,
@@ -82,6 +83,7 @@ export const planDays = (
   doneToday: readonly Activity[] = [],
 ): readonly PlannedDay[] => {
   const budgetMinutes = config.profile.sessionMinutes.max
+  const weekSessions = usualSessions(config, state)
   const sports = selectedSports(config.profile)
   const trainedToday = effortsFrom(doneToday)
   const morningCompletions = completions.filter((completion) => completion.date < state.today)
@@ -113,6 +115,12 @@ export const planDays = (
       const season = seasonAt(config, date, state)
       const { phase } = season
       const budget = weeklyHardBudget(phase, config.profile)
+      const target = weekTarget(config, date, state)
+      const progress = {
+        minutes: simulation.minutesThisWeek,
+        runMinutes: simulation.runMinutesThisWeek,
+        sessionsLeft: weekSessions - simulation.sessionsThisWeek,
+      }
       const around = racesAround(config, sports, date)
       const goalRace = goalRaceAround(config, sports, date)
       const exhausted =
@@ -195,7 +203,8 @@ export const planDays = (
             scoreTemplate(left, simulation, view, phase, budgetMinutes, returning, goalKind, season.focus),
         )[0]
         if (!best) return null
-        return buildSession(best, config, reasonFor(best, dayType, phase, simulation, ceilings), date)
+        const session = buildSession(best, config, reasonFor(best, dayType, phase, simulation, ceilings), date)
+        return sizedFor(session, target, progress, config.profile.sessionMinutes)
       }).filter((session): session is PlannedSession => session !== null)
       const raceDay = raceDaySessions(goalRace, dayType, config, date, decision.reason)
       const options =

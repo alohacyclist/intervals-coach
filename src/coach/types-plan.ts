@@ -105,6 +105,8 @@ export type PlannedSession = {
   readonly humanSteps: readonly string[]
   /** The same session at each configured time budget, shortest first. */
   readonly variants: readonly SessionVariant[]
+  /** The version shown first: the usual one, or the one the week still asks for. */
+  readonly suggestedTier: SessionTier
   readonly race?: RaceDetails
   /** On a goal race's race plan: the target and what the threshold says about it. */
   readonly racePlan?: RacePlanDetails
@@ -375,6 +377,10 @@ export type WeekOutlook = {
   readonly daysLeft: number
   readonly sessions: { readonly done: number; readonly planned: number; readonly max: number }
   readonly quality: { readonly done: number; readonly budget: number }
+  /** Minutes trained against the week's target. The target rates, it does not block. */
+  readonly minutes: { readonly done: number; readonly target: number }
+  /** One sentence when the settings no longer describe the athlete, else null. */
+  readonly note: string | null
   readonly phase: Phase
   readonly recoveryWeek: boolean
   readonly longDone: boolean

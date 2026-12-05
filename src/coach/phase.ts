@@ -40,14 +40,11 @@ const PHASE_HARD_BUDGET: Readonly<Record<Phase, number>> = {
 }
 
 /**
- * Hard sessions per week. Capped by what the athlete can actually fit in, since
- * low-volume plans need at least one easy or long session as a base.
+ * Hard sessions per week. At most every second session: with four a week, three
+ * hard ones leave a single easy day to carry all of the volume.
  */
-export const weeklyHardBudget = (phase: Phase, profile: AthleteProfile): number => {
-  const phaseBudget = PHASE_HARD_BUDGET[phase]
-  const volumeBudget = Math.max(1, profile.weeklySessions.max - 1)
-  return Math.min(phaseBudget, volumeBudget)
-}
+export const weeklyHardBudget = (phase: Phase, profile: AthleteProfile): number =>
+  Math.min(PHASE_HARD_BUDGET[phase], Math.ceil(profile.weeklySessions.max / 2))
 
 export const PHASE_LABELS: Readonly<Record<Phase, string>> = {
   BASE: 'Grundlage',

@@ -21,6 +21,8 @@ const SPORT_LABELS: Readonly<Record<string, string>> = {
 const ticks = (done: number, total: number): readonly boolean[] =>
   Array.from({ length: Math.max(done, total) }, (_unused, index) => index < done)
 
+const clock = (minutes: number): string => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`
+
 const days = (count: number): string => (count === 1 ? 'noch heute' : `noch ${count} Tage`)
 
 export const WeekOutlookCard = ({ week }: Props) => {
@@ -65,6 +67,14 @@ export const WeekOutlookCard = ({ week }: Props) => {
             </span>
           </dd>
         </div>
+        <div>
+          <dt>Umfang</dt>
+          <dd>
+            <span className="readout">
+              {clock(week.minutes.done)} von {clock(week.minutes.target)} h
+            </span>
+          </dd>
+        </div>
       </dl>
 
       <p className="outlook__line">
@@ -74,6 +84,7 @@ export const WeekOutlookCard = ({ week }: Props) => {
         {sessionsLeft > 0 ? ` · ${sessionsLeft} Einheit${sessionsLeft === 1 ? '' : 'en'} bis zum Pensum` : ''}
         {week.longDone ? ' · lange Einheit steht' : ''}
       </p>
+      {week.note && <p className="outlook__line">{week.note}</p>}
 
       {week.openStimuli.length > 0 && (
         <ul className="outlook__gaps">

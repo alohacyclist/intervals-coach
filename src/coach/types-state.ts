@@ -142,6 +142,8 @@ export type StimulusRecency = {
 export type WeekMinutes = {
   readonly start: string
   readonly minutes: number
+  /** The running among them: what the legs are used to. */
+  readonly runMinutes: number
 }
 
 export type TrainingState = {
@@ -156,6 +158,9 @@ export type TrainingState = {
   readonly hardSessionsLast7: number
   readonly hardSessionsThisWeek: number
   readonly sessionsThisWeek: number
+  /** Minutes trained this week, with or without a load. */
+  readonly minutesThisWeek: number
+  readonly runMinutesThisWeek: number
   readonly hardThisWeekBySport: Readonly<Record<Sport, number>>
   /** Named sessions of the last ten days, by sport — a run cannot repeat a ride. */
   readonly recentWorkouts: readonly RecentWorkout[]

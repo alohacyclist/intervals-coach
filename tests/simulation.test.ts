@@ -6,7 +6,7 @@ import type { Effort } from '../src/coach/done.ts'
 import { baselineWellness, config, TODAY, wellness } from './fixtures.ts'
 
 const SUNDAY = addDays(startOfWeek(TODAY), 6)
-const ride: Effort = { sport: 'Ride', load: 80, hard: true, stimuli: ['THRESHOLD'] }
+const ride: Effort = { sport: 'Ride', load: 80, minutes: 60, hard: true, stimuli: ['THRESHOLD'] }
 
 const simulationOn = (today: string) =>
   initSimulation(buildState([], [wellness(0), ...baselineWellness()], today), config)

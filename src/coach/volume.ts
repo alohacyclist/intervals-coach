@@ -1,9 +1,22 @@
-import type { Activity, Sport, WeekMinutes } from './types.ts'
+import type { Activity, AthleteProfile, Sport, WeekMinutes } from './types.ts'
 import { ALL_SPORTS } from './types.ts'
 import { addDays, diffDays, startOfWeek } from './dates.ts'
 
 /** Six weeks: long enough to tell a runner from someone who ran twice. */
 const RECENT_SESSION_DAYS = 42
+
+export const minutesOf = (activities: readonly Activity[]): number =>
+  Math.round(activities.reduce((sum, activity) => sum + activity.movingTimeSec, 0) / 60)
+
+/** Minutes a week the athlete has: the hours they named, else their sessions at the usual length. */
+export const weeklyBudgetMinutes = (profile: AthleteProfile): number =>
+  profile.weeklyHours !== undefined
+    ? Math.round(profile.weeklyHours * 60)
+    : profile.weeklySessions.max * profile.sessionMinutes.normal
+
+/** Minutes a week the profile promises, whatever was recorded. */
+export const weeklyFloorMinutes = (profile: AthleteProfile): number =>
+  Math.min(weeklyBudgetMinutes(profile), profile.weeklySessions.min * profile.sessionMinutes.normal)
 
 /**
  * Minutes trained per complete calendar week, oldest first, up to the week
@@ -22,10 +35,12 @@ export const weeklyMinutes = (activities: readonly Activity[], today: string): r
   return Array.from({ length: count }, (_unused, index) => {
     const start = addDays(first, index * 7)
     const end = addDays(start, 7)
-    const seconds = trained
-      .filter((activity) => activity.date >= start && activity.date < end)
-      .reduce((sum, activity) => sum + activity.movingTimeSec, 0)
-    return { start, minutes: Math.round(seconds / 60) }
+    const week = trained.filter((activity) => activity.date >= start && activity.date < end)
+    return {
+      start,
+      minutes: minutesOf(week),
+      runMinutes: minutesOf(week.filter((activity) => activity.sport === 'Run')),
+    }
   })
 }
 

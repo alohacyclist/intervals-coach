@@ -101,6 +101,8 @@ export type AthleteProfile = {
   readonly weeklySessions: WeeklySessions
   /** Time budget for a single session in minutes. */
   readonly sessionMinutes: SessionMinutes
+  /** Hours a week there are for training. Without it the sessions stand in. */
+  readonly weeklyHours?: number
 }
 
 export type GoalKind = 'ftp' | 'raceTime'

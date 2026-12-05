@@ -21,6 +21,8 @@ export type Simulation = {
   readonly lastHardLoad: Readonly<Record<Sport, number>>
   readonly hardThisWeek: number
   readonly sessionsThisWeek: number
+  readonly minutesThisWeek: number
+  readonly runMinutesThisWeek: number
   readonly hardThisWeekBySport: Readonly<Record<Sport, number>>
   readonly stimulusAge: Readonly<Record<string, number>>
   readonly usedTemplateIds: readonly string[]
@@ -44,6 +46,8 @@ export const initSimulation = (state: TrainingState, config: CoachConfig): Simul
   lastHardLoad: state.lastHardLoad,
   hardThisWeek: state.hardSessionsThisWeek,
   sessionsThisWeek: state.sessionsThisWeek,
+  minutesThisWeek: state.minutesThisWeek,
+  runMinutesThisWeek: state.runMinutesThisWeek,
   hardThisWeekBySport: state.hardThisWeekBySport,
   stimulusAge: Object.fromEntries(
     state.recency.map((entry) => [`${entry.sport}:${entry.stimulus}`, entry.daysAgo]),
@@ -79,6 +83,9 @@ export const blockingHardLoad = (simulation: Simulation, sports: readonly Sport[
 export const plannedEffort = (session: PlannedSession, dayType: DayType): Effort => ({
   sport: session.sport,
   load: session.template.load,
+  minutes:
+    session.variants.find((variant) => variant.tier === session.suggestedTier)?.minutes ??
+    session.template.minutes,
   hard: dayType === 'KEY' || intensityClass(session.template.stimulus) === 'hard',
   stimuli: [session.template.stimulus],
 })
@@ -93,6 +100,7 @@ export const advance = (
 ): Simulation => {
   const sameWeek = startOfWeek(nextDate) === simulation.weekStart
   const sessions = efforts.filter((effort) => effort.sport !== 'Other')
+  const minutesIn = (list: readonly Effort[]): number => list.reduce((sum, effort) => sum + effort.minutes, 0)
   const hardIn = (sport: Sport) =>
     efforts.filter((effort) => effort.hard && effort.sport === sport).length
   const hardLoadIn = (sport: Sport): number => {
@@ -121,6 +129,10 @@ export const advance = (
       ? simulation.hardThisWeek + efforts.filter((effort) => effort.hard).length
       : 0,
     sessionsThisWeek: sameWeek ? simulation.sessionsThisWeek + sessions.length : 0,
+    minutesThisWeek: sameWeek ? simulation.minutesThisWeek + minutesIn(sessions) : 0,
+    runMinutesThisWeek: sameWeek
+      ? simulation.runMinutesThisWeek + minutesIn(sessions.filter((effort) => effort.sport === 'Run'))
+      : 0,
     hardThisWeekBySport: Object.fromEntries(
       ALL_SPORTS.map((sport) => [
         sport,

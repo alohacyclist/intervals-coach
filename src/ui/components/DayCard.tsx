@@ -24,9 +24,9 @@ type Props = {
   readonly intent?: string
 }
 
-/** The version shown first, mirroring the preference SessionCard applies. */
+/** The version SessionCard shows first. */
 const usualVariant = (session: PlannedSession) =>
-  session.variants.find((variant) => variant.tier === 'normal') ??
+  session.variants.find((variant) => variant.tier === session.suggestedTier) ??
   session.variants[session.variants.length - 1]
 
 /** What a preview day is actually asked for: sport, name, size — not the intervals. */

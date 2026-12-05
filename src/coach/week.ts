@@ -5,6 +5,7 @@ import { LIBRARY } from './library.ts'
 import { weeklyHardBudget } from './phase.ts'
 import { phaseAt } from './season.ts'
 import { selectedSports } from './thresholds.ts'
+import { targetNote, weekTarget } from './week-target.ts'
 
 /**
  * Stimuli worth watching over a week. Endurance and recovery take care of
@@ -43,6 +44,7 @@ export const weekOutlook = (state: TrainingState, config: CoachConfig): WeekOutl
   const sports = selectedSports(config.profile)
   const phase = phaseAt(config, today, state)
   const elapsed = diffDays(weekStart, today)
+  const target = weekTarget(config, today, state)
 
   const openStimuli = sports
     .flatMap((sport) =>
@@ -68,6 +70,8 @@ export const weekOutlook = (state: TrainingState, config: CoachConfig): WeekOutl
       done: state.hardSessionsThisWeek,
       budget: weeklyHardBudget(phase, config.profile),
     },
+    minutes: { done: state.minutesThisWeek, target: target.minutes },
+    note: targetNote(target),
     phase,
     recoveryWeek: phase === 'RECOVERY',
     // Within this week, not within the last seven days: the week is the unit.

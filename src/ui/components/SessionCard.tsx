@@ -38,13 +38,6 @@ const raceFacts = (race: RaceDetails): string =>
     .filter(Boolean)
     .join(' · ')
 
-/** The usual day is what the athlete sees first; the others are one tap away. */
-const preferredTier = (session: PlannedSession): SessionTier => {
-  const variants = session.variants
-  const normal = variants.find((variant) => variant.tier === 'normal')
-  return normal?.tier ?? variants[variants.length - 1]?.tier ?? 'max'
-}
-
 export const SessionCard = ({
   session,
   date,
@@ -57,7 +50,7 @@ export const SessionCard = ({
 }: Props) => {
   const [push, setPush] = useState<PushState>({ status: 'idle' })
   const [sent, setSent] = useState<readonly number[]>([])
-  const [tier, setTier] = useState<SessionTier>(() => preferredTier(session))
+  const [tier, setTier] = useState<SessionTier>(session.suggestedTier)
 
   const variants = session.variants
   const active = variants.find((variant) => variant.tier === tier) ?? variants[variants.length - 1]

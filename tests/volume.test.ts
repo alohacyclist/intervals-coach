@@ -12,21 +12,21 @@ describe('minutes trained per week', () => {
       activity(1, 'Ride'), // this week
     ]
     expect(weeklyMinutes(activities, TODAY)).toEqual([
-      { start: '2026-08-17', minutes: 180 },
-      { start: '2026-08-24', minutes: 60 },
+      { start: '2026-08-17', minutes: 180, runMinutes: 30 },
+      { start: '2026-08-24', minutes: 60, runMinutes: 60 },
     ])
   })
 
   it('counts a session without load: it was trained all the same', () => {
     expect(weeklyMinutes([activity(9, 'Run', { load: 0, averageHr: null })], TODAY)).toEqual([
-      { start: '2026-08-24', minutes: 60 },
+      { start: '2026-08-24', minutes: 60, runMinutes: 60 },
     ])
   })
 
   it('drops the week the history is cut into', () => {
     // Friday 21.08. is the earliest day: its week is not known in full.
     expect(weeklyMinutes([activity(12, 'Ride'), activity(3, 'Ride')], TODAY)).toEqual([
-      { start: '2026-08-24', minutes: 60 },
+      { start: '2026-08-24', minutes: 60, runMinutes: 0 },
     ])
   })
 

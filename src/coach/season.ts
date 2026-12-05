@@ -10,6 +10,7 @@ import type {
 } from './types.ts'
 import { addDays, diffDays, startOfWeek } from './dates.ts'
 import { primaryGoal } from './phase.ts'
+import { weeklyBudgetMinutes, weeklyFloorMinutes } from './volume.ts'
 
 /**
  * The season as four-week blocks, one plan for every sport.
@@ -155,7 +156,7 @@ const reducedAt = (layout: Layout, weekStart: string): boolean => {
   return phase === 'RECOVERY' || phase === 'TAPER'
 }
 
-const inBreak = (breaks: readonly TrainingBreak[], weekStart: string): boolean =>
+export const inBreak = (breaks: readonly TrainingBreak[], weekStart: string): boolean =>
   breaks.some((entry) => entry.from <= addDays(weekStart, 6) && entry.until >= weekStart)
 
 /**
@@ -169,8 +170,7 @@ const averageMinutes = (
   before: string,
   history: VolumeHistory | undefined,
 ): number => {
-  const { weeklySessions, sessionMinutes } = config.profile
-  const floor = weeklySessions.min * sessionMinutes.normal
+  const floor = weeklyFloorMinutes(config.profile)
   if (history === undefined) return floor
   const thisWeek = startOfWeek(history.today)
   const cutoff = before < thisWeek ? before : thisWeek
@@ -189,17 +189,22 @@ const averageMinutes = (
   return Math.max(floor, load.reduce((sum, week) => sum + week.minutes, 0) / load.length)
 }
 
+/** A normal week as trained before `before`, in the season `date` belongs to. */
+export const normalWeekMinutes = (
+  config: CoachConfig,
+  date: string,
+  before: string,
+  history?: VolumeHistory,
+): number => averageMinutes(config, layoutFor(config, date), before, history)
+
 /** Decided when the block begins, from the weeks before it: a missed week does not flip it. */
 const volumeHolds = (
   config: CoachConfig,
   layout: Layout,
   block: Block,
   history: VolumeHistory | undefined,
-): boolean => {
-  const { weeklySessions, sessionMinutes } = config.profile
-  const budget = weeklySessions.max * sessionMinutes.normal
-  return budget >= averageMinutes(config, layout, block.start, history) * VOLUME_ROOM
-}
+): boolean =>
+  weeklyBudgetMinutes(config.profile) >= averageMinutes(config, layout, block.start, history) * VOLUME_ROOM
 
 const isReplaced = (
   config: CoachConfig,

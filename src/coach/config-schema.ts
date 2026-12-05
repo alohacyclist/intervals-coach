@@ -189,6 +189,11 @@ const validateProfile = (raw: unknown, issues: string[]): AthleteProfile => {
     if (!positive(value)) issues.push(`profile.sessionMinutes.${tier} muss > 0 sein`)
   }
 
+  const weeklyHours = profile['weeklyHours']
+  if (weeklyHours !== undefined && weeklyHours !== null && !positive(weeklyHours)) {
+    issues.push('profile.weeklyHours muss > 0 sein')
+  }
+
   const equipment = profile['equipment']
   const validEquipment: Equipment =
     equipment === 'gym' || equipment === 'dumbbells' || equipment === 'bodyweight'
@@ -204,6 +209,7 @@ const validateProfile = (raw: unknown, issues: string[]): AthleteProfile => {
     lthr: positive(profile['lthr']) ? Number(profile['lthr']) : null,
     weeklySessions: { min: Number(sessions['min']), max: Number(sessions['max']) },
     sessionMinutes,
+    ...(positive(weeklyHours) ? { weeklyHours } : {}),
   }
 }
 
