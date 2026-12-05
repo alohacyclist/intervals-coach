@@ -177,7 +177,7 @@ export const ProgressView = ({ onNeedsOnboarding }: Props) => {
 
       {!early && <FitnessCurve points={progress.fitness} />}
 
-      <SeasonBand season={progress.season} />
+      <SeasonBand season={progress.season} note={progress.seasonNote} />
 
       {!early && <WeekBars weeks={progress.weeks} />}
 

@@ -138,6 +138,12 @@ export type StimulusRecency = {
   readonly daysAgo: number
 }
 
+/** Minutes trained in one complete calendar week. */
+export type WeekMinutes = {
+  readonly start: string
+  readonly minutes: number
+}
+
 export type TrainingState = {
   readonly today: string
   readonly overall: Fitness
@@ -172,6 +178,10 @@ export type TrainingState = {
   readonly strengthSessionsThisWeek: number
   /** Rest days immediately before today — three in a row start to cost fitness. */
   readonly consecutiveRestDays: number
+  /** Complete weeks of the fetched history, oldest first — what a normal week really is. */
+  readonly weeklyMinutes: readonly WeekMinutes[]
+  /** Sessions per sport over the last six weeks, with or without a load. */
+  readonly sessionsLast6Weeks: Readonly<Record<Sport, number>>
 }
 
 /**

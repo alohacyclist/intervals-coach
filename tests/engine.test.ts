@@ -78,8 +78,13 @@ describe('plan engine', () => {
   })
 
   it('spends a recovery week quality day only once, though it offers only tempo', () => {
-    // The plan started three calendar weeks ago, so this is its fourth: a recovery week.
-    const recoveryWeek = { ...config, planStart: addDays(startOfWeek(TODAY), -21) }
+    // Without a date the blocks count from the plan start: three calendar weeks
+    // ago makes this the fourth week, a recovery week.
+    const recoveryWeek = {
+      ...config,
+      planStart: addDays(startOfWeek(TODAY), -21),
+      goals: config.goals.map((goal) => ({ ...goal, targetDate: undefined })),
+    }
     const days = planDays(stateFrom(rested), recoveryWeek, 3)
     expect(days[0]?.phase).toBe('RECOVERY')
     expect(days[0]?.dayType).toBe('KEY')
@@ -243,20 +248,33 @@ describe('plan engine', () => {
 })
 
 describe('sport roles and returning to training', () => {
-  // A goal eight weeks out puts both sports into the build phase, where the
-  // VO2max and threshold templates actually live.
+  // A goal eight weeks after the plan start leaves room for one build block and
+  // the race block, so this week is a build week, where the VO2max and threshold
+  // templates actually live.
   const buildPhase = {
     ...config,
-    goals: config.goals.map((goal) => ({ ...goal, targetDate: '2026-10-28' })),
+    goals: config.goals.map((goal) => ({ ...goal, targetDate: '2026-10-21' })),
   }
 
   const optionFor = (day: ReturnType<typeof planDays>[number] | undefined, sport: 'Ride' | 'Run') =>
     day?.options.find((option) => option.sport === sport)
 
-  it('gives running the VO2max work and cycling the threshold work', () => {
+  it('opens a build block with its main stimulus in every sport', () => {
+    // The one build block before the race block works on VO2max.
     const [today] = planDays(stateFrom(rested), buildPhase, 3, measured)
     expect(today?.dayType).toBe('KEY')
     expect(optionFor(today, 'Run')?.template.stimulus).toBe('VO2')
+    expect(optionFor(today, 'Ride')?.template.stimulus).toBe('VO2')
+  })
+
+  it('works on the threshold in the build block before that', () => {
+    const twoBlocks = {
+      ...config,
+      goals: config.goals.map((goal) => ({ ...goal, targetDate: '2026-11-18' })),
+    }
+    const [today] = planDays(stateFrom(rested), twoBlocks, 3, measured)
+    expect(today?.dayType).toBe('KEY')
+    expect(optionFor(today, 'Run')?.template.stimulus).toBe('THRESHOLD')
     expect(optionFor(today, 'Ride')?.template.stimulus).toBe('THRESHOLD')
   })
 
@@ -861,9 +879,15 @@ describe('the reference session', () => {
   // Lang genug gelaufen, dass die Referenzeinheit fällig ist — und ein Montag, weil
   // die Erholungswochen in Kalenderwochen zählen und keine davon auf "heute" fallen soll.
   const longRunning = { ...config, planStart: '2026-01-05' }
+  // Right after a threshold test the reference session would compare against nothing new.
+  const measuredLastMonth = ['test-bike-ftp20', 'test-run-thr20'].flatMap((templateId) => {
+    const event = plannedEvent(30, templateId, { externalId: `coach:2026-08-01:${templateId}` })
+    const act = activity(30, 'Ride', { load: 80, pairedEventId: event.id, compliance: 95 })
+    return completionsFrom([event], [act])
+  })
 
   it('lands on a quality day once it is due, without the athlete deciding', () => {
-    const [today] = planDays(stateFrom(rested), longRunning, 1, measured)
+    const [today] = planDays(stateFrom(rested), longRunning, 1, measuredLastMonth)
     expect(today?.dayType).toBe('KEY')
     expect(today?.options.map((option) => option.template.id)).toContain('bench-bike-4x4')
     expect(
@@ -881,7 +905,12 @@ describe('the reference session', () => {
 
 describe('choosing which threshold to measure', () => {
   it('offers the test for every sport it is due for, not only the recommendation', () => {
-    const [today] = planDays(stateFrom(rested), config, 1, [])
+    // Six runs in six weeks: enough running for an effort at the limit.
+    const runner = [
+      ...rested,
+      ...[16, 20, 25, 30, 35].map((daysAgo) => activity(daysAgo, 'Run', { load: 40, intensity: 70 })),
+    ]
+    const [today] = planDays(stateFrom(runner), config, 1, [])
     expect(today?.dayType).toBe('KEY')
     const measuring = (today?.options ?? []).filter(
       (option) => option.template.measures === 'threshold',

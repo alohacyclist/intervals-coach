@@ -14,13 +14,14 @@ import { thresholdTestFor } from './library.ts'
  * than left to the athlete, who has every reason to keep putting it off.
  */
 
-export const TEST_INTERVAL_WEEKS = 10
+/** Every second four-week block. */
+export const TEST_INTERVAL_WEEKS = 8
 const TEST_INTERVAL_DAYS = TEST_INTERVAL_WEEKS * 7
 
 /** A maximal effort on tired legs measures the fatigue, not the threshold. */
 const MIN_TSB = -15
 /** Matching the engine: after this long away, the first session back is not a test. */
-const LAYOFF_DAYS = 10
+export const LAYOFF_DAYS = 10
 
 /** An FTP goal is decided by a test, so the week that ends on its date gets one. */
 const GOAL_WEEK_DAYS = 7
@@ -42,7 +43,7 @@ export type ThresholdTest = {
   readonly reason: string
 }
 
-const daysSinceLast = (
+export const daysSinceLast = (
   completions: readonly Completion[],
   templateId: string,
   today: string,
@@ -71,6 +72,8 @@ export const thresholdTestDue = (
   budgetMinutes: number,
   daysSinceAnySession: number,
   goalWeekFrom: string | null = null,
+  /** Shorter in the first week of a block, where waiting means waiting four more weeks. */
+  intervalDays: number = TEST_INTERVAL_DAYS,
 ): ThresholdTest | null => {
   const template = thresholdTestFor(sport)
   if (!template) return null
@@ -100,7 +103,7 @@ export const thresholdTestDue = (
         'Standortbestimmung: deine Schwelle ist bisher nie gemessen worden. Aus Intervallen lässt sie sich nur nach unten begrenzen, nie nach oben — alle Vorgaben hängen aber daran.',
     }
   }
-  if (since >= TEST_INTERVAL_DAYS) {
+  if (since >= intervalDays) {
     return {
       sport,
       templateId: template.id,

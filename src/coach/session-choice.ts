@@ -5,6 +5,7 @@ import type {
   IntensityClass,
   Phase,
   RecentWorkout,
+  SeasonFocus,
   Sport,
   Stimulus,
   TrainingState,
@@ -89,6 +90,8 @@ export const scoreTemplate = (
   budgetMinutes: number,
   returning: boolean,
   goalKind: GoalKind | undefined,
+  /** The main stimulus of the current build block. */
+  focus: SeasonFocus | null = null,
 ): number => {
   const dueness = Math.min(stimulusAge(simulation, template.sport, template.stimulus), STALE_STIMULUS_DAYS) / STALE_STIMULUS_DAYS
   const fit = template.minutes <= budgetMinutes ? 1 : -5
@@ -111,9 +114,11 @@ export const scoreTemplate = (
         ? 1.5
         : 0.7
       : 0
+  const focusBonus = focus !== null && template.stimulus === focus ? 1 : 0
   return (
     3 * dueness +
     phaseAffinity(phase, template.stimulus) +
+    focusBonus +
     goalBonus +
     roleBonus +
     layoffPenalty +

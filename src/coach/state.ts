@@ -13,6 +13,7 @@ import { addDays, diffDays, startOfWeek } from './dates.ts'
 import { computeFitness, deliveredStimuli, isHardActivity, rampRate } from './fitness.ts'
 import { computeReadiness } from './readiness.ts'
 import { raceSamples } from './zrl.ts'
+import { sessionsLast6Weeks, weeklyMinutes } from './volume.ts'
 
 const NEVER = 99
 
@@ -205,5 +206,7 @@ export const buildState = (
     daysSinceAnySession: daysSinceAny(activities, today),
     consecutiveRestDays: consecutiveRestDays(activities, today),
     strengthSessionsThisWeek: thisWeek.filter((activity) => activity.isStrength).length,
+    weeklyMinutes: weeklyMinutes(activities, today),
+    sessionsLast6Weeks: sessionsLast6Weeks(activities, today),
   }
 }

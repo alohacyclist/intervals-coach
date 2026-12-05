@@ -14,6 +14,8 @@ import type { WorkReading } from './efficiency.ts'
 import { efficiencyChange } from './efficiency.ts'
 
 export const BENCHMARK_INTERVAL_WEEKS = 8
+/** In a block's first week it counts as due two weeks early: the next chance is a block away. */
+const FIRST_WEEK_INTERVAL_DAYS = (BENCHMARK_INTERVAL_WEEKS - 2) * 7
 /** Heart rate wanders a couple of beats day to day; less than this proves nothing. */
 const MEANINGFUL_HR_DELTA = 2
 /** Two beats at 160 is 1.25 %; pace per beat needs a little more than that to mean something. */
@@ -58,6 +60,8 @@ export const benchmarkDue = (
   phase: Phase,
   returning: boolean,
   budgetMinutes: number,
+  /** The first week of a block is where measuring belongs; elsewhere only an overdue one is caught up. */
+  firstBlockWeek = false,
 ): BenchmarkDue | null => {
   const template = benchmarkTemplateFor(sport)
   if (!template) return null
@@ -70,7 +74,10 @@ export const benchmarkDue = (
     .map((completion) => diffDays(completion.date, today))
     .filter((age) => age >= 0)
   const since = done.length === 0 ? diffDays(planStart, today) : Math.min(...done)
-  if (since < BENCHMARK_INTERVAL_WEEKS * 7) return null
+  const due = firstBlockWeek
+    ? done.length === 0 || since >= FIRST_WEEK_INTERVAL_DAYS
+    : since >= BENCHMARK_INTERVAL_WEEKS * 7
+  if (!due) return null
 
   return {
     sport,

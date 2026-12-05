@@ -4,7 +4,6 @@ import type {
   Intent,
   StrengthSuggestion,
   DayType,
-  Phase,
   PlannedDay,
   PlannedSession,
   Sport,
@@ -12,11 +11,13 @@ import type {
   WorkoutTemplate,
 } from './types.ts'
 import { addDays, weekdayDe } from './dates.ts'
-import { goalForSport, phaseForSport, primaryGoal, weeklyHardBudget } from './phase.ts'
+import { goalForSport, weeklyHardBudget } from './phase.ts'
+import { seasonAt } from './season.ts'
 import { selectedSports } from './thresholds.ts'
 import { breakLimit, returnWindow } from './breaks.ts'
-import { ftpGoalWeekFrom, thresholdTestDue } from './threshold-test.ts'
-import { benchmarkDue } from './benchmark.ts'
+import { ftpGoalWeekFrom } from './threshold-test.ts'
+import { measurementDue } from './measurement.ts'
+import type { MeasurementContext } from './measurement.ts'
 import { levelCeilings } from './progression.ts'
 import { completedFrom, effortsFrom } from './done.ts'
 import type { Completion } from './progression.ts'
@@ -108,12 +109,9 @@ export const planDays = (
       const known = isToday ? morningCompletions : completions
       const view = isToday ? state : laterState
       const ceilings = levelCeilings(known)
-      const phases = Object.fromEntries(
-        sports.map((sport) => [sport, phaseForSport(config, sport, date)]),
-      ) as Record<Sport, Phase>
-      // Without a goal the first sport sets the phase; 'Ride' alone left a runner with no budget at all.
-      const primarySport = primaryGoal(config.goals, date)?.sport ?? sports[0] ?? 'Ride'
-      const phase = phases[primarySport]
+      // One block plan for every sport: the phase belongs to the week, not to the sport.
+      const season = seasonAt(config, date, state)
+      const { phase } = season
       const budget = weeklyHardBudget(phase, config.profile)
       const around = racesAround(config, sports, date)
       const goalRace = goalRaceAround(config, sports, date)
@@ -128,7 +126,7 @@ export const planDays = (
             config,
           ),
           around,
-          phases.Ride === 'RECOVERY',
+          phase === 'RECOVERY',
           exhausted,
           minDaysSinceHard(simulation, sports) < HARD_SPACING_DAYS,
         ), goalRace),
@@ -156,32 +154,26 @@ export const planDays = (
       const testable =
         dayType === 'KEY' && !simulation.testedThisWeek && !around.race && !around.raceTomorrow && !goalRace
 
+      const measuring: MeasurementContext = {
+        completions: known,
+        date,
+        fitness: simulation.fitness,
+        season,
+        returning,
+        budgetMinutes,
+        daysSinceAnySession: state.daysSinceAnySession,
+        runsLast6Weeks: state.sessionsLast6Weeks.Run,
+        goals: config.goals,
+        planStart: config.planStart,
+      }
+
       const regular = sports.map((sport) => {
-        const sportPhase = phases[sport]
-        const test = testable
-          ? thresholdTestDue(
-              sport,
-              known,
-              date,
-              simulation.fitness,
-              sportPhase,
-              returning,
-              budgetMinutes,
-              state.daysSinceAnySession,
-              openGoalWeek(config, sport, date, plan),
-            )
+        const measurement = testable
+          ? measurementDue(sport, measuring, openGoalWeek(config, sport, date, plan))
           : null
-        if (test) {
-          const template = findTemplate(test.templateId)
-          if (template) return buildSession(template, config, test.reason, date)
-        }
-        // Setting the numbers comes first; comparing against the last time comes after.
-        const reference = testable
-          ? benchmarkDue(sport, known, date, config.planStart, sportPhase, returning, budgetMinutes)
-          : null
-        if (reference) {
-          const template = findTemplate(reference.templateId)
-          if (template) return buildSession(template, config, reference.reason, date)
+        if (measurement) {
+          const template = findTemplate(measurement.templateId)
+          if (template) return buildSession(template, config, measurement.reason, date)
         }
         if (openers && sport === 'Ride') return buildSession(openers, config, decision.reason, date)
         const raceWork = goalRaceSession(goalRace, sport, dayType, config, date, decision.reason)
@@ -190,7 +182,7 @@ export const planDays = (
         const candidates = candidatesFor(
           sport,
           dayType,
-          sportPhase,
+          phase,
           budgetMinutes,
           ceilings,
           view.recentWorkouts,
@@ -199,11 +191,11 @@ export const planDays = (
         )
         const best = [...candidates].sort(
           (left, right) =>
-            scoreTemplate(right, simulation, view, sportPhase, budgetMinutes, returning, goalKind) -
-            scoreTemplate(left, simulation, view, sportPhase, budgetMinutes, returning, goalKind),
+            scoreTemplate(right, simulation, view, phase, budgetMinutes, returning, goalKind, season.focus) -
+            scoreTemplate(left, simulation, view, phase, budgetMinutes, returning, goalKind, season.focus),
         )[0]
         if (!best) return null
-        return buildSession(best, config, reasonFor(best, dayType, sportPhase, simulation, ceilings), date)
+        return buildSession(best, config, reasonFor(best, dayType, phase, simulation, ceilings), date)
       }).filter((session): session is PlannedSession => session !== null)
       const raceDay = raceDaySessions(goalRace, dayType, config, date, decision.reason)
       const options =

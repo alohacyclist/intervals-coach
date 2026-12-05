@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { goalForSport, phaseForSport, primaryGoal } from '../src/coach/phase.ts'
+import { goalForSport, primaryGoal } from '../src/coach/phase.ts'
+import { phaseAt } from '../src/coach/season.ts'
 import { goalRaceAround } from '../src/coach/goal-race.ts'
 import { ftpGoalWeekFrom, thresholdTestDue } from '../src/coach/threshold-test.ts'
 import { planDays } from '../src/coach/engine.ts'
@@ -50,15 +51,14 @@ describe('which goal steers the plan', () => {
     expect(goalForSport(bRaceIn(18).goals, 'Run', TODAY)?.id).toBe('10k-sub36')
   })
 
-  it('does not taper the run for a B race while the A goal is still building', () => {
-    const cfg = bRaceIn(5)
-    expect(phaseForSport(cfg, 'Run', TODAY)).toBe(phaseForSport(cfg, 'Ride', TODAY))
-    expect(phaseForSport(cfg, 'Run', TODAY)).not.toBe('TAPER')
+  it('does not taper for a B race while the A goal is still building', () => {
+    expect(phaseAt(bRaceIn(5), TODAY)).toBe(phaseAt(config, TODAY))
+    expect(phaseAt(bRaceIn(5), TODAY)).not.toBe('TAPER')
   })
 
   it('tapers for a B race that is the only goal', () => {
     const cfg = withGoals({ ...runGoal, priority: 'B', targetDate: addDays(TODAY, 5) })
-    expect(phaseForSport(cfg, 'Run', TODAY)).toBe('TAPER')
+    expect(phaseAt(cfg, TODAY)).toBe('TAPER')
   })
 })
 

@@ -245,10 +245,6 @@ export type FamilyLevel = {
   readonly next: string | null
 }
 
-/**
- * One calendar week of the season. Derived from the plan start and the goal date
- * alone, so this band reads the same tomorrow whatever today's training does.
- */
 /** One planned work interval set against the detected one it was paired with. */
 export type ExecutedStep = {
   readonly index: number
@@ -347,12 +343,26 @@ export type Execution = {
   readonly heart?: HeartNote | null
 }
 
+/** The four-week blocks a season is built from; the entry weeks are what is left over at its start. */
+export type BlockKind = 'ENTRY' | 'VOLUME' | 'BUILD' | 'RACE'
+
+/** The main stimulus of a build block. */
+export type SeasonFocus = 'THRESHOLD' | 'VO2'
+
+/**
+ * One calendar week of the season. Derived from the plan start, the goal date
+ * and the weeks before its block began, so this band reads the same tomorrow
+ * whatever today's training does.
+ */
 export type SeasonWeek = {
   readonly start: string
+  /** The phase of the block; a reduced week keeps it and sets `recovery`. */
   readonly phase: Phase
   readonly recovery: boolean
   readonly current: boolean
   readonly goalWeek: boolean
+  readonly block: BlockKind
+  readonly focus: SeasonFocus | null
 }
 
 /**
@@ -381,6 +391,8 @@ export type Progress = {
   readonly benchmark: BenchmarkStatus
   readonly feasibility: readonly Feasibility[]
   readonly season: readonly SeasonWeek[]
+  /** One sentence when the season leaves the base work out, else null. */
+  readonly seasonNote: string | null
   readonly totals: {
     readonly sessions: number
     readonly load: number

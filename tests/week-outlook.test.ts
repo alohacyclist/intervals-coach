@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { weekOutlook } from '../src/coach/week.ts'
-import { seasonBand } from '../src/coach/phase.ts'
+import { seasonBand } from '../src/coach/season.ts'
 import { buildState } from '../src/coach/state.ts'
 import { addDays, startOfWeek } from '../src/coach/dates.ts'
 import { activity, baselineWellness, config, TODAY, wellness } from './fixtures.ts'
@@ -104,7 +104,7 @@ describe('the season band', () => {
   })
 
   /**
-   * phaseForSport lets the taper outrank the recovery week; the band has to agree,
+   * The season lets the taper outrank the recovery week; the band has to agree,
    * or the goal week reads as a reduced week — which it is not.
    */
   it('never marks the taper week as a recovery week', () => {

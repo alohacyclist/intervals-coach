@@ -144,6 +144,7 @@ type Achievements = {
   /** The athlete's own sports; empty means every family in the library. */
   readonly sports: readonly Sport[]
   readonly season?: readonly SeasonWeek[]
+  readonly seasonNote?: string | null
 }
 
 export const buildProgress = (
@@ -172,6 +173,7 @@ export const buildProgress = (
     feasibility: achieved.feasibility,
     // The band comes from the calendar, not from activities; the route fills it.
     season: achieved.season ?? [],
+    seasonNote: achieved.seasonNote ?? null,
     totals: {
       sessions: trained.length,
       load: Math.round(trained.reduce((sum, entry) => sum + entry.load, 0)),

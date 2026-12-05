@@ -18,7 +18,8 @@ import { buildState } from '../src/coach/state.ts'
 import { planFromMorning } from '../src/coach/today.ts'
 import { assessGoals } from '../src/coach/feasibility.ts'
 import { weekOutlook } from '../src/coach/week.ts'
-import { seasonBand } from '../src/coach/phase.ts'
+import { seasonBand, seasonNote } from '../src/coach/season.ts'
+import { weeklyMinutes } from '../src/coach/volume.ts'
 import { buildHistory } from '../src/coach/adherence.ts'
 import { completionsFrom, scheduledFrom, toJudge, withHeld } from '../src/coach/progression.ts'
 import type { IntervalVerdict } from '../src/coach/progression.ts'
@@ -214,11 +215,13 @@ const buildProgressView = async (deps: RouteDeps, span: ProgressSpan): Promise<P
   const readings = await readWorkMany(deps.source, config.profile, references, activities).catch(
     () => new Map<string, WorkReading>(),
   )
+  const history = { today, weeklyMinutes: weeklyMinutes(activities, today) }
   const progress = buildProgress(activities, completions, today, span, weeksFor(span), {
     benchmark: benchmarkStatus(config, completions, activities, today, readings),
     feasibility: assessGoals(config.goals, config.profile, today),
     sports: config.profile.sports.map((setting) => setting.sport),
-    season: seasonBand(config, today),
+    season: seasonBand(config, today, undefined, history),
+    seasonNote: seasonNote(config, today, history),
   })
   return { ...progress, garmin: garminAttribution(activities) }
 }

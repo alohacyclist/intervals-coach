@@ -351,4 +351,20 @@ Risiken:
   - `threshold-test.ts`, `engine.ts`: Test in der Zielwoche eines FTP-Ziels, einmal, trotz Taper und Mindestabstand.
   - Tests: `tests/goal-rank.test.ts`. Demo-Test angepasst: der Lauf folgt jetzt der Aufbau-Phase des A-Ziels.
   - Offen aus der Regel: Frage nach der Rangfolge bei zwei A-Zielen in 12 Wochen (kommt mit Schritt Planungs-Abfrage). „B-Rennen zählt als Messung" kommt mit Schritt Saisonplan.
-- Nächster Schritt: Schritt Saisonplan.
+- Erledigt: Schritt Saisonplan.
+  - `season.ts` (neu): 4-Wochen-Blöcke rückwärts vom steuernden Ziel. Ersetzt die Phasen-Rechnung in `phase.ts`.
+  - `volume.ts` (neu): Minuten je Kalenderwoche und Einheiten der letzten 6 Wochen aus den Aktivitäten.
+  - `measurement.ts` (neu): Schwellentest alle 8 Wochen in Blockwoche 1, Formtest in den Blöcken dazwischen.
+  - Hauptreiz des Blocks zählt in `session-choice.ts` als Bonus 1,0. Er führt beide Sportarten am ersten harten Tag.
+  - `SeasonBand.tsx`: Zeile „Jetzt: Aufbau · Schwelle" plus ein Satz, wenn der Umfang-Block entfällt.
+  - Entscheidungen bei der Umsetzung:
+    - Taper zählt tagesgenau vor dem Zieltag, nicht nach Kalenderwoche.
+    - Nach einem vergangenen Ziel gleichen oder höheren Rangs beginnen die Blöcke am Montag danach neu.
+    - Jedes datierte Ziel der Sportart im Block ersetzt Test und Formtest. Eingangstest und Test in der FTP-Zielwoche bleiben.
+    - Kein Formtest vor dem ersten Test, keiner in den Einstiegswochen, keine Messung in den ersten Tagen nach einer Pause.
+    - Lauf-Neuling (unter 6 Läufe in 6 Wochen) bekommt weder Test noch Formtest.
+    - Umfang-Block nur mit 15 % Luft im Budget. Bei `weeklySessions.min = max` gibt es ihn nie.
+  - Demo: FTP-Ziel in Woche 10, Formtest in Woche −9 und −1, Tests in Woche −5 (Rad) und −4 (Schwimmen, Lauf nach der Erkältung).
+  - Tests: `tests/season.test.ts`, `tests/volume.test.ts`. Sport-Rollen-Test in `tests/engine.test.ts` prüft jetzt den Block-Hauptreiz.
+  - Gerät: ungetestet. Das Saisonband wurde nicht im Browser angesehen.
+- Nächster Schritt: Schritt Wochenziel.

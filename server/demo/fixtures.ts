@@ -94,11 +94,13 @@ const THRESHOLDS: Readonly<Record<Sport, SportThreshold>> = {
 const weekStart = (today: string, week: number): string => addDays(startOfWeek(today), week * 7)
 
 /**
- * Every fourth week is a recovery week in the app's own count from `planStart`.
- * Placed so that the week before last was one, and this week is the second of a
- * new block — so the history shows a dip and the plan is in the middle of work.
+ * The app counts its four-week blocks back from the A goal, and each one closes
+ * with a recovery week. With the goal ten weeks ahead and the plan start thirteen
+ * weeks back, the week before last was one and this week is the second of a new
+ * block — so the history shows a dip and the plan is in the middle of work.
  */
 const planStartFor = (today: string): string => weekStart(today, -13)
+const GOAL_WEEK = 10
 
 const isRecovery = (week: number): boolean => (((week + 13) % 4) + 4) % 4 === 3
 
@@ -127,7 +129,7 @@ export const demoConfig = (today: string): CoachConfig => ({
       label: 'FTP 265 W',
       targetValue: 265,
       currentValue: FTP,
-      targetDate: addDays(weekStart(today, 9), 6),
+      targetDate: addDays(weekStart(today, GOAL_WEEK), 6),
       priority: 'A',
     },
     {
@@ -176,32 +178,40 @@ const RUN_KEYS = ['run-tempo-25', 'run-thr-5x1k', 'run-cv-4x2k'] as const
 const BIKE_LONG = ['bike-endurance-75', 'bike-long-90', 'bike-long-120'] as const
 const RUN_LONG = ['run-easy-strides', 'run-long-80', 'run-long-80'] as const
 
-/** The reference session every eight weeks, in place of that week's bike key. */
-const BENCHMARK_WEEK = -7
 /**
- * The threshold tests, eight weeks back: inside the app's ten week interval, so
- * today is a training day and not a test day, and recent enough to anchor the
- * thresholds the plan works with.
+ * A block opens with a measurement, as the app asks for it: the reference
+ * sessions in one block, the threshold tests in the next. The last one was a
+ * week ago, so today is a training day.
  */
-const TEST_WEEK = -8
-const TESTS: Readonly<Record<number, string>> = { 1: 'test-bike-ftp20', 2: 'test-swim-css', 3: 'test-run-thr20' }
+const BENCHMARK_WEEKS: readonly number[] = [-9, -1]
+/**
+ * The threshold tests of the block five weeks back. The cold took the swim and
+ * the run test, so they followed on the next hard days, a week later.
+ */
+const TESTS: readonly { readonly week: number; readonly day: number; readonly templateId: string }[] = [
+  { week: -5, day: 1, templateId: 'test-bike-ftp20' },
+  { week: -4, day: 2, templateId: 'test-swim-css' },
+  { week: -4, day: 3, templateId: 'test-run-thr20' },
+]
 
 const loadedWeek = (week: number): readonly Slot[] => {
   const index = blockWeek(week)
+  const benchmark = BENCHMARK_WEEKS.includes(week)
   const slots: readonly Slot[] = [
-    { day: 1, templateId: week === BENCHMARK_WEEK ? 'bench-bike-4x4' : BIKE_KEYS[index]!, pushed: true },
+    { day: 1, templateId: benchmark ? 'bench-bike-4x4' : BIKE_KEYS[index]!, pushed: true },
     {
       day: 2,
-      templateId: week === BENCHMARK_WEEK ? 'bench-swim-400' : index === 1 ? 'swim-css-5x200' : 'swim-technique',
-      pushed: week === BENCHMARK_WEEK,
+      templateId: benchmark ? 'bench-swim-400' : index === 1 ? 'swim-css-5x200' : 'swim-technique',
+      pushed: benchmark,
     },
-    { day: 3, templateId: week === BENCHMARK_WEEK ? 'bench-run-4x4' : RUN_KEYS[index]!, pushed: true },
+    { day: 3, templateId: benchmark ? 'bench-run-4x4' : RUN_KEYS[index]!, pushed: true },
     { day: 5, templateId: BIKE_LONG[index]!, pushed: true },
     { day: 6, templateId: RUN_LONG[index]!, pushed: false },
   ]
-  return week === TEST_WEEK
-    ? slots.map((slot) => (TESTS[slot.day] ? { ...slot, templateId: TESTS[slot.day]!, pushed: true } : slot))
-    : slots
+  return slots.map((slot) => {
+    const test = TESTS.find((entry) => entry.week === week && entry.day === slot.day)
+    return test ? { ...slot, templateId: test.templateId, pushed: true } : slot
+  })
 }
 
 /** A year ago only three sessions a week; by spring five, all easy — the base the structured weeks stand on. */
@@ -233,7 +243,7 @@ const recoveryWeek: readonly Slot[] = [
 /** Life, not physiology: an easy run that did not happen, three weeks back. */
 const SKIPPED_EASY = { week: -3, day: 6 }
 /** A key session that was planned and not done, four weeks back — before the visible week. */
-const MISSED_EARLIER = { week: -4, day: 3 }
+const MISSED_EARLIER = { week: -4, day: 1 }
 
 const slotsFor = (week: number): readonly Slot[] => {
   const slots = week < -STRUCTURED_WEEKS ? baseWeek(week) : isRecovery(week) ? recoveryWeek : loadedWeek(week)

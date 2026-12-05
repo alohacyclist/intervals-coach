@@ -1,5 +1,4 @@
 import type { SeasonWeek } from '../../coach/types.ts'
-import { PHASE_LABELS } from '../../coach/phase.ts'
 
 /**
  * Where the season stands. Every week here follows from the plan start and the
@@ -9,14 +8,36 @@ import { PHASE_LABELS } from '../../coach/phase.ts'
 
 type Props = {
   readonly season: readonly SeasonWeek[]
+  /** One sentence when the plan leaves the base work out. */
+  readonly note?: string | null
 }
 
 const label = (week: SeasonWeek): string => `${week.start.slice(8, 10)}.${week.start.slice(5, 7)}.`
 
-export const SeasonBand = ({ season }: Props) => {
+const BLOCK_LABELS: Readonly<Record<SeasonWeek['block'], string>> = {
+  ENTRY: 'Einstieg',
+  VOLUME: 'Umfang',
+  BUILD: 'Aufbau',
+  RACE: 'Wettkampf',
+}
+
+const blockLabel = (week: SeasonWeek): string => {
+  if (week.focus === 'THRESHOLD') return 'Aufbau · Schwelle'
+  if (week.focus === 'VO2') return 'Aufbau · VO₂max'
+  return BLOCK_LABELS[week.block]
+}
+
+const weekLabel = (week: SeasonWeek): string => {
+  if (week.recovery) return `${blockLabel(week)}, Erholungswoche`
+  if (week.phase === 'TAPER') return `${blockLabel(week)}, Tapering`
+  return blockLabel(week)
+}
+
+export const SeasonBand = ({ season, note }: Props) => {
   if (season.length === 0) return null
 
   const goal = season.find((week) => week.goalWeek)
+  const current = season.find((week) => week.current)
 
   return (
     <figure className="chart">
@@ -27,21 +48,26 @@ export const SeasonBand = ({ season }: Props) => {
         </span>
       </figcaption>
 
-      <ol className="band" aria-label="Phasen der kommenden Wochen">
+      <ol className="band" aria-label="Blöcke der kommenden Wochen">
         {season.map((week) => (
           <li
             key={week.start}
             className={`band__week band__week--${week.recovery ? 'recovery' : week.phase.toLowerCase()} ${
               week.current ? 'band__week--current' : ''
             } ${week.goalWeek ? 'band__week--goal' : ''}`}
-            title={`Woche ab ${label(week)} — ${
-              week.recovery ? 'Erholungswoche' : PHASE_LABELS[week.phase]
-            }${week.goalWeek ? ', Zielwoche' : ''}`}
+            title={`Woche ab ${label(week)} — ${weekLabel(week)}${week.goalWeek ? ', Zielwoche' : ''}`}
           >
             <span className="band__label readout">{label(week)}</span>
           </li>
         ))}
       </ol>
+
+      {current && (
+        <p className="band__now">
+          <strong>Jetzt: {weekLabel(current)}</strong>
+          {note ? ` ${note}` : ''}
+        </p>
+      )}
 
       <p className="chart__legend">
         <span>
