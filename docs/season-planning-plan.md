@@ -345,4 +345,10 @@ Risiken:
   - `engine.ts` → `simulation.ts`, `day-decision.ts`, `session-choice.ts`, Rest in `engine.ts`.
   - `library.ts` → `library-steps.ts`, `library-bike.ts`, `library-run.ts`, `library-swim.ts`, `library-benchmarks.ts`, `strength.ts`.
   - `types.ts` → `types-config.ts`, `types-state.ts`, `types-plan.ts`. `types.ts` reicht nur noch durch.
-- Nächster Schritt: Schritt Ziel-Rang.
+- Erledigt: Schritt Ziel-Rang.
+  - `phase.ts`: A-Ziel vor B-Ziel, dann Datum. Die Phase einer Sportart folgt dem eigenen A-Ziel, sonst dem A-Ziel des Plans.
+  - `goal-race.ts`: B-Rennen neben einem A-Ziel bekommt nur zwei lockere Tage, kein Schärfen.
+  - `threshold-test.ts`, `engine.ts`: Test in der Zielwoche eines FTP-Ziels, einmal, trotz Taper und Mindestabstand.
+  - Tests: `tests/goal-rank.test.ts`. Demo-Test angepasst: der Lauf folgt jetzt der Aufbau-Phase des A-Ziels.
+  - Offen aus der Regel: Frage nach der Rangfolge bei zwei A-Zielen in 12 Wochen (kommt mit Schritt Planungs-Abfrage). „B-Rennen zählt als Messung" kommt mit Schritt Saisonplan.
+- Nächster Schritt: Schritt Saisonplan.

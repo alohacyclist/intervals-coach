@@ -45,14 +45,17 @@ describe('planner on demo data', () => {
     expect(plan['state'].readiness.score).not.toBe('red')
   })
 
-  it('recommends today what the missed day was meant to give, once the week has room', async () => {
-    // Friday: Thursday's threshold run did not happen; today offers it again.
+  it('recommends a quality run today after the missed one, once the week has room', async () => {
+    // Friday: Thursday's threshold run did not happen. The run follows the A goal's
+    // build phase, so today's quality run is the one that phase asks for.
     const { get } = routesOn('2026-10-23')
     const plan = await get('/api/plan')
     const missed = plan['history'].find((day: { status: string }) => day.status === 'missed')
     const today = plan['days'][0]
+    expect(missed.planned[0]).toBe('Schwelle 5x1km')
+    expect(today).toMatchObject({ dayType: 'KEY', phase: 'BUILD', recommended: 'Run' })
     const recommended = today.options.find((option: { sport: string }) => option.sport === today.recommended)
-    expect(recommended.template.name).toBe(missed.planned[0])
+    expect(recommended.template.stimulus).toBe('VO2')
   })
 
   it('shows weeks of history with a recovery week, levels and a reference session', async () => {

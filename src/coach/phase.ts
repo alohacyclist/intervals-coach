@@ -5,11 +5,15 @@ import { addDays, diffDays, startOfWeek, weeksBetween } from './dates.ts'
 export const weeksToGoal = (goal: Goal, today: string): number | null =>
   goal.targetDate ? Math.ceil(diffDays(today, goal.targetDate) / 7) : null
 
-const byUrgency = (today: string) => (left: Goal, right: Goal): number => {
+/**
+ * Rank first, date second: a B goal is a stop on the way, so it never takes
+ * the plan away from an A goal, however much nearer it is.
+ */
+const byRank = (today: string) => (left: Goal, right: Goal): number => {
+  if (left.priority !== right.priority) return left.priority === 'A' ? -1 : 1
   const leftWeeks = weeksToGoal(left, today) ?? Number.POSITIVE_INFINITY
   const rightWeeks = weeksToGoal(right, today) ?? Number.POSITIVE_INFINITY
-  if (leftWeeks !== rightWeeks) return leftWeeks - rightWeeks
-  return left.priority === right.priority ? 0 : left.priority === 'A' ? -1 : 1
+  return leftWeeks - rightWeeks
 }
 
 /** Goals whose date has passed no longer steer the plan. */
@@ -18,14 +22,20 @@ const active = (goals: readonly Goal[], today: string): readonly Goal[] =>
   goals.filter((goal) => goal.targetDate === undefined || diffDays(today, goal.targetDate) >= 0)
 
 export const primaryGoal = (goals: readonly Goal[], today: string): Goal | undefined =>
-  [...active(goals, today)].sort(byUrgency(today))[0]
+  [...active(goals, today)].sort(byRank(today))[0]
 
 export const goalForSport = (
   goals: readonly Goal[],
   sport: Sport,
   today: string,
 ): Goal | undefined =>
-  [...active(goals, today)].filter((goal) => goal.sport === sport).sort(byUrgency(today))[0]
+  [...active(goals, today)].filter((goal) => goal.sport === sport).sort(byRank(today))[0]
+
+/** The goal whose date sets this sport's phase: its own A goal, else the plan's. */
+const steeringGoal = (goals: readonly Goal[], sport: Sport, today: string): Goal | undefined => {
+  const own = goalForSport(goals, sport, today)
+  return own?.priority === 'A' ? own : (primaryGoal(goals, today) ?? own)
+}
 
 /** Whole calendar weeks between the week the plan started and the week of `today`. */
 const weekIndex = (planStart: string, today: string): number =>
@@ -60,7 +70,7 @@ const openEndedPhase = (planStart: string, today: string): Phase => {
 
 /** The phase the block is in, before the recovery week is laid over it. */
 const basePhaseForSport = (config: CoachConfig, sport: Sport, today: string): Phase => {
-  const goal = goalForSport(config.goals, sport, today)
+  const goal = steeringGoal(config.goals, sport, today)
   const weeksLeft = goal ? weeksToGoal(goal, today) : null
   return weeksLeft === null ? openEndedPhase(config.planStart, today) : datedPhase(weeksLeft)
 }

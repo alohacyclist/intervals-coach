@@ -15,7 +15,7 @@ import { addDays, weekdayDe } from './dates.ts'
 import { goalForSport, phaseForSport, primaryGoal, weeklyHardBudget } from './phase.ts'
 import { selectedSports } from './thresholds.ts'
 import { breakLimit, returnWindow } from './breaks.ts'
-import { thresholdTestDue } from './threshold-test.ts'
+import { ftpGoalWeekFrom, thresholdTestDue } from './threshold-test.ts'
 import { benchmarkDue } from './benchmark.ts'
 import { levelCeilings } from './progression.ts'
 import { completedFrom, effortsFrom } from './done.ts'
@@ -52,6 +52,23 @@ const strengthFor = (
   if (dayType !== 'KEY') return null
   const session = strengthSession(config.strengthLog.length, config.profile.equipment)
   return simulation.strengthThisWeek < session.perWeek ? session : null
+}
+
+/** The goal week of an FTP goal while its test is still open; one offer per plan is enough. */
+const openGoalWeek = (
+  config: CoachConfig,
+  sport: Sport,
+  date: string,
+  plan: readonly PlannedDay[],
+): string | null => {
+  const from = ftpGoalWeekFrom(config.goals, sport, date)
+  if (from === null) return null
+  const offered = plan.some(
+    (day) =>
+      day.date >= from &&
+      day.options.some((option) => option.sport === sport && option.template.measures === 'threshold'),
+  )
+  return offered ? null : from
 }
 
 export const planDays = (
@@ -151,6 +168,7 @@ export const planDays = (
               returning,
               budgetMinutes,
               state.daysSinceAnySession,
+              openGoalWeek(config, sport, date, plan),
             )
           : null
         if (test) {

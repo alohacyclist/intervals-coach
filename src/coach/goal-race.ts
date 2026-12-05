@@ -16,6 +16,7 @@ import { breakLimit } from './breaks.ts'
 import { buildSession } from './session.ts'
 import { projectedRaceTime } from './feasibility.ts'
 import { thresholdFor } from './thresholds.ts'
+import { primaryGoal } from './phase.ts'
 
 /**
  * A running race the athlete set as a goal. ZRL races have their own rules in
@@ -62,11 +63,14 @@ export const goalRaceAround = (
   if (thresholdSecPerKm === null || !sports.includes('Run')) return null
   const free = (day: string) => breakLimit(config.breaks, day) === null
   if (!free(date)) return null
+  const steering = primaryGoal(config.goals, date)
   const races = config.goals.flatMap((goal) => {
     if (goal.kind !== 'raceTime' || goal.sport !== 'Run') return []
     if (!goal.targetDate || !goal.distanceKm || !free(goal.targetDate)) return []
     const daysOut = diffDays(date, goal.targetDate)
-    if (daysOut < 0 || daysOut > SHARPEN_DAYS) return []
+    // A B race on the way to an A goal is run out of training: two easy days, no sharpening.
+    const onTheWay = goal.priority === 'B' && steering?.priority === 'A'
+    if (daysOut < 0 || daysOut > (onTheWay ? LAST_HARD_DAYS : SHARPEN_DAYS)) return []
     return [{ goal, distanceKm: goal.distanceKm, daysOut, targetSec: raceTargetOf(goal), thresholdSecPerKm }]
   })
   return [...races].sort((left, right) => left.daysOut - right.daysOut)[0] ?? null
