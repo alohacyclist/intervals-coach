@@ -118,6 +118,45 @@ export const GoalEditor = ({ draft, onChange, errors, showMissing, profile, deta
         />
         <Message id={`${baseId}-targetDate`} text={shown('targetDate')} />
       </label>
+      <details className="goal__former" open={draft.formerBest !== '' || draft.formerYear !== '' ? true : undefined}>
+        <summary>Schon mal besser gewesen?</summary>
+        <div className="grid">
+          {draft.kind === 'ftp' ? (
+            <label>
+              Bester FTP (W)
+              <input
+                type="text"
+                inputMode="numeric"
+                placeholder="z. B. 310"
+                value={draft.formerBest}
+                onChange={(event) => set({ formerBest: event.target.value })}
+                {...invalid('formerBest')}
+              />
+              <Message id={`${baseId}-formerBest`} text={shown('formerBest')} />
+            </label>
+          ) : (
+            <TimeField
+              label="Bestzeit auf dieser Distanz"
+              placeholder="35:40 oder 1:38:00"
+              value={draft.formerBest}
+              onChange={(formerBest) => set({ formerBest })}
+              error={shown('formerBest')}
+            />
+          )}
+          <label>
+            Jahr
+            <input
+              type="text"
+              inputMode="numeric"
+              placeholder="z. B. 2023"
+              value={draft.formerYear}
+              onChange={(event) => set({ formerYear: event.target.value })}
+              {...invalid('formerYear')}
+            />
+            <Message id={`${baseId}-formerYear`} text={shown('formerYear')} />
+          </label>
+        </div>
+      </details>
       {detailed && (
         <label>
           Priorität

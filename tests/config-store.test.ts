@@ -44,6 +44,19 @@ describe('config validation', () => {
     expect(() => validateConfig(withBest({ value: 0, year: 2024 }))).toThrow(/formerBest/)
   })
 
+  it('keeps how a goal ended through saving and loading', () => {
+    const goal = { ...config.goals[1]!, outcome: { date: '2026-12-06', value: 2292 } }
+    const loaded = validateConfig(JSON.parse(JSON.stringify(validateConfig({ ...config, goals: [goal] }))))
+    expect(loaded.goals[0]?.outcome).toEqual({ date: '2026-12-06', value: 2292 })
+    expect('outcome' in validateConfig(config).goals[0]!).toBe(false)
+  })
+
+  it('rejects an outcome without a date or a value', () => {
+    const withOutcome = (outcome: unknown) => ({ ...config, goals: [{ ...config.goals[0]!, outcome }] })
+    expect(() => validateConfig(withOutcome({ value: 2292 }))).toThrow(/outcome/)
+    expect(() => validateConfig(withOutcome({ date: '2026-12-06', value: 0 }))).toThrow(/outcome/)
+  })
+
   it('accepts the default configuration', () => {
     expect(validateConfig(DEFAULT_CONFIG).profile.sports).toHaveLength(2)
   })

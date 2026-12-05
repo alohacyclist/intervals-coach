@@ -1,6 +1,7 @@
 import type { SessionTier } from '../coach/types.ts'
 import type { CoachConfig, Execution, Plan, Progress, ZrlSettings, ZwiftRoute } from '../coach/types.ts'
 import type { BlockReading, DashboardSummary, RideTrace } from '../coach/dashboard.ts'
+import type { PlanningPrefill } from '../coach/planning.ts'
 import type { ZrlRaceInput } from './zrl-rows.ts'
 import { OFFLINE, humanError } from './error-message.ts'
 
@@ -109,6 +110,9 @@ export const getProgress = (days: number): Promise<Progress> =>
   request<Progress>(`/api/progress?days=${days}`)
 
 export const getConfig = (): Promise<CoachConfig> => request<CoachConfig>('/api/config')
+
+export const getPlanningPrefill = (): Promise<PlanningPrefill> =>
+  request<PlanningPrefill>('/api/planning-prefill')
 
 export const putConfig = (config: CoachConfig): Promise<CoachConfig> =>
   request<CoachConfig>('/api/config', { method: 'PUT', body: JSON.stringify(config) })

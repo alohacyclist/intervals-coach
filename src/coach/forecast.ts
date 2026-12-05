@@ -192,7 +192,7 @@ const rangeOf = (goal: Goal, current: number, span: Span): NonNullable<Forecast[
   return { low: Math.min(...edges), high: Math.max(...edges) }
 }
 
-const showRange = (goal: Goal, range: NonNullable<Forecast['range']>): string =>
+export const showRange = (goal: Pick<Goal, 'kind'>, range: NonNullable<Forecast['range']>): string =>
   goal.kind === 'ftp'
     ? `${range.low}–${range.high} W`
     : `${formatClock(range.low)}–${formatClock(range.high)}`
@@ -372,5 +372,25 @@ const forecastGoal = (goal: Goal, config: CoachConfig, volume: Volume, context: 
 
 export const forecastGoals = (config: CoachConfig, context: ForecastContext): readonly Forecast[] => {
   const volume = volumeOf(config, context)
-  return config.goals.map((goal) => forecastGoal(goal, config, volume, context))
+  return config.goals
+    .filter((goal) => goal.outcome === undefined)
+    .map((goal) => forecastGoal(goal, config, volume, context))
 }
+
+/**
+ * Finished goals as measurements: a race says what the threshold was that day,
+ * read backwards through the curve the forecast projects with. Together with a
+ * test they show how fast this athlete improves.
+ */
+export const outcomeMeasurements = (goals: readonly Goal[]): readonly Measurement[] =>
+  goals.flatMap((goal) => {
+    const outcome = goal.outcome
+    if (!outcome) return []
+    if (goal.kind === 'ftp') return [{ sport: goal.sport, date: outcome.date, value: outcome.value }]
+    const anchor = ANCHOR_SECONDS[goal.sport]
+    const exponent = RIEGEL[goal.sport]
+    if (anchor === undefined || exponent === undefined || !goal.distanceKm) return []
+    const secPerKm = (anchor * (outcome.value / anchor) ** (1 / exponent)) / goal.distanceKm
+    // Swimming thresholds are kept per 100 m.
+    return [{ sport: goal.sport, date: outcome.date, value: goal.sport === 'Swim' ? secPerKm / 10 : secPerKm }]
+  })

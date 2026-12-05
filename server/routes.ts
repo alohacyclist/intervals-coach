@@ -16,7 +16,7 @@ import { correctionNote } from '../src/coach/heart-check.ts'
 import { addDays } from '../src/coach/dates.ts'
 import { buildState } from '../src/coach/state.ts'
 import { planFromMorning } from '../src/coach/today.ts'
-import { forecastGoals } from '../src/coach/forecast.ts'
+import { forecastGoals, outcomeMeasurements } from '../src/coach/forecast.ts'
 import { weekOutlook } from '../src/coach/week.ts'
 import { seasonBand, seasonNote } from '../src/coach/season.ts'
 import { weeklyMinutes } from '../src/coach/volume.ts'
@@ -41,6 +41,7 @@ import { matchedCompletions, mergeCompletions } from '../src/coach/matching.ts'
 import { withProposal } from '../src/coach/proposals.ts'
 import type { BenchmarkResult, CoachConfig, DayProposal, Execution, PlannedDay, Sport, WorkoutTemplate } from '../src/coach/types.ts'
 import { readMeasurements, readThresholdTests } from './threshold-tests.ts'
+import { readPlanningPrefill, readReplan } from './planning.ts'
 import { garminAttribution } from '../src/coach/attribution.ts'
 import { ZWIFT_ROUTES, findRoute } from './zwift-routes.ts'
 import { isZrlRace } from '../src/coach/zrl.ts'
@@ -217,7 +218,9 @@ const buildProgressView = async (deps: RouteDeps, span: ProgressSpan): Promise<P
   )
   const history = { today, weeklyMinutes: weeklyMinutes(activities, today) }
   // Two tests far enough apart say how fast this athlete improves; without them the forecast assumes.
-  const measurements = await readMeasurements(deps.source, completions).catch(() => [])
+  const tested = await readMeasurements(deps.source, completions).catch(() => [])
+  // A finished goal is a measurement too: a race time says where the athlete stood.
+  const measurements = [...tested, ...outcomeMeasurements(config.goals)]
   const progress = buildProgress(activities, completions, today, span, weeksFor(span), {
     benchmark: benchmarkStatus(config, completions, activities, today, readings),
     forecast: forecastGoals(config, { today, history, completions, measurements }),
@@ -305,6 +308,7 @@ const buildPlan = async (deps: RouteDeps, days: number, intent?: Intent): Promis
 
   return {
     generatedAt: new Date().toISOString(),
+    replan: await readReplan(deps.source, config, activities, completions, today),
     state,
     history: buildHistory(events, activities, today, ADHERENCE_DAYS, proposals, completions),
     thresholdSuggestions: suggestions,
@@ -538,6 +542,17 @@ export const createApiRoutes = (resolve: DepsResolver): Hono => {
   app.get('/api/sport-settings', async (context) => {
     const { source } = await resolve(context)
     return context.json(await source.sportSettings())
+  })
+
+  /** What the planning questions start from; works before any config exists. */
+  app.get('/api/planning-prefill', async (context) => {
+    const deps = await resolve(context)
+    const config = await deps.store.load().catch((error: unknown) => {
+      if (error instanceof MissingConfigError) return null
+      throw error
+    })
+    const window = { activityDays: ACTIVITY_HISTORY_DAYS, eventDays: PROGRESSION_DAYS }
+    return context.json(await readPlanningPrefill(deps.source, config, todayFor(deps), window))
   })
 
   /** Adopts one drifted threshold, leaving every other sport untouched. */

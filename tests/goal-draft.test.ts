@@ -92,3 +92,33 @@ describe('an existing goal in the settings', () => {
     expect(goalFromDraft(draft, config.profile, TODAY)?.priority).toBe('B')
   })
 })
+
+describe('a best from earlier years', () => {
+  const ftp = { ...emptyGoalDraft('ftp', 'ftp', 'Ride'), target: '300' }
+
+  it('is saved with its year and comes back into the form', () => {
+    const goal = goalFromDraft({ ...ftp, formerBest: '310', formerYear: '2023' }, config.profile, TODAY)
+    expect(goal?.formerBest).toEqual({ value: 310, year: 2023 })
+    expect(draftFromGoal(goal!)).toMatchObject({ formerBest: '310', formerYear: '2023' })
+  })
+
+  it('is a time for a race', () => {
+    const draft = race({ distance: '10', target: '36:00', formerBest: '35:40', formerYear: '2022' })
+    const goal = goalFromDraft(draft, config.profile, TODAY)
+    expect(goal?.formerBest).toEqual({ value: 2140, year: 2022 })
+    expect(draftFromGoal(goal!).formerBest).toBe('35:40')
+  })
+
+  it('stays away when both fields are empty', () => {
+    expect(goalFromDraft(ftp, config.profile, TODAY)).not.toHaveProperty('formerBest')
+  })
+
+  it('counts only whole: a value needs its year', () => {
+    expect(goalErrors({ ...ftp, formerBest: '310' }, config.profile, TODAY)).toEqual({ formerYear: 'Jahr, z. B. 2023' })
+    expect(goalErrors({ ...ftp, formerYear: '23' }, config.profile, TODAY)).toMatchObject({
+      formerBest: 'Bester FTP in Watt, z. B. 310',
+      formerYear: 'Jahr, z. B. 2023',
+    })
+    expect(goalFromDraft({ ...ftp, formerBest: '310' }, config.profile, TODAY)).toBeNull()
+  })
+})

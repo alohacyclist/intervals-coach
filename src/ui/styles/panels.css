@@ -53,6 +53,8 @@
   gap: 10px;
 }
 .grid--goal {
+  /* Wide enough for a label that carries the current value, so the fields of a row stay level. */
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
   border-top: 1px solid var(--rule);
   padding-top: 12px;
 }

@@ -20,9 +20,12 @@ export type GoalDraft = {
   readonly target: string
   readonly targetDate: string
   readonly priority: 'A' | 'B'
+  /** A best from earlier years, watts or a time; empty for none. Only with its year. */
+  readonly formerBest: string
+  readonly formerYear: string
 }
 
-export type GoalField = 'distance' | 'current' | 'target' | 'targetDate'
+export type GoalField = 'distance' | 'current' | 'target' | 'targetDate' | 'formerBest' | 'formerYear'
 
 export type GoalErrors = Partial<Readonly<Record<GoalField, string>>>
 
@@ -42,6 +45,8 @@ export const emptyGoalDraft = (id: string, kind: GoalKind, sport: Sport): GoalDr
   target: '',
   targetDate: '',
   priority: 'A',
+  formerBest: '',
+  formerYear: '',
 })
 
 const distanceText = (sport: Sport, distanceKm: number | undefined): string => {
@@ -49,16 +54,20 @@ const distanceText = (sport: Sport, distanceKm: number | undefined): string => {
   return sport === 'Swim' ? String(Math.round(distanceKm * 1000)) : String(distanceKm)
 }
 
+const valueText = (kind: GoalKind, value: number): string => (kind === 'ftp' ? String(value) : formatClock(value))
+
 export const draftFromGoal = (goal: Goal): GoalDraft => ({
   id: goal.id,
   kind: goal.kind,
   sport: goal.sport,
   label: goal.label,
   distance: distanceText(goal.sport, goal.distanceKm),
-  current: goal.kind === 'ftp' ? String(goal.currentValue) : formatClock(goal.currentValue),
-  target: goal.kind === 'ftp' ? String(goal.targetValue) : formatClock(goal.targetValue),
+  current: valueText(goal.kind, goal.currentValue),
+  target: valueText(goal.kind, goal.targetValue),
   targetDate: goal.targetDate ?? '',
   priority: goal.priority,
+  formerBest: goal.formerBest === undefined ? '' : valueText(goal.kind, goal.formerBest.value),
+  formerYear: goal.formerBest === undefined ? '' : String(goal.formerBest.year),
 })
 
 const positiveNumber = (value: string): number | null => {
@@ -100,6 +109,24 @@ const raceErrors = (draft: GoalDraft, profile: AthleteProfile): GoalErrors => {
   ) as GoalErrors
 }
 
+const formerValue = (draft: GoalDraft): number | null =>
+  draft.kind === 'ftp' ? positiveNumber(draft.formerBest) : parseTime(draft.formerBest)
+
+const formerYear = (draft: GoalDraft): number | null => {
+  const year = Number(draft.formerYear.trim())
+  return Number.isInteger(year) && year >= 1950 && year <= 2100 ? year : null
+}
+
+/** A former best counts only whole: the forecast needs to know how long ago it was. */
+const formerErrors = (draft: GoalDraft): GoalErrors => {
+  if (draft.formerBest.trim() === '' && draft.formerYear.trim() === '') return {}
+  const best = draft.kind === 'ftp' ? 'Bester FTP in Watt, z. B. 310' : 'Bestzeit, z. B. 38:30'
+  return {
+    ...(formerValue(draft) === null ? { formerBest: best } : {}),
+    ...(formerYear(draft) === null ? { formerYear: 'Jahr, z. B. 2023' } : {}),
+  }
+}
+
 /**
  * What is wrong with the draft, field by field. `earliest` is the first date a
  * goal may be set for; null lets a stored goal keep a date that has since passed,
@@ -108,7 +135,7 @@ const raceErrors = (draft: GoalDraft, profile: AthleteProfile): GoalErrors => {
 export const goalErrors = (draft: GoalDraft, profile: AthleteProfile, earliest: string | null): GoalErrors => {
   const date = dateError(draft.targetDate, earliest)
   const own = draft.kind === 'ftp' ? ftpErrors(draft, profile) : raceErrors(draft, profile)
-  return date === null ? own : { ...own, targetDate: date }
+  return { ...own, ...formerErrors(draft), ...(date === null ? {} : { targetDate: date }) }
 }
 
 export const hasErrors = (errors: GoalErrors): boolean => Object.keys(errors).length > 0
@@ -122,7 +149,10 @@ const autoLabel = (draft: GoalDraft, distanceKm: number, target: number): string
 export const goalFromDraft = (draft: GoalDraft, profile: AthleteProfile, earliest: string | null): Goal | null => {
   if (hasErrors(goalErrors(draft, profile, earliest))) return null
   const dated = draft.targetDate === '' ? {} : { targetDate: draft.targetDate }
-  const common = { id: draft.id, sport: draft.sport, kind: draft.kind, priority: draft.priority, ...dated }
+  const best = formerValue(draft)
+  const year = formerYear(draft)
+  const former = best === null || year === null ? {} : { formerBest: { value: Math.round(best), year } }
+  const common = { id: draft.id, sport: draft.sport, kind: draft.kind, priority: draft.priority, ...dated, ...former }
 
   if (draft.kind === 'ftp') {
     const target = Math.round(positiveNumber(draft.target) ?? 0)

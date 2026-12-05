@@ -225,6 +225,12 @@ const legacyDistance = (goal: Record<string, unknown>): Record<string, unknown> 
     ? { ...goal, distanceKm: LEGACY_RACE_DISTANCE_KM }
     : goal
 
+const outcomeOf = (raw: unknown): Goal['outcome'] | null => {
+  const outcome = (raw ?? {}) as Record<string, unknown>
+  const date = outcome['date']
+  return isIsoDate(date) && positive(outcome['value']) ? { date, value: outcome['value'] } : null
+}
+
 const formerBestOf = (raw: unknown): Goal['formerBest'] | null => {
   const best = (raw ?? {}) as Record<string, unknown>
   const year = best['year']
@@ -250,6 +256,10 @@ const validateGoal = (raw: unknown, index: number, issues: string[]): Goal => {
   if (goal['formerBest'] !== undefined && formerBest === null) {
     issues.push(`${where}.formerBest braucht einen Wert > 0 und ein Jahr`)
   }
+  const outcome = goal['outcome'] === undefined ? null : outcomeOf(goal['outcome'])
+  if (goal['outcome'] !== undefined && outcome === null) {
+    issues.push(`${where}.outcome braucht ein Datum und einen Wert > 0`)
+  }
 
   return {
     id: String(goal['id'] ?? `goal-${index}`),
@@ -262,6 +272,7 @@ const validateGoal = (raw: unknown, index: number, issues: string[]): Goal => {
     ...(isIsoDate(goal['targetDate']) ? { targetDate: goal['targetDate'] } : {}),
     priority: goal['priority'] === 'B' ? 'B' : 'A',
     ...(formerBest ? { formerBest } : {}),
+    ...(outcome ? { outcome } : {}),
     // Only a race has a race day; anything else is a stale field, dropped rather than refused.
     ...(goal['kind'] === 'raceTime' && positive(goal['raceDayTargetSec'])
       ? { raceDayTargetSec: Math.round(Number(goal['raceDayTargetSec'])) }

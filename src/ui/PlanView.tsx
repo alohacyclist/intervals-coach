@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { CoachConfig, Plan } from '../coach/types.ts'
+import type { CoachConfig, Goal, Plan } from '../coach/types.ts'
 import { ApiError, EXPIRED_SESSION_URL, getConfig, getPlan } from './api.ts'
 import type { Me } from './api.ts'
 import { DataIssueBanner } from './components/DataIssueBanner.tsx'
@@ -17,6 +17,8 @@ import { BreakBar } from './components/BreakBar.tsx'
 import { ZrlPanel } from './components/ZrlPanel.tsx'
 import { zrlRelevant } from './zrl-relevance.ts'
 import { GarminAttribution } from './components/GarminAttribution.tsx'
+import { ReplanCard } from './components/ReplanCard.tsx'
+import { ReplanFlow } from './ReplanFlow.tsx'
 
 const PLAN_DAYS = 3
 
@@ -41,6 +43,8 @@ export const PlanView = ({ me, onNeedsOnboarding }: Props) => {
   // Back from Strava's consent page, the athlete expects to see how it went.
   const [showSettings, setShowSettings] = useState(() => stravaResult() !== null)
   const settingsRef = useRef<HTMLDivElement | null>(null)
+  // Set while the planning questions are open; holds how the finished goal ended.
+  const [replanning, setReplanning] = useState<{ readonly result: Goal['outcome'] | null } | null>(null)
 
   // On a phone the panel opens below the fold, which looks like nothing happened.
   useEffect(() => {
@@ -87,6 +91,24 @@ export const PlanView = ({ me, onNeedsOnboarding }: Props) => {
     void load()
   }, [load])
 
+  if (replanning && plan?.replan && config) {
+    return (
+      <ReplanFlow
+        config={config}
+        replan={plan.replan}
+        result={replanning.result ?? null}
+        today={plan.state.today}
+        onCancel={() => setReplanning(null)}
+        onSaved={(saved) => {
+          setConfig(saved)
+          setPlan(null)
+          setReplanning(null)
+          void load()
+        }}
+      />
+    )
+  }
+
   return (
     <>
       {plan && (
@@ -104,6 +126,15 @@ export const PlanView = ({ me, onNeedsOnboarding }: Props) => {
         />
       )}
       {plan && <GarminAttribution attribution={plan.garmin} />}
+      {plan?.replan && config && (
+        <ReplanCard
+          key={plan.replan.goalId}
+          replan={plan.replan}
+          goal={config.goals.find((goal) => goal.id === plan.replan?.goalId)}
+          today={plan.state.today}
+          onStart={(result) => setReplanning({ result })}
+        />
+      )}
 
       {showSettings && config && (
         <div ref={settingsRef}>

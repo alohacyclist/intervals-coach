@@ -16,10 +16,13 @@ const byRank = (today: string) => (left: Goal, right: Goal): number => {
   return leftWeeks - rightWeeks
 }
 
-/** Goals whose date has passed no longer steer the plan. */
+/** Goals that are finished or whose date has passed no longer steer the plan. */
 const active = (goals: readonly Goal[], today: string): readonly Goal[] =>
   // Days, not weeks: a goal six days past rounds up to -0 weeks, which is not below zero.
-  goals.filter((goal) => goal.targetDate === undefined || diffDays(today, goal.targetDate) >= 0)
+  goals.filter(
+    (goal) =>
+      goal.outcome === undefined && (goal.targetDate === undefined || diffDays(today, goal.targetDate) >= 0),
+  )
 
 export const primaryGoal = (goals: readonly Goal[], today: string): Goal | undefined =>
   [...active(goals, today)].sort(byRank(today))[0]

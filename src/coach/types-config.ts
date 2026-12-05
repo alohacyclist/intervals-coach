@@ -129,6 +129,11 @@ export type Goal = {
    */
   readonly formerBest?: { readonly value: number; readonly year: number }
   /**
+   * How the goal ended, in the unit of `targetValue`. A goal with an outcome is
+   * finished: it no longer steers the plan and stays as a result.
+   */
+  readonly outcome?: { readonly date: string; readonly value: number }
+  /**
    * Seconds. What the athlete decides to run on race day, which may differ from
    * the goal once the taper shows how the legs feel. Absent: the goal itself.
    */

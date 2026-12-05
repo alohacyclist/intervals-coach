@@ -428,8 +428,19 @@ export type Progress = {
   readonly garmin?: GarminAttribution | null
 }
 
+/** A goal that is over: its date has passed or it was reached. The plan then asks what comes next. */
+export type Replan = {
+  readonly goalId: string
+  readonly label: string
+  readonly reason: 'passed' | 'reached'
+  /** What the goal ended at, in its unit. Null where the data cannot tell and the card asks. */
+  readonly result: { readonly date: string; readonly value: number } | null
+}
+
 export type Plan = {
   readonly generatedAt: string
+  /** Set while a goal is over and no new planning has answered it. */
+  readonly replan: Replan | null
   readonly state: TrainingState
   readonly history: readonly AdherenceDay[]
   readonly thresholdSuggestions: readonly ThresholdSuggestion[]

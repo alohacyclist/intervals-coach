@@ -65,7 +65,7 @@ export const goalRaceAround = (
   if (!free(date)) return null
   const steering = primaryGoal(config.goals, date)
   const races = config.goals.flatMap((goal) => {
-    if (goal.kind !== 'raceTime' || goal.sport !== 'Run') return []
+    if (goal.kind !== 'raceTime' || goal.sport !== 'Run' || goal.outcome !== undefined) return []
     if (!goal.targetDate || !goal.distanceKm || !free(goal.targetDate)) return []
     const daysOut = diffDays(date, goal.targetDate)
     // A B race on the way to an A goal is run out of training: two easy days, no sharpening.

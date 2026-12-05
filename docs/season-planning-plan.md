@@ -439,4 +439,22 @@ Risiken:
   - Tests: `tests/forecast.test.ts`, `tests/measurements.test.ts`, dazu `tests/config-store.test.ts`.
   - Offen für Schritt Planungs-Abfrage: Rennen als Messung über `Goal.outcome`. Eingabefeld für den alten Bestwert.
   - Gerät: ungetestet. Zielkarte mit Auswegen wurde nicht im Browser angesehen.
-- Nächster Schritt: Schritt Planungs-Abfrage.
+- Erledigt: Schritt Planungs-Abfrage.
+  - `src/coach/planning.ts`, `src/ui/planning.ts`: Entwurf, Vorbelegung und Speichern der Abfrage in drei Schritten (Ziel, Zeit, Einschätzung).
+  - `src/ui/PlanningFlow.tsx` mit `PlanningGoals`, `PlanningTime`, `PlanningAssessment`. `Onboarding.tsx` nutzt die Abfrage nach der Sportwahl.
+  - `server/planning.ts`, `server/routes.ts`: `GET /api/planning-prefill` liefert Historie und Messungen. Die Einschätzung rechnet der Browser daraus (`src/ui/planning.ts:196`).
+  - `src/coach/replan.ts`, `types-plan.ts`: `Plan.replan` nennt ein Ziel, dessen Termin vorbei ist. `Goal.outcome` hält Ergebnis und Datum.
+  - `ReplanCard.tsx`, `ReplanFlow.tsx`: Karte Neue Planung über dem Plan, Ergebnis optional, danach dieselbe Abfrage.
+  - `GoalEditor.tsx`: Eingabe für den alten Bestwert. `GoalsPanel.tsx`: abgeschlossenes Ziel mit Ergebnis.
+  - `scripts/demo-server.ts`, `npm run demo:server`: API mit Demo-Daten ohne Anmeldung, `fresh` startet ohne Konfiguration.
+  - Entscheidungen bei der Umsetzung:
+    - Die Abfrage fragt drei Dinge: Ziel, Zeit, Einschätzung. Stufe und Historie werden gelesen, nicht gefragt.
+    - Die Zeit ist mit dem gefüllt, was zuletzt trainiert wurde. Ohne Historie bleiben die Standardwerte.
+    - Ein Ausweg in der Einschätzung ist ein Knopf. Er ändert Ziel, Termin oder Wochenstunden und rechnet neu.
+    - Ein vorbeigegangenes Ziel bleibt nur mit Ergebnis erhalten. Ohne Ergebnis fällt es weg.
+    - Das Ergebnis zählt als Messung für die Prognose der Sportart.
+    - Kein konkretes Ziel ist eine eigene Wahl: Vier-Wochen-Blöcke, ab und zu eine Standortbestimmung.
+  - Tests: `tests/planning.test.ts`, `tests/planning-ui.test.ts`, `tests/replan.test.ts`, dazu `tests/config-store.test.ts`, `tests/goal-draft.test.ts`.
+  - Gerät: getestet im Browser mit den Demo-Daten, 375x812 und Desktop. Onboarding, Abfrage, Auswege, Karte Neue Planung, Ziele im Verlauf.
+  - Bekannt: eine eingetragene aktuelle Zeit wird ignoriert, sobald eine Schwellenpace da ist (`forecast.ts:346`).
+- Nächster Schritt: Schritt Demo und Doku.
