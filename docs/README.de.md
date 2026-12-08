@@ -83,7 +83,11 @@ Einstellungen in der App.
    gegenüber der 30-Tage-Baseline.
 2. **Phase** — aus dem nächstliegenden Ziel: >10 Wochen Grundlage, 10–5 Aufbau,
    4–2 spezifisch, letzte Woche Tapering. Jede vierte Woche ab `planStart` ist
-   Erholungswoche. Ziele ohne Datum durchlaufen 4-Wochen-Blöcke Grundlage/Aufbau.
+   Erholungswoche; nach einem Hauptrennen ist es die Kalenderwoche danach, und der
+   3:1-Rhythmus zählt von ihr aus neu. Ziele ohne Datum durchlaufen 4-Wochen-Blöcke
+   Grundlage/Aufbau. Nach jedem Wettkampfziel, Haupt- oder Nebenziel, sind die folgenden
+   Tage in jeder Sportart nur locker: beim Laufen 0,6 Tage je Rennkilometer (mindestens 3,
+   höchstens 14 — sechs nach einem 10er), sonst 2.
 3. **Tagestyp** — Regeln in dieser Reihenfolge: Readiness rot → Regeneration/Ruhe;
    Form < −30 → Regeneration; weniger als 48 h seit der letzten harten Einheit → locker;
    Wochenbudget harter Einheiten erschöpft → locker; sonst Qualitätstag. Nach zwei vollen

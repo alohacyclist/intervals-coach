@@ -2,7 +2,7 @@ import type { CoachConfig, Sport, Stimulus, StimulusRecency, TrainingState, Week
 import { diffDays, startOfWeek } from './dates.ts'
 import { effectiveWeeklyMin } from './engine.ts'
 import { LIBRARY } from './library.ts'
-import { isRecoveryWeek, phaseForSport, primaryGoal, weeklyHardBudget } from './phase.ts'
+import { phaseForSport, recoveryWeekOn, primaryGoal, weeklyHardBudget } from './phase.ts'
 import { selectedSports } from './thresholds.ts'
 
 /**
@@ -69,7 +69,7 @@ export const weekOutlook = (state: TrainingState, config: CoachConfig): WeekOutl
       budget: weeklyHardBudget(phase, config.profile),
     },
     phase,
-    recoveryWeek: isRecoveryWeek(config.planStart, today),
+    recoveryWeek: recoveryWeekOn(config, today),
     // Within this week, not within the last seven days: the week is the unit.
     longDone: sports.some((sport) => ageOf(state.recency, sport, 'LONG') <= elapsed),
     openStimuli,
