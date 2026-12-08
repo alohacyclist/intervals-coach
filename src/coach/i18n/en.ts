@@ -1475,4 +1475,6 @@ export const EN: Readonly<Record<string, string>> = {
   "{0} · Erholung nach {1}, Tag {2} von {3}": "{0} · recovery after {1}, day {2} of {3}",
   "Erholung nach {0}, Tag {1} von {2} — nur locker, in jeder Sportart. Das Rennen steckt länger in den Muskeln, als Puls und HRV zeigen.":
     "Recovery after {0}, day {1} of {2} — easy only, in every sport. The race stays in the muscles longer than heart rate and HRV show.",
+  "Aus deinem Rennen {0}: Schwelle {1}/km statt {2}/km. Ein Rennen ist gemessen, nicht geschätzt — alle Laufvorgaben sollten jetzt darauf stehen.":
+    "From your race {0}: threshold {1}/km instead of {2}/km. A race is measured, not estimated — every running target should now be set from it.",
 }

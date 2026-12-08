@@ -239,6 +239,14 @@ sagt dann „gemessen, nicht geschätzt" und schlägt jeden Schätzwert für die
 Übernehmen schreibt den Wert auch nach intervals.icu zurück. Ist kein durchgehaltener Block
 in der Einheit, wird nichts hineingelesen — dann war es kein Test.
 
+**Rennen als Messung.** Ein Laufrennen zwischen 3 km und Halbmarathon, das als Wettkampfziel
+eingetragen ist, misst die Schwelle ebenso: die App sucht am Renntag den Lauf, der höchstens
+10 % von der Renndistanz abweicht, nimmt dessen Zeit über die offizielle Distanz und rechnet
+über VDOT (Daniels & Gilbert) die Pace einer vollen Stunde aus. Vorgeschlagen wird nur eine
+schnellere Schwelle, bis 21 Tage nach dem Rennen; ein Test geht dem Rennen vor. Der Lauftest
+zählt seine 10 Wochen ab dem Rennen neu, und jeder Test hält zu einem Wettkampfziel dieselben
+sieben Tage Abstand wie zu einem anderen Test.
+
 **Schwellenwerte.** Weichen die in intervals.icu beobachteten Werte von den eingestellten
 ab, schlägt die App eine Korrektur vor — Zuwächse ab 3 %, Rückgänge erst ab 6 %. Eine
 Schätzung beweist eine Untergrenze, nie eine Obergrenze: dass eine Leistung *nicht*

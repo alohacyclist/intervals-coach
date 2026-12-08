@@ -73,6 +73,8 @@ export const thresholdTestDue = (
   returning: boolean,
   budgetMinutes: number,
   daysSinceAnySession: number,
+  /** Days since the threshold was measured without a test, by a race; null when it never was. */
+  measuredDaysAgo: number | null = null,
 ): ThresholdTest | null => {
   const template = thresholdTestFor(sport)
   if (!template) return null
@@ -85,7 +87,8 @@ export const thresholdTestDue = (
   // Straight off a long layoff the number would say more about the layoff.
   if (daysSinceAnySession >= LAYOFF_DAYS) return null
 
-  const since = daysSinceLast(completions, template.id, today)
+  const tested = daysSinceLast(completions, template.id, today)
+  const since = tested === null ? measuredDaysAgo : measuredDaysAgo === null ? tested : Math.min(tested, measuredDaysAgo)
   if (since === null) {
     return {
       sport,
