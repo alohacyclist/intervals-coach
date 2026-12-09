@@ -23,7 +23,7 @@ const stateFrom = (activities: Parameters<typeof buildState>[0]) =>
 
 /** A week in which each sport has had this many hard sessions; the bike went hard last. */
 const weekWith = (ride: number, run: number): Simulation => {
-  const simulation = initSimulation(stateFrom([]), config)
+  const simulation = initSimulation(stateFrom([]), config, [])
   return {
     ...simulation,
     hardThisWeekBySport: { ...simulation.hardThisWeekBySport, Ride: ride, Run: run },
@@ -117,9 +117,8 @@ describe('the sports across a planned week', () => {
     const hard = days.filter((day) => day.dayType === 'KEY')
     expect(hard.length).toBeGreaterThan(0)
     expect(hard[0]?.recommended).toBe('Run')
-    // Two hard runs use up the 90 min; the easy day of the week is ridden.
-    const easy = days.filter((day) => day.dayType === 'EASY' || day.dayType === 'RECOVERY')
-    expect(easy.some((day) => day.recommended === 'Ride')).toBe(true)
+    // The legs carry a hard run for 72 hours: the week's second hard session is ridden.
+    expect(hard.some((day) => day.recommended === 'Ride')).toBe(true)
   })
 
   it('plans no hard run for a bike goal when running has no goal', () => {

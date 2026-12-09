@@ -13,6 +13,7 @@
 import { addDays, startOfWeek } from '../../src/coach/dates.ts'
 import { isRest, percentages } from '../../src/coach/format.ts'
 import { findTemplate } from '../../src/coach/library.ts'
+import { pick } from '../../src/coach/lang.ts'
 import { estimateSeconds } from '../../src/coach/variant.ts'
 import type { ActualInterval } from '../../src/coach/execution.ts'
 import type { ActivityStreams } from '../../src/coach/trace.ts'
@@ -137,7 +138,7 @@ export const demoConfig = (today: string): CoachConfig => ({
       sport: 'Run',
       kind: 'raceTime',
       // Ambitious against the 4:30 threshold pace, so the goal check has something to weigh.
-      label: 'Halbmarathon unter 1:35',
+      label: pick('Halbmarathon unter 1:35', 'Half marathon under 1:35'),
       targetValue: 5700,
       currentValue: 6240,
       distanceKm: 21.1,
@@ -148,12 +149,13 @@ export const demoConfig = (today: string): CoachConfig => ({
       id: 'demo-10k',
       sport: 'Run',
       kind: 'raceTime',
-      // Last Sunday's race with no result on record, so the plan asks what comes next.
-      label: '10 km unter 44:00',
+      // A race two Sundays ago with no result on record, so the plan asks what comes next.
+      // Its easy days are over: the week on show still has quality in it.
+      label: pick('10 km unter 44:00', '10 km under 44:00'),
       targetValue: 2640,
       currentValue: 2700,
       distanceKm: 10,
-      targetDate: addDays(weekStart(today, -1), 6),
+      targetDate: addDays(weekStart(today, -2), 6),
       priority: 'B',
     },
   ],
@@ -186,19 +188,15 @@ type Slot = {
 }
 
 const BIKE_KEYS = ['bike-sst-3x12', 'bike-thr-3x12', 'bike-vo2-5x4'] as const
-const RUN_KEYS = ['run-tempo-25', 'run-thr-5x1k', 'run-cv-4x2k'] as const
+/** A block opens with short VO2 intervals: no quality of the run is new to the athlete on show. */
+const RUN_KEYS = ['run-vo2-10x400', 'run-thr-5x1k', 'run-cv-4x2k'] as const
 const BIKE_LONG = ['bike-endurance-75', 'bike-long-90', 'bike-long-120'] as const
 const RUN_LONG = ['run-easy-strides', 'run-long-80', 'run-long-80'] as const
 
 /**
- * A block opens with a measurement, as the app asks for it: the reference
- * sessions in one block, the threshold tests in the next. The last one was a
- * week ago, so today is a training day.
- */
-const BENCHMARK_WEEKS: readonly number[] = [-9, -1]
-/**
- * The threshold tests of the block five weeks back. The cold took the swim and
- * the run test, so they followed on the next hard days, a week later.
+ * The threshold tests of the block five weeks back, so today is a training day.
+ * The cold took the swim and the run test, so they followed on the next hard
+ * days, a week later.
  */
 const TESTS: readonly { readonly week: number; readonly day: number; readonly templateId: string }[] = [
   { week: -5, day: 1, templateId: 'test-bike-ftp20' },
@@ -208,15 +206,10 @@ const TESTS: readonly { readonly week: number; readonly day: number; readonly te
 
 const loadedWeek = (week: number): readonly Slot[] => {
   const index = blockWeek(week)
-  const benchmark = BENCHMARK_WEEKS.includes(week)
   const slots: readonly Slot[] = [
-    { day: 1, templateId: benchmark ? 'bench-bike-4x4' : BIKE_KEYS[index]!, pushed: true },
-    {
-      day: 2,
-      templateId: benchmark ? 'bench-swim-400' : index === 1 ? 'swim-css-5x200' : 'swim-technique',
-      pushed: benchmark,
-    },
-    { day: 3, templateId: benchmark ? 'bench-run-4x4' : RUN_KEYS[index]!, pushed: true },
+    { day: 1, templateId: BIKE_KEYS[index]!, pushed: true },
+    { day: 2, templateId: index === 1 ? 'swim-css-5x200' : 'swim-technique', pushed: false },
+    { day: 3, templateId: RUN_KEYS[index]!, pushed: true },
     { day: 5, templateId: BIKE_LONG[index]!, pushed: true },
     { day: 6, templateId: RUN_LONG[index]!, pushed: false },
   ]
@@ -254,8 +247,11 @@ const recoveryWeek: readonly Slot[] = [
 
 /** Life, not physiology: an easy run that did not happen, three weeks back. */
 const SKIPPED_EASY = { week: -3, day: 6 }
-/** A key session that was planned and not done, four weeks back — before the visible week. */
-const MISSED_EARLIER = { week: -4, day: 1 }
+/**
+ * The long ride that was planned and not done, four weeks back — before the visible
+ * week, and still inside the four weeks the plan counts sessions over.
+ */
+const MISSED_EARLIER = { week: -4, day: 5 }
 
 const slotsFor = (week: number): readonly Slot[] => {
   const slots = week < -STRUCTURED_WEEKS ? baseWeek(week) : isRecovery(week) ? recoveryWeek : loadedWeek(week)

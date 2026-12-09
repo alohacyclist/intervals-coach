@@ -2,11 +2,15 @@
 @import './styles/tokens.css';
 @import './styles/shell.css';
 @import './styles/day.css';
+@import './styles/week-line.css';
 @import './styles/trace.css';
 @import './styles/panels.css';
 @import './styles/progress.css';
 @import './styles/pages.css';
 @import './styles/planning.css';
+@import './styles/landing.css';
+@import './styles/dashboard-palette.css';
 @import './styles/dashboard.css';
+@import './styles/dashboard-legend.css';
 @import './styles/dashboard-motion.css';
 @import './styles/dashboard-phone.css';

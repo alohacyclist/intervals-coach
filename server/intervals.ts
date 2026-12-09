@@ -9,6 +9,7 @@ import type {
   Wellness,
   WorkoutDestination,
 } from '../src/coach/types.ts'
+import { t } from '../src/coach/lang.ts'
 
 /**
  * Credentials for one athlete. A personal API key covers the single user setup;
@@ -60,7 +61,7 @@ export class IntervalsError extends Error {
  * refused. Only a new sign-in helps, so the session ends with it.
  */
 export class ReauthRequiredError extends Error {
-  constructor(message = 'Die Anmeldung bei intervals.icu ist abgelaufen. Bitte neu anmelden.') {
+  constructor(message = t('Die Anmeldung bei intervals.icu ist abgelaufen. Bitte neu anmelden.')) {
     super(message)
     this.name = 'ReauthRequiredError'
   }
@@ -71,15 +72,15 @@ export class ReauthRequiredError extends Error {
  * internals of intervals.icu that are nobody's business in the browser.
  */
 export const upstreamMessage = (kind: IntervalsAuth['kind'], status: number): string => {
-  if (status === 429) return 'intervals.icu drosselt gerade die Anfragen. Bitte in ein paar Minuten noch einmal versuchen.'
-  if (status >= 500) return 'intervals.icu ist gerade nicht erreichbar. Bitte später noch einmal versuchen.'
+  if (status === 429) return t('intervals.icu drosselt gerade die Anfragen. Bitte in ein paar Minuten noch einmal versuchen.')
+  if (status >= 500) return t('intervals.icu ist gerade nicht erreichbar. Bitte später noch einmal versuchen.')
   if (status === 401 || status === 403) {
     return kind === 'apiKey'
-      ? `intervals.icu ${status} — API-Key oder Athlete-ID prüfen (intervals.icu → Settings → Developer).`
+      ? t`intervals.icu ${status} — API-Key oder Athlete-ID prüfen (intervals.icu → Settings → Developer).`
       : // A missing scope, not a lost session: signing out and in again grants the current scopes.
-        `intervals.icu ${status}: Zugriff verweigert. Abmelden und neu anmelden erteilt die nötigen Rechte.`
+        t`intervals.icu ${status}: Zugriff verweigert. Abmelden und neu anmelden erteilt die nötigen Rechte.`
   }
-  return `intervals.icu ${status}: Anfrage abgelehnt.`
+  return t`intervals.icu ${status}: Anfrage abgelehnt.`
 }
 
 const UNREACHABLE = 599
@@ -159,6 +160,9 @@ const nullableNum = (value: unknown): number | null =>
 type RawActivity = Record<string, unknown>
 type RawWellness = Record<string, unknown>
 
+const isIndoor = (raw: RawActivity): boolean =>
+  raw['trainer'] === true || raw['type'] === 'VirtualRide' || raw['type'] === 'VirtualRun' || raw['type'] === 'Treadmill'
+
 const mapActivity = (raw: RawActivity): Activity => ({
   id: String(raw['id'] ?? ''),
   source: typeof raw['source'] === 'string' ? raw['source'] : null,
@@ -175,8 +179,9 @@ const mapActivity = (raw: RawActivity): Activity => ({
   pairedEventId: raw['paired_event_id'] == null ? null : String(raw['paired_event_id']),
   compliance: nullableNum(raw['compliance']),
   averageHr: nullableNum(raw['average_heartrate']),
-  zoneSeconds: mapZoneTimes(raw['icu_zone_times'] ?? raw['icu_hr_zone_times']),
+  zoneSeconds: zoneSecondsOf(raw),
   device: typeof raw['device_name'] === 'string' && raw['device_name'].length > 0 ? raw['device_name'] : null,
+  indoor: isIndoor(raw),
   rideStats: mapRideStats(raw),
 })
 
@@ -190,7 +195,7 @@ export const mapRideStats = (raw: RawActivity): RideStats | null => {
     efficiencyFactor: nullableNum(raw['icu_efficiency_factor']),
     variabilityIndex: nullableNum(raw['icu_variability_index']),
     decouplingPct: nullableNum(raw['decoupling']),
-    indoor: raw['type'] === 'VirtualRide' || raw['trainer'] === true,
+    indoor: isIndoor(raw),
   }
 }
 
@@ -218,6 +223,59 @@ export const mapZoneTimes = (raw: unknown): Record<string, number> => {
         .map((entry) => entry as Record<string, unknown>)
         .map((entry) => [String(entry['id'] ?? ''), num(entry['secs'])] as const)
   return Object.fromEntries(pairs.filter(([id, secs]) => id.length > 0 && secs > 0))
+}
+
+/** intervals.icu writes the top of the open highest zone as this. */
+const OPEN_TOP = 999
+/** intervals.icu's default run pace zones: the top of each, in percent of threshold pace. */
+const DEFAULT_PACE_ZONES = [77.5, 87.7, 94.3, 100, 103.4, 111.5, OPEN_TOP]
+/** The open top zone ends nowhere; this far above its start stands for it. */
+const OPEN_ZONE_SPAN = 5
+/**
+ * Where the coach's zones begin for a run, in percent of threshold pace. They
+ * follow the targets of the run library: easy and long below 86, tempo up to 96,
+ * threshold up to 106 and VO2max beyond. Pace in percent is not power in
+ * percent — an easy run at 78 % would be tempo on the bike.
+ */
+const RUN_ZONES = [
+  { from: 106, zone: 'Z5' },
+  { from: 96, zone: 'Z4' },
+  { from: 86, zone: 'Z3' },
+  { from: 0, zone: 'Z2' },
+] as const
+
+/**
+ * Time in pace zones, put into the coach's zones. intervals.icu counts it in the
+ * athlete's own pace zones, so each one goes where its middle lies; the lowest
+ * by its top, because it starts at a standstill.
+ */
+export const mapPaceZoneTimes = (raw: unknown, tops: unknown): Record<string, number> => {
+  if (!Array.isArray(raw) || !raw.every((entry) => typeof entry === 'number')) return {}
+  const ownTops = Array.isArray(tops) && tops.length === raw.length && tops.every((top) => typeof top === 'number')
+  const bounds: readonly number[] = ownTops ? tops : DEFAULT_PACE_ZONES
+  if (bounds.length !== raw.length) return {}
+  return raw.reduce<Record<string, number>>((zones, secs, index) => {
+    const top = bounds[index] ?? 0
+    const bottom = index === 0 ? 0 : (bounds[index - 1] ?? 0)
+    const middle = index === 0 ? top : top >= OPEN_TOP ? bottom + OPEN_ZONE_SPAN : (bottom + top) / 2
+    const zone = RUN_ZONES.find((band) => middle >= band.from)?.zone ?? 'Z2'
+    const seconds = num(secs)
+    return seconds > 0 ? { ...zones, [zone]: (zones[zone] ?? 0) + seconds } : zones
+  }, {})
+}
+
+/**
+ * A run is read by its pace, a ride by its power: the work itself, not the heart
+ * rate that lags it and that a loose wrist sensor gets wrong. Heart rate only
+ * stands in where neither was recorded — a ride without a meter, a treadmill run
+ * without a foot pod, a swim. Graded pace first, so a hill counts as the effort it was.
+ */
+const zoneSecondsOf = (raw: RawActivity): Record<string, number> => {
+  if (toSport(raw['type']) === 'Run') {
+    const pace = mapPaceZoneTimes(raw['gap_zone_times'] ?? raw['pace_zone_times'], raw['pace_zones'])
+    if (Object.keys(pace).length > 0) return pace
+  }
+  return mapZoneTimes(raw['icu_zone_times'] ?? raw['icu_hr_zone_times'])
 }
 
 const mapEftp = (raw: unknown): Partial<Record<Sport, number>> => {
@@ -456,7 +514,10 @@ export const fetchIntervals = async (
 }
 
 const STREAM_TYPES = ['time', 'watts', 'velocity_smooth', 'heartrate'] as const
-/** Only a run needs the hills: power already carries them, pace does not. */
+/**
+ * A run needs the hills: power already carries them, pace does not. So does a
+ * ride without power, whose effort is read from speed and the climb.
+ */
 const HILL_TYPES = ['altitude', 'distance'] as const
 
 /**
@@ -468,8 +529,9 @@ export const fetchStreams = async (
   auth: IntervalsAuth,
   activityId: string,
   sport: Sport | null = null,
+  hills: boolean = sport === 'Run',
 ): Promise<ActivityStreams> => {
-  const types = sport === 'Run' ? [...STREAM_TYPES, ...HILL_TYPES] : STREAM_TYPES
+  const types = hills ? [...STREAM_TYPES, ...HILL_TYPES] : STREAM_TYPES
   const raw = await request<unknown>(auth, `/activity/${activityId}/streams.json?types=${types.join(',')}`)
   const list = Array.isArray(raw) ? raw.map((entry) => entry as Record<string, unknown>) : []
   const stream = (type: (typeof types)[number]): readonly (number | null)[] | null => {
@@ -481,7 +543,7 @@ export const fetchStreams = async (
     watts: stream('watts'),
     speed: stream('velocity_smooth'),
     heartRate: stream('heartrate'),
-    ...(sport === 'Run' ? { altitude: stream('altitude'), distance: stream('distance') } : {}),
+    ...(hills ? { altitude: stream('altitude'), distance: stream('distance') } : {}),
   }
 }
 
@@ -525,6 +587,11 @@ export const fetchActivityIntervals = async (
 /** One activity, for the comparison view — the plan loads its list in bulk. */
 export const fetchActivity = async (auth: IntervalsAuth, activityId: string): Promise<Activity> =>
   mapActivity(await request<RawActivity>(auth, `/activity/${activityId}`))
+
+/** Takes a workout off the calendar: one the app sent and has since replaced. */
+export const deleteWorkoutEvent = async (auth: IntervalsAuth, eventId: string): Promise<void> => {
+  await request(auth, `/athlete/${auth.athleteId}/events/${eventId}`, { method: 'DELETE' })
+}
 
 export const createWorkoutEvent = async (
   auth: IntervalsAuth,

@@ -1,4 +1,4 @@
-import type { Activity, AthleteProfile, DayProposal, Stimulus, WorkoutTemplate } from './types.ts'
+import type { Activity, AthleteProfile, DayProposal, ScheduledWorkout, Stimulus, WorkoutTemplate } from './types.ts'
 import type { Completion } from './progression.ts'
 import { LIBRARY, findTemplate, flattenBlocks, intensityClass } from './library.ts'
 import { deliveredStimuli, inferStimulus } from './fitness.ts'
@@ -8,7 +8,7 @@ import { isZrlRace } from './zrl.ts'
 
 /** Shorter than this is a different session, not the knapp version of this one. */
 const MIN_SHARE = 0.4
-/** Longer than this the session was something else that happened to fit. */
+/** Longer than this the session was something else that happened to fit — unless it held the session. */
 const MAX_SHARE = 1.5
 /** From here on the whole session counts, not a shortened one. */
 const FULL_SHARE = 0.85
@@ -69,20 +69,42 @@ const heldTheWork = (
   return held >= HELD_SHARE * prescribed * Math.min(share, 1)
 }
 
+/** Where the duration is the session, more of it is still that session. */
+const STRETCHES: readonly Stimulus[] = ['ENDURANCE', 'LONG']
+
+/**
+ * Sessions that survive more riding around them: the intervals with an hour of
+ * base afterwards, or the base ride that simply went on. A measurement, a race
+ * or a recovery spin turned into two hours is no longer what was proposed.
+ */
+const roomForMore = (template: WorkoutTemplate): boolean =>
+  template.benchmark !== true &&
+  template.measures === undefined &&
+  template.occasion === undefined &&
+  template.stimulus !== 'RECOVERY'
+
 const fit = (
   template: WorkoutTemplate,
   activity: Activity,
   profile: AthleteProfile,
+  /** Whether a much longer activity may still be this session; asked only once nothing closer fits. */
+  stretched = false,
 ): Candidate | null => {
   if (template.sport !== activity.sport) return null
   const share = activity.movingTimeSec / 60 / template.minutes
-  if (share < MIN_SHARE || share > MAX_SHARE) return null
+  if (share < MIN_SHARE) return null
+  const longer = share > MAX_SHARE
+  if (longer && !(stretched && roomForMore(template))) return null
 
   if (heldTheWork(template, activity, profile, share)) {
-    return { template, evidence: 'exact', share }
+    // Time in zone estimated from speed shows the work was there, not that it was held: close, not exact.
+    return { template, evidence: activity.estimate ? 'similar' : 'exact', share }
   }
   // A measurement needs its own stimulus; anything close would measure something else.
   if (template.benchmark === true || template.measures !== undefined) return null
+  // Much longer, a structured session is only there if its work is — two hours
+  // with a few surges are not the 40/20. Base riding that went on still is base riding.
+  if (longer && !STRETCHES.includes(template.stimulus)) return null
   // Hard asks for hard. Easy and moderate are done by anything that was not hard.
   const hardWanted = intensityClass(template.stimulus) === 'hard'
   return hardWanted === isHard(activity) ? { template, evidence: 'similar', share } : null
@@ -113,6 +135,27 @@ const best = (candidates: readonly Candidate[]): Candidate | null =>
   )[0] ?? null
 
 /**
+ * What the athlete sent to the calendar was on offer too. A rest day records no
+ * options, and a session sent on a wish for a harder day may not be among the
+ * ones stored — yet it is the one the athlete set out to train.
+ */
+export const withScheduled = (
+  proposals: readonly DayProposal[],
+  scheduled: readonly ScheduledWorkout[],
+): readonly DayProposal[] => {
+  const dates = [...new Set([...proposals.map((entry) => entry.date), ...scheduled.map((entry) => entry.date)])]
+  return dates.map((date) => {
+    const proposal = proposals.find((entry) => entry.date === date)
+    const sent = scheduled.filter((entry) => entry.date === date).map((entry) => entry.templateId)
+    return {
+      date,
+      recommended: proposal?.recommended ?? null,
+      templateIds: [...new Set([...(proposal?.templateIds ?? []), ...sent])],
+    }
+  })
+}
+
+/**
  * The session an activity fulfilled, read from the data instead of from a
  * calendar entry — the athlete decides spontaneously and should not have to
  * send anything first for training to count.
@@ -128,14 +171,16 @@ export const matchedCompletions = (
     const templates = (proposal?.templateIds ?? [])
       .map(findTemplate)
       .filter((template): template is WorkoutTemplate => template !== undefined)
-    const fitting = (list: readonly WorkoutTemplate[]) =>
+    const fitting = (list: readonly WorkoutTemplate[], stretched = false) =>
       best(
         list
-          .map((template) => fit(template, activity, profile))
+          .map((template) => fit(template, activity, profile, stretched))
           .filter((candidate): candidate is Candidate => candidate !== null),
       )
     // Only when nothing offered fits: a full 3x12 is too long to pass for the 3x8 of its day.
-    const match = fitting(templates) ?? fitting(higherLevelsOf(templates))
+    // Last, the session with more riding around it — the 40/20 inside a two hour ride.
+    const match =
+      fitting(templates) ?? fitting(higherLevelsOf(templates)) ?? fitting(templates, true)
     return match
       ? [
           {
@@ -150,11 +195,46 @@ export const matchedCompletions = (
       : []
   })
 
-/** A calendar pairing is the more direct evidence, so it wins for the same activity. */
+const isHardTemplate = (template: WorkoutTemplate): boolean => intensityClass(template.stimulus) === 'hard'
+
+/**
+ * intervals.icu pairs an activity with a workout of its day and sport, not with
+ * the one ridden: with an easy and a hard session on the calendar, the hard ride
+ * may land on the easy one. Such a pairing says nothing when the ride is not even
+ * close to its session and its hardness is that of another one offered. Nor when
+ * it held the work of a hard one: a 3x1km leaves under ten minutes in Z4, so the
+ * run around it still reads as easy, and an easy session holds no such work.
+ */
+const pairedWrongly = (
+  known: Completion,
+  recognised: Completion,
+  activities: readonly Activity[],
+  profile: AthleteProfile,
+): boolean => {
+  const paired = findTemplate(known.templateId)
+  const other = findTemplate(recognised.templateId)
+  const activity = activities.find((entry) => entry.id === known.activityId)
+  if (paired === undefined || other === undefined || activity === undefined) return false
+  if (isHardTemplate(paired) === isHardTemplate(other)) return false
+  // Sent with base riding added, the paired session is as long as the ride.
+  return fit(paired, activity, profile, true) === null || (recognised.evidence === 'exact' && isHardTemplate(other))
+}
+
+/**
+ * A calendar pairing is the more direct evidence, so it wins for the same
+ * activity — unless it paired the activity with a session it plainly was not.
+ */
 export const mergeCompletions = (
   calendar: readonly Completion[],
   matched: readonly Completion[],
-): readonly Completion[] => [
-  ...calendar,
-  ...matched.filter((entry) => !calendar.some((known) => known.activityId === entry.activityId)),
-]
+  activities: readonly Activity[],
+  profile: AthleteProfile,
+): readonly Completion[] => {
+  const kept = calendar.flatMap((known) => {
+    const recognised = matched.find((entry) => entry.activityId === known.activityId)
+    if (!recognised || !pairedWrongly(known, recognised, activities, profile)) return [known]
+    // Its compliance was measured against the session it was paired with.
+    return [{ ...recognised, compliance: null }]
+  })
+  return [...kept, ...matched.filter((entry) => !kept.some((known) => known.activityId === entry.activityId))]
+}

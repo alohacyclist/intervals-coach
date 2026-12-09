@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { languageMiddleware } from './lang.ts'
 import type { Context } from 'hono'
 import type { ConfigStore } from '../src/coach/config-schema.ts'
 import {
@@ -21,12 +22,12 @@ import { weekOutlook } from '../src/coach/week.ts'
 import { seasonBand, seasonNote } from '../src/coach/season.ts'
 import { weeklyMinutes } from '../src/coach/volume.ts'
 import { buildHistory } from '../src/coach/adherence.ts'
-import { completionsFrom, scheduledFrom, toJudge, withHeld } from '../src/coach/progression.ts'
+import { chosenLevel, completionsFrom, familyLevels, pushedOf, scheduledFrom, toJudge, withHeld } from '../src/coach/progression.ts'
+import { isRacePlan } from '../src/coach/race-pace.ts'
 import type { IntervalVerdict } from '../src/coach/progression.ts'
-import { benchmarkCompletions, benchmarkStatus, compareBenchmarks } from '../src/coach/benchmark.ts'
-import type { WorkReading } from '../src/coach/efficiency.ts'
-import { workReading } from '../src/coach/efficiency.ts'
-import { executionSuggestions, readHeld, readWork, readWorkMany } from './work-readings.ts'
+import { executionSuggestions, readHeld } from './work-readings.ts'
+import { buildStanding } from '../src/coach/standing.ts'
+import { goalOptions, relabel } from '../src/coach/goal-options.ts'
 import {
   buildProgress,
   DEFAULT_PROGRESS_SPAN,
@@ -37,32 +38,35 @@ import {
 import type { ProgressSpan } from '../src/coach/progress.ts'
 import { adoptThreshold, thresholdSuggestions } from '../src/coach/threshold-drift.ts'
 import type { ObservedThresholds } from '../src/coach/threshold-drift.ts'
-import { matchedCompletions, mergeCompletions } from '../src/coach/matching.ts'
+import { matchedCompletions, mergeCompletions, withScheduled } from '../src/coach/matching.ts'
 import { withProposal } from '../src/coach/proposals.ts'
-import type { BenchmarkResult, CoachConfig, DayProposal, Execution, PlannedDay, Sport, WorkoutTemplate } from '../src/coach/types.ts'
+import type { DayProposal, PlannedDay, Sport } from '../src/coach/types.ts'
 import { readMeasurements, readThresholdTests } from './threshold-tests.ts'
 import { readPlanningPrefill, readReplan } from './planning.ts'
+import { raceResults, raceSuggestion } from '../src/coach/race-result.ts'
 import { garminAttribution } from '../src/coach/attribution.ts'
 import { ZWIFT_ROUTES, findRoute } from './zwift-routes.ts'
 import { isZrlRace } from '../src/coach/zrl.ts'
 import { ALL_BREAK_KINDS } from '../src/coach/types.ts'
 import type { SessionTier } from '../src/coach/types.ts'
 
-const TIERS: readonly SessionTier[] = ['min', 'normal', 'max']
+const TIERS: readonly SessionTier[] = ['min', 'normal', 'max', 'extra']
 import { activeBreak, endedBefore } from '../src/coach/breaks.ts'
 import { findTemplate } from '../src/coach/library.ts'
 import { buildSession } from '../src/coach/session.ts'
 import { loadExecution } from './execution-load.ts'
+import { readRideEstimates, rememberRideEstimates, withRideEstimates } from './ride-estimates.ts'
 import { loadBlocks, loadDashboardSummary, loadRideTrace } from './dashboard-load.ts'
 import { BLOCK_BATCH, DEFAULT_DASHBOARD_WEEKS, isDashboardWeeks } from '../src/coach/dashboard.ts'
+import type { Intent, Plan, Progress } from '../src/coach/types.ts'
+import { t } from '../src/coach/lang.ts'
 
 const ACTIVITY_ID = /^[A-Za-z0-9_-]{1,40}$/
-import type { Intent, Plan, Progress } from '../src/coach/types.ts'
 
 export const DEFAULT_TIMEZONE = 'Europe/Berlin'
 /** Longer than this is not a break any more, it is a different training year. */
 const MAX_BREAK_DAYS = 120
-/** A day: no foot race goal is longer, and a typo in hours should not become one. */
+/** A race-day target beyond a day is a typo, not a race. */
 const MAX_RACE_SEC = 24 * 3600
 const ACTIVITY_HISTORY_DAYS = 180
 const WELLNESS_HISTORY_DAYS = 60
@@ -96,10 +100,12 @@ export type RouteDeps = {
   readonly store: ConfigStore
   /** From the athlete's intervals.icu profile; Berlin where it is unknown. */
   readonly timezone?: string
+  /** A fixed day instead of the clock's: only the demo sets it, for browser tests. */
+  readonly today?: string
 }
 
 /** "Today" is the athlete's day, not the server's. */
-const todayFor = (deps: RouteDeps): string => localToday(new Date(), deps.timezone)
+const todayFor = (deps: RouteDeps): string => deps.today ?? localToday(new Date(), deps.timezone)
 
 /**
  * Resolves per-request dependencies: fixed under Node, derived from the signed
@@ -142,100 +148,103 @@ const rememberProposals = async (store: ConfigStore, days: readonly PlannedDay[]
   if (proposals !== latest.proposals) await store.save(validateConfig({ ...latest, proposals }))
 }
 
-/** The repeated comparison session, not the threshold test: only it is compared with its predecessor. */
-const isReference = (template: WorkoutTemplate): boolean =>
-  template.benchmark === true && template.measures !== 'threshold'
-
-/**
- * A reference session set against the one before it, for the card under the
- * session itself — where the athlete looks, not only on the progress page.
- */
-const referenceResult = async (
-  source: IntervalsSource,
-  config: CoachConfig,
-  sport: Sport,
-  activityId: string,
-  date: string | null,
-  execution: Execution,
-  today: string,
-): Promise<BenchmarkResult | null> => {
-  const [activities, events] = await Promise.all([
-    source.activities(addDays(today, -PROGRESSION_DAYS), today),
-    source.events(addDays(today, -PROGRESSION_DAYS), today),
-  ])
-  const completions = mergeCompletions(
-    completionsFrom(events, activities),
-    matchedCompletions(config.proposals, activities, config.profile),
-  )
-  const current = activities.find((activity) => activity.id === activityId)
-  const on = date ?? current?.date ?? today
-  const earlier = benchmarkCompletions(sport, completions).filter(
-    (completion) => completion.activityId !== activityId && completion.date <= on,
-  )
-  const previous = earlier[earlier.length - 1] ?? null
-  const previousActivity = previous ? activities.find((activity) => activity.id === previous.activityId) : undefined
-  return compareBenchmarks(
-    sport,
-    { date: on, reading: workReading(execution), averageHr: current?.averageHr ?? null },
-    previous
-      ? {
-          date: previous.date,
-          reading: await readWork(source, config.profile, previous, previousActivity),
-          averageHr: previousActivity?.averageHr ?? null,
-        }
-      : null,
-  )
-}
+/** The first weekly reading of a run needs six weeks of runs before it. */
+const STANDING_WARMUP_DAYS = 42
 
 /**
  * The development view. Deliberately lighter than the plan: it needs the same
- * activity history the plan already reads, but neither wellness nor the
- * calendar ahead, because nothing here is about today.
+ * activity history the plan already reads, and wellness only for the standing,
+ * but not the calendar ahead, because nothing here is about today.
  */
 const buildProgressView = async (deps: RouteDeps, span: ProgressSpan): Promise<Progress> => {
   const today = todayFor(deps)
   const config = await deps.store.load()
-  const [activities, events] = await Promise.all([
-    // Levels and benchmarks judge the same history as the plan, whatever span is shown.
+  const [recorded, events, wellness, settings] = await Promise.all([
+    // Levels judge the same history as the plan, whatever span is shown.
     deps.source.activities(addDays(today, -Math.max(ACTIVITY_HISTORY_DAYS, span + FITNESS_WARMUP_DAYS)), today),
     deps.source.events(addDays(today, -PROGRESSION_DAYS), today),
+    // The estimated FTP over the span, and resting heart rate for reading the runs. Optional:
+    // without it the standing falls back to the athlete's own values rather than taking the page down.
+    deps.source.wellness(addDays(today, -span - STANDING_WARMUP_DAYS), today).catch(() => []),
+    deps.source.sportSettings().catch(() => null),
   ])
+  // Rides without power are read by the plan; here what it kept stands in.
+  const activities = withRideEstimates(recorded, config.rideEstimates ?? [])
   const recognised = mergeCompletions(
     completionsFrom(events, activities),
-    matchedCompletions(config.proposals, activities, config.profile),
+    matchedCompletions(withScheduled(config.proposals, scheduledFrom(events)), activities, config.profile),
+    activities,
+    config.profile,
   )
   // The ladder judges the intervals, as the plan does.
   const held = await readHeld(deps.source, config.profile, toJudge(recognised), activities).catch(
     () => new Map<string, IntervalVerdict>(),
   )
   const completions = withHeld(recognised, held)
-  // The last two reference sessions per sport, read over their work intervals.
-  const references = config.profile.sports.flatMap((setting) =>
-    benchmarkCompletions(setting.sport, completions).slice(-2),
-  )
-  const readings = await readWorkMany(deps.source, config.profile, references, activities).catch(
-    () => new Map<string, WorkReading>(),
+  const standing = buildStanding(
+    activities,
+    wellness,
+    {
+      ...config.profile,
+      maxHr: config.profile.maxHr ?? settings?.maxHr ?? null,
+      lthr: config.profile.lthr ?? settings?.lthr ?? null,
+    },
+    config.goals,
+    config.profile.sports.map((setting) => setting.sport),
+    today,
+    span,
   )
   const history = { today, weeklyMinutes: weeklyMinutes(activities, today) }
   // Two tests far enough apart say how fast this athlete improves; without them the forecast assumes.
   const tested = await readMeasurements(deps.source, completions).catch(() => [])
   // A finished goal is a measurement too: a race time says where the athlete stood.
   const measurements = [...tested, ...outcomeMeasurements(config.goals)]
+  const forecast = forecastGoals(config, { today, history, completions, measurements })
+  const season = seasonBand(config, today, undefined, history)
+  const thisWeek = season.find((week) => week.current)
   const progress = buildProgress(activities, completions, today, span, weeksFor(span), {
-    benchmark: benchmarkStatus(config, completions, activities, today, readings),
-    forecast: forecastGoals(config, { today, history, completions, measurements }),
+    forecast,
     sports: config.profile.sports.map((setting) => setting.sport),
     longestMinutes: config.profile.sessionMinutes.max,
-    season: seasonBand(config, today, undefined, history),
+    season,
     seasonNote: seasonNote(config, today, history),
+    levelChoices: config.levelChoices,
+    standing,
+    goalOptions: goalOptions(config.goals, standing, forecast, today),
+    ceiling: {
+      profile: config.profile,
+      breaks: config.breaks,
+      // The band's own week: a recovery week or a taper flattens the curve on purpose.
+      phase: thisWeek?.recovery ? 'RECOVERY' : (thisWeek?.phase ?? 'BASE'),
+    },
   })
   return { ...progress, garmin: garminAttribution(activities) }
 }
 
-const buildPlan = async (deps: RouteDeps, days: number, intent?: Intent): Promise<Plan> => {
+/** More time today: whole minutes, within what one session can sensibly be. */
+const minutesWish = (raw: unknown): number | undefined => {
+  if (raw === undefined || raw === null || raw === '') return undefined
+  const value = Number(raw)
+  return Number.isInteger(value) && value >= 30 && value <= 360 ? value : undefined
+}
+
+/** The minute the work of a lengthened session should begin: whole minutes within the day. */
+const coreWish = (raw: unknown): number | undefined => {
+  if (raw === undefined || raw === null || raw === '') return undefined
+  const value = Number(raw)
+  return Number.isInteger(value) && value >= 0 && value <= 360 ? value : undefined
+}
+
+const buildPlan = async (
+  deps: RouteDeps,
+  days: number,
+  intent?: Intent,
+  minutesToday?: number,
+  coreAt?: number,
+): Promise<Plan> => {
   const today = todayFor(deps)
   const config = await deps.store.load()
-  const [activities, wellness, events, settings, destinations] = await Promise.all([
+  const [recorded, wellness, events, settings, destinations] = await Promise.all([
     deps.source.activities(addDays(today, -ACTIVITY_HISTORY_DAYS), today),
     deps.source.wellness(addDays(today, -WELLNESS_HISTORY_DAYS), today),
     // Ahead too, so the plan knows which versions are already on the calendar.
@@ -244,6 +253,17 @@ const buildPlan = async (deps: RouteDeps, days: number, intent?: Intent): Promis
     deps.source.sportSettings().catch(() => null),
     deps.source.destinations().catch(() => []),
   ])
+  // A ride without power and heart rate has no load on intervals.icu: read from speed and the climb, once.
+  const readRides = await readRideEstimates(deps.source, config, recorded, events, today).catch((error: unknown) => {
+    console.error('Fahrten ohne Leistung nicht gelesen', error)
+    return []
+  })
+  if (readRides.length > 0) {
+    await rememberRideEstimates(deps.store, readRides).catch((error: unknown) =>
+      console.error('Schätzungen nicht gespeichert', error),
+    )
+  }
+  const activities = withRideEstimates(recorded, [...(config.rideEstimates ?? []), ...readRides])
   // Only an athlete with races entered pays for the extra history; without it the estimate is rougher, not wrong.
   const olderRaces =
     config.zrlRaces.length === 0
@@ -255,15 +275,31 @@ const buildPlan = async (deps: RouteDeps, days: number, intent?: Intent): Promis
   const raceActivities = [...olderRaces, ...activities]
   const state = buildState(activities, wellness, today, raceActivities)
   const calendar = completionsFrom(events, activities)
+  const scheduled = scheduledFrom(events)
   // Levels are earned by the intervals: read once, for the newest sessions of every family and level.
   const held = await readHeld(
     deps.source,
     config.profile,
-    toJudge(mergeCompletions(calendar, matchedCompletions(config.proposals, activities, config.profile))),
+    toJudge(
+      mergeCompletions(
+        calendar,
+        matchedCompletions(withScheduled(config.proposals, scheduled), activities, config.profile),
+        activities,
+        config.profile,
+      ),
+    ),
     activities,
   ).catch(() => new Map<string, IntervalVerdict>())
   const recognised = (proposals: readonly DayProposal[]) =>
-    withHeld(mergeCompletions(calendar, matchedCompletions(proposals, activities, config.profile)), held)
+    withHeld(
+      mergeCompletions(
+        calendar,
+        matchedCompletions(withScheduled(proposals, scheduled), activities, config.profile),
+        activities,
+        config.profile,
+      ),
+      held,
+    )
 
   // Today has to be on record before training done today can be recognised against it.
   const [morning] = planFromMorning(
@@ -275,6 +311,8 @@ const buildPlan = async (deps: RouteDeps, days: number, intent?: Intent): Promis
     1,
     intent,
     raceActivities,
+    minutesToday,
+    coreAt,
   )
   const proposals = morning ? withProposal(config.proposals, morning) : config.proposals
 
@@ -283,8 +321,9 @@ const buildPlan = async (deps: RouteDeps, days: number, intent?: Intent): Promis
   const estimated = thresholdSuggestions(config.profile, observedThresholds(wellness, settings))
   // Optional like the other extras: a failed read must not take the plan down.
   const executed = await executionSuggestions(deps.source, config, completions, activities, today).catch(() => [])
-  // A test outranks what the sessions show, and both outrank an estimate, for the same sport.
-  const ranked = [tests.suggestions, executed, estimated]
+  const raced = raceSuggestion(config, raceResults(config.goals, activities, today))
+  // A test outranks a race, a race what the sessions show, and all of them an estimate, for the same sport.
+  const ranked = [tests.suggestions, raced ? [raced] : [], executed, estimated]
   const suggestions = ranked.flatMap((level, rank) =>
     level.filter((entry) => !ranked.slice(0, rank).some((above) => above.some((hit) => hit.sport === entry.sport))),
   )
@@ -298,6 +337,8 @@ const buildPlan = async (deps: RouteDeps, days: number, intent?: Intent): Promis
     days,
     intent,
     raceActivities,
+    minutesToday,
+    coreAt,
   )
   // The days ahead are kept too: training on a day the app was not opened is still recognised.
   if (planned.reduce(withProposal, proposals) !== config.proposals) {
@@ -314,7 +355,7 @@ const buildPlan = async (deps: RouteDeps, days: number, intent?: Intent): Promis
     thresholdSuggestions: suggestions,
     destinations,
     days: planned,
-    scheduled: scheduledFrom(events).filter((entry) => entry.date >= today),
+    scheduled: scheduled.filter((entry) => entry.date >= today),
     week: weekOutlook(state, config),
     garmin: garminAttribution(activities, wellness, destinations),
   }
@@ -334,13 +375,30 @@ export const apiErrorResponse = (error: Error, context: Context): Response => {
   // Written for the athlete (a missing scope says to sign in again), unlike a gateway's own 502.
   if (error instanceof IntervalsError) return context.json({ error: error.message, forAthlete: true }, 502)
   if (error instanceof SourceReadOnlyError) return context.json({ error: error.message, forAthlete: true }, 403)
-  if (error instanceof SyntaxError) return context.json({ error: 'Ungültige Anfrage' }, 400)
+  if (error instanceof SyntaxError) return context.json({ error: t('Ungültige Anfrage') }, 400)
   console.error(error)
-  return context.json({ error: 'Unerwarteter Fehler. Bitte später noch einmal versuchen.' }, 500)
+  return context.json({ error: t('Unerwarteter Fehler. Bitte später noch einmal versuchen.') }, 500)
+}
+
+/**
+ * The target is in a race plan's id, so a plan sent for another target is another
+ * event and would stand beside the new one with its old paces. One already run stays.
+ */
+const replacedRacePlans = async (source: IntervalsSource, date: string, templateId: string): Promise<readonly string[]> => {
+  if (!isRacePlan(templateId)) return []
+  const events = await source.events(date, date)
+  return events
+    .filter((event) => {
+      const pushed = pushedOf(event)
+      return event.pairedActivityId === null && pushed !== null && isRacePlan(pushed.templateId) && pushed.templateId !== templateId
+    })
+    .map((event) => event.id)
 }
 
 export const createApiRoutes = (resolve: DepsResolver): Hono => {
   const app = new Hono()
+
+  app.use('*', languageMiddleware)
 
   // Plan data changes as soon as an activity syncs, so the browser must never keep it.
   // The Worker's own few minutes of memory are cleared by every write and skipped by `frisch=1`.
@@ -361,7 +419,13 @@ export const createApiRoutes = (resolve: DepsResolver): Hono => {
     // Kept by their own endpoints; a settings form holding an older copy must not roll them back.
     // Only a missing config means there is nothing to keep; any other failure must not erase it.
     const owned = await store.load().then(
-      (stored) => ({ proposals: stored.proposals, zrlRaces: stored.zrlRaces, zrl: stored.zrl }),
+      (stored) => ({
+        proposals: stored.proposals,
+        zrlRaces: stored.zrlRaces,
+        zrl: stored.zrl,
+        ...(stored.rideEstimates ? { rideEstimates: stored.rideEstimates } : {}),
+        ...(stored.levelChoices ? { levelChoices: stored.levelChoices } : {}),
+      }),
       (error: unknown) => {
         if (error instanceof MissingConfigError) return { proposals: [], zrlRaces: [] }
         throw error
@@ -381,7 +445,9 @@ export const createApiRoutes = (resolve: DepsResolver): Hono => {
     const days = Number.isFinite(requested) ? Math.min(Math.max(Math.trunc(requested), 1), 7) : 3
     const wish = context.req.query('intent')
     const intent = wish === 'hard' || wish === 'easy' || wish === 'rest' ? wish : undefined
-    return context.json(await buildPlan(await resolveFor(resolve, context), days, intent))
+    const minutesToday = minutesWish(context.req.query('minutes'))
+    const coreAt = coreWish(context.req.query('coreAt'))
+    return context.json(await buildPlan(await resolveFor(resolve, context), days, intent, minutesToday, coreAt))
   })
 
   /** Pulls FTP and threshold pace from intervals.icu into the stored profile. */
@@ -434,7 +500,7 @@ export const createApiRoutes = (resolve: DepsResolver): Hono => {
     const ids = (context.req.query('ids') ?? '').split(',').filter((id) => id.length > 0)
     // Each id becomes part of a path on intervals.icu, so only an id's own characters get through.
     if (ids.length === 0 || ids.length > BLOCK_BATCH || !ids.every((id) => ACTIVITY_ID.test(id))) {
-      return context.json({ error: 'Ungültige Aktivitäten' }, 400)
+      return context.json({ error: t('Ungültige Aktivitäten') }, 400)
     }
     const deps = await resolveFor(resolve, context)
     return context.json(await loadBlocks(deps.source, ids))
@@ -443,7 +509,7 @@ export const createApiRoutes = (resolve: DepsResolver): Hono => {
   /** One ride per minute for its chart, read when the athlete opens it. */
   app.get('/api/dashboard/ride/:activityId', async (context) => {
     const activityId = context.req.param('activityId')
-    if (!ACTIVITY_ID.test(activityId)) return context.json({ error: 'Ungültige Aktivität' }, 400)
+    if (!ACTIVITY_ID.test(activityId)) return context.json({ error: t('Ungültige Aktivität') }, 400)
     const deps = await resolveFor(resolve, context)
     return context.json(await loadRideTrace(deps.source, activityId))
   })
@@ -457,11 +523,11 @@ export const createApiRoutes = (resolve: DepsResolver): Hono => {
     const activityId = context.req.param('activityId')
     // It becomes part of a path on intervals.icu, so only an id's own characters get through.
     if (!/^[A-Za-z0-9_-]{1,40}$/.test(activityId)) {
-      return context.json({ error: 'Ungültige Aktivität' }, 400)
+      return context.json({ error: t('Ungültige Aktivität') }, 400)
     }
     const template = findTemplate(context.req.query('template') ?? '')
     if (!template || template.occasion !== undefined) {
-      return context.json({ error: 'Zu dieser Einheit gibt es keinen Plan zum Vergleichen' }, 404)
+      return context.json({ error: t('Zu dieser Einheit gibt es keinen Plan zum Vergleichen') }, 404)
     }
     const date = context.req.query('date')
 
@@ -469,13 +535,21 @@ export const createApiRoutes = (resolve: DepsResolver): Hono => {
     const { source, store } = deps
     const config = await store.load()
     const day = isIsoDate(date) ? date : null
-    const { execution } = await loadExecution(source, config.profile, activityId, template, day)
-    const benchmark = isReference(template)
-      ? await referenceResult(source, config, template.sport, activityId, day, execution, todayFor(deps)).catch(
-          () => null,
-        )
-      : null
-    return context.json({ ...execution, benchmark })
+    const loaded = await loadExecution(source, config.profile, activityId, template, day)
+    const estimate = (config.rideEstimates ?? []).find(
+      (entry) => entry.activityId === activityId && entry.templateId === template.id,
+    )?.estimate
+    // Without power intervals.icu measured nothing; the estimate is what there is, marked as such.
+    const execution =
+      estimate && loaded.activity.load <= 0
+        ? {
+            ...loaded.execution,
+            load: { ...loaded.execution.load, actual: estimate.load },
+            compliance: null,
+            estimate,
+          }
+        : loaded.execution
+    return context.json(execution)
   })
 
   /**
@@ -487,7 +561,7 @@ export const createApiRoutes = (resolve: DepsResolver): Hono => {
   app.post('/api/execution/:activityId/heart', async (context) => {
     const activityId = context.req.param('activityId')
     if (!/^[A-Za-z0-9_-]{1,40}$/.test(activityId)) {
-      return context.json({ error: 'Ungültige Aktivität' }, 400)
+      return context.json({ error: t('Ungültige Aktivität') }, 400)
     }
     const body = (await context.req.json()) as {
       readonly templateId?: unknown
@@ -496,24 +570,24 @@ export const createApiRoutes = (resolve: DepsResolver): Hono => {
     }
     const template = findTemplate(typeof body.templateId === 'string' ? body.templateId : '')
     if (!template || template.occasion !== undefined) {
-      return context.json({ error: 'Zu dieser Einheit gibt es keinen Plan zum Vergleichen' }, 404)
+      return context.json({ error: t('Zu dieser Einheit gibt es keinen Plan zum Vergleichen') }, 404)
     }
     const { source, store } = await resolve(context)
     if (!source.canRewriteStreams) {
-      return context.json({ error: 'Zurückschreiben geht nur mit einem API-Key von intervals.icu.', forAthlete: true }, 403)
+      return context.json({ error: t('Zurückschreiben geht nur mit einem API-Key von intervals.icu.'), forAthlete: true }, 403)
     }
     const config = await store.load()
     const day = isIsoDate(body.date) ? body.date : null
     const loaded = await loadExecution(source, config.profile, activityId, template, day)
     const heart = loaded.execution.heart
     if (!heart?.writable || !loaded.correctedHeartRate) {
-      return context.json({ error: 'An dieser Aufzeichnung gibt es nichts mehr zu korrigieren.', forAthlete: true }, 409)
+      return context.json({ error: t('An dieser Aufzeichnung gibt es nichts mehr zu korrigieren.'), forAthlete: true }, 409)
     }
     if (
       body.expected?.faultySeconds !== heart.faultySeconds ||
       body.expected?.correctedAverage !== heart.correctedAverage
     ) {
-      return context.json({ error: 'Die Aufzeichnung hat sich geändert. Bitte neu laden und noch einmal prüfen.', forAthlete: true }, 409)
+      return context.json({ error: t('Die Aufzeichnung hat sich geändert. Bitte neu laden und noch einmal prüfen.'), forAthlete: true }, 409)
     }
 
     try {
@@ -522,7 +596,7 @@ export const createApiRoutes = (resolve: DepsResolver): Hono => {
       if (error instanceof IntervalsError && error.status === 403) {
         return context.json(
           {
-            error: 'intervals.icu hat das Überschreiben abgelehnt. Streams ändern dürfen dort nur Supporter.',
+            error: t('intervals.icu hat das Überschreiben abgelehnt. Streams ändern dürfen dort nur Supporter.'),
             forAthlete: true,
           },
           403,
@@ -559,7 +633,7 @@ export const createApiRoutes = (resolve: DepsResolver): Hono => {
   app.post('/api/threshold', async (context) => {
     const body = (await context.req.json()) as { sport?: string; observed?: number }
     if (body.sport !== 'Ride' && body.sport !== 'Run' && body.sport !== 'Swim') {
-      return context.json({ error: 'sport muss Ride, Run oder Swim sein' }, 400)
+      return context.json({ error: t('sport muss Ride, Run oder Swim sein') }, 400)
     }
     if (typeof body.observed !== 'number' || body.observed <= 0) {
       return context.json({ error: 'observed muss > 0 sein' }, 400)
@@ -583,56 +657,70 @@ export const createApiRoutes = (resolve: DepsResolver): Hono => {
   /** The race-day target of a race goal; null goes back to the goal time. */
   app.put('/api/race-target', async (context) => {
     const { store } = await resolve(context)
-    const body = (await context.req.json()) as { goalId?: unknown; targetSec?: unknown }
-    const { goalId, targetSec } = body
+    const { goalId, targetSec } = (await context.req.json()) as { goalId?: unknown; targetSec?: unknown }
     if (targetSec !== null && !(typeof targetSec === 'number' && targetSec > 0 && targetSec < MAX_RACE_SEC)) {
-      return context.json({ error: 'targetSec muss eine Zeit in Sekunden oder null sein' }, 400)
+      return context.json({ error: t('targetSec muss eine Zeit in Sekunden oder null sein') }, 400)
     }
     const config = await store.load()
     const goal = config.goals.find((entry) => entry.id === goalId && entry.kind === 'raceTime')
-    if (!goal) return context.json({ error: `Kein Wettkampfziel: ${String(goalId)}` }, 404)
+    if (!goal) return context.json({ error: t`Kein Wettkampfziel: ${String(goalId)}` }, 404)
     const { raceDayTargetSec: _previous, ...rest } = goal
     const updated = targetSec === null ? rest : { ...rest, raceDayTargetSec: Math.round(targetSec) }
     const goals = config.goals.map((entry) => (entry.id === goal.id ? updated : entry))
     return context.json(await store.save(validateConfig({ ...config, goals })))
   })
 
+  /** Replaces the entered Zwift Racing League dates; route details come from the route list, not the client. */
   app.put('/api/zrl-settings', async (context) => {
     const { store } = await resolve(context)
     const body = (await context.req.json()) as Record<string, unknown>
     const { enabled, taper } = body
     if (typeof enabled !== 'boolean' || typeof taper !== 'boolean') {
-      return context.json({ error: 'enabled und taper müssen true oder false sein' }, 400)
+      return context.json({ error: t('enabled und taper müssen true oder false sein') }, 400)
     }
     const config = await store.load()
     return context.json(await store.save(validateConfig({ ...config, zrl: { enabled, taper } })))
   })
 
-  /** Replaces the entered Zwift Racing League dates; route details come from the route list, not the client. */
   app.put('/api/zrl', async (context) => {
     const body = (await context.req.json()) as { races?: unknown }
-    if (!Array.isArray(body.races)) return context.json({ error: 'races muss eine Liste sein' }, 400)
+    if (!Array.isArray(body.races)) return context.json({ error: t('races muss eine Liste sein') }, 400)
     if (body.races.length > MAX_ZRL_RACES) {
-      return context.json({ error: `Höchstens ${MAX_ZRL_RACES} Rennen` }, 400)
+      return context.json({ error: t`Höchstens ${MAX_ZRL_RACES} Rennen` }, 400)
     }
 
     const issues: string[] = []
     const races = body.races.map((entry: unknown, index: number) => {
       const raw = (entry ?? {}) as Record<string, unknown>
-      const where = typeof raw['date'] === 'string' ? raw['date'] : `Eintrag ${index + 1}`
+      const where = typeof raw['date'] === 'string' ? raw['date'] : t`Eintrag ${index + 1}`
       const route = raw['routeId'] == null ? null : findRoute(Number(raw['routeId']))
-      if (raw['routeId'] != null && route === null) issues.push(`${where}: Route unbekannt`)
+      if (raw['routeId'] != null && route === null) issues.push(t`${where}: Route unbekannt`)
       const race = { date: raw['date'], format: raw['format'], laps: raw['laps'], route }
-      if (validateZrlRaces([race]).length === 0) issues.push(`${where}: Datum, Format oder Runden ungültig`)
+      if (validateZrlRaces([race]).length === 0) issues.push(t`${where}: Datum, Format oder Runden ungültig`)
       return race
     })
     const dates = races.map((race) => String(race.date))
-    if (new Set(dates).size !== dates.length) issues.push('Ein Datum ist doppelt eingetragen')
+    if (new Set(dates).size !== dates.length) issues.push(t('Ein Datum ist doppelt eingetragen'))
     if (issues.length > 0) return context.json({ error: issues.join('; ') }, 400)
 
     const { store } = await resolve(context)
     const config = await store.load()
     return context.json(await store.save(validateConfig({ ...config, zrlRaces: validateZrlRaces(races) })))
+  })
+
+  /** Chooses the level of one progression family, or hands it back to the intervals with null. */
+  app.put('/api/level', async (context) => {
+    const body = (await context.req.json()) as { family?: unknown; level?: unknown }
+    const family = typeof body.family === 'string' ? body.family : ''
+    if (!(family in familyLevels())) return context.json({ error: t('Unbekannte Trainingsfamilie') }, 400)
+    if (body.level !== null && chosenLevel(family, { [family]: Number(body.level) }) === null) {
+      return context.json({ error: t('Diese Stufe gibt es in der Familie nicht') }, 400)
+    }
+    const { store } = await resolve(context)
+    const config = await store.load()
+    const { [family]: _dropped, ...others } = config.levelChoices ?? {}
+    const levelChoices = body.level === null ? others : { ...others, [family]: Number(body.level) }
+    return context.json(await store.save(validateConfig({ ...config, levelChoices })))
   })
 
   /** Records or removes a completed strength session; progression follows the log. */
@@ -650,16 +738,44 @@ export const createApiRoutes = (resolve: DepsResolver): Hono => {
     return context.json(await store.save(validateConfig({ ...config, strengthLog })))
   })
 
+  /** Takes one of the ways out the progress page offered for a goal: another target, or another date. */
+  app.post('/api/goal-adjust', async (context) => {
+    const body = (await context.req.json()) as { goalId?: string; targetValue?: number; targetDate?: string }
+    const deps = await resolve(context)
+    const value = body.targetValue === undefined ? undefined : Number(body.targetValue)
+    if (value !== undefined && !(Number.isFinite(value) && value > 0)) {
+      return context.json({ error: 'targetValue muss eine positive Zahl sein' }, 400)
+    }
+    if (body.targetDate !== undefined && !(isIsoDate(body.targetDate) && body.targetDate >= todayFor(deps))) {
+      return context.json({ error: 'targetDate muss ein Datum ab heute sein (YYYY-MM-DD)' }, 400)
+    }
+    if (value === undefined && body.targetDate === undefined) {
+      return context.json({ error: 'targetValue oder targetDate fehlt' }, 400)
+    }
+    const config = await deps.store.load()
+    const goal = config.goals.find((entry) => entry.id === body.goalId)
+    if (!goal) return context.json({ error: t`Unbekanntes Ziel: ${body.goalId ?? ''}` }, 404)
+    const target = value === undefined ? goal.targetValue : Math.round(value)
+    const adjusted = {
+      ...goal,
+      targetValue: target,
+      label: relabel(goal, target),
+      ...(body.targetDate === undefined ? {} : { targetDate: body.targetDate }),
+    }
+    const goals = config.goals.map((entry) => (entry.id === goal.id ? adjusted : entry))
+    return context.json(await deps.store.save(validateConfig({ ...config, goals })))
+  })
+
   /** Declares a break: illness, a vaccination, an injury, or plain absence. */
   app.post('/api/break', async (context) => {
     const body = (await context.req.json()) as { kind?: string; days?: number }
     const kind = ALL_BREAK_KINDS.find((known) => known === body.kind)
     const days = Math.round(Number(body.days))
     if (!kind) {
-      return context.json({ error: `kind muss eines von ${ALL_BREAK_KINDS.join(', ')} sein` }, 400)
+      return context.json({ error: t`kind muss eines von ${ALL_BREAK_KINDS.join(', ')} sein` }, 400)
     }
     if (!Number.isFinite(days) || days < 1 || days > MAX_BREAK_DAYS) {
-      return context.json({ error: `days muss zwischen 1 und ${MAX_BREAK_DAYS} liegen` }, 400)
+      return context.json({ error: t`days muss zwischen 1 und ${MAX_BREAK_DAYS} liegen` }, 400)
     }
 
     const deps = await resolve(context)
@@ -678,7 +794,7 @@ export const createApiRoutes = (resolve: DepsResolver): Hono => {
     const today = todayFor(deps)
     const config = await store.load()
     const running = activeBreak(config.breaks, today)
-    if (!running) return context.json({ error: 'Keine Pause eingetragen' }, 400)
+    if (!running) return context.json({ error: t('Keine Pause eingetragen') }, 400)
 
     const shortened = endedBefore(running, today)
     const breaks = config.breaks
@@ -693,62 +809,71 @@ export const createApiRoutes = (resolve: DepsResolver): Hono => {
       templateId?: string
       variant?: string
       intent?: string
+      minutes?: number
+      coreAt?: number
     }
     if (!body.date || !/^\d{4}-\d{2}-\d{2}$/.test(body.date)) {
       return context.json({ error: 'date muss YYYY-MM-DD sein' }, 400)
     }
-    if (!body.templateId) return context.json({ error: 'templateId fehlt' }, 400)
     if (body.variant !== undefined && !TIERS.includes(body.variant as SessionTier)) {
-      return context.json({ error: `variant muss eines von ${TIERS.join(', ')} sein` }, 400)
+      return context.json({ error: t`variant muss eines von ${TIERS.join(', ')} sein` }, 400)
     }
 
     const resolved = await resolve(context)
     // Whether this version is already on the calendar must come from the calendar as it is now.
-    const deps = { ...resolved, source: resolved.source.fresh() }
+    // Everything else is the plan the athlete just saw, from the same recent reads: asking
+    // intervals.icu afresh for months of activities and every interval read cost the Worker
+    // more than its share of time, and the send failed with a gateway page instead of an answer.
+    const deps = { ...resolved, source: { ...resolved.source, events: resolved.source.fresh().events } }
     // The plan as the athlete saw it: today's wish changes what today offers.
     const intent = body.intent === 'hard' || body.intent === 'easy' || body.intent === 'rest' ? body.intent : undefined
-    const plan = await buildPlan(deps, 7, intent)
+    const plan = await buildPlan(deps, 7, intent, minutesWish(body.minutes), coreWish(body.coreAt))
     const config = await deps.store.load()
+    // Race sessions are built for their day and exist in the plan alone, not in the library.
     const planned = plan.days
       .find((day) => day.date === body.date)
       ?.options.find((option) => option.template.id === body.templateId)
-    // Race sessions are made for one race and exist only in the plan, never in the library.
-    const template = planned?.template ?? findTemplate(body.templateId)
-    if (!template) return context.json({ error: `Unbekanntes Workout: ${body.templateId}` }, 400)
+    const template = planned?.template ?? (body.templateId ? findTemplate(body.templateId) : undefined)
+    if (!template) return context.json({ error: t`Unbekanntes Workout: ${body.templateId}` }, 400)
     // Rebuilt, the plan may no longer offer what was tapped — new data, another
     // day. The versions follow from the template and the profile alone, so the
     // one on screen is built here rather than refused.
-    const session = planned ?? buildSession(template, config, 'manuell ausgewählt', body.date)
+    const session = planned ?? buildSession(template, config, t('manuell ausgewählt'), body.date)
 
     const chosen = session.variants.find((variant) => variant.tier === body.variant)
     if (body.variant !== undefined && !chosen) {
-      return context.json({ error: `Keine ${body.variant}-Fassung für ${template.name}` }, 400)
+      return context.json({ error: t`Keine ${body.variant}-Fassung für ${template.name}` }, 400)
     }
-    const short = chosen && chosen.minutes < template.minutes ? chosen : undefined
-    const minutes = short?.minutes ?? template.minutes
+    // Shortened, or on a day with more time lengthened by base.
+    const resized = chosen && chosen.minutes !== template.minutes ? chosen : undefined
+    const minutes = resized?.minutes ?? template.minutes
     // A renamed version already says what it is; one whose name has no counts gets its length.
-    const name = !short ? template.name : short.name !== template.name ? short.name : `${template.name} (${minutes} min)`
+    const name = !resized ? template.name : resized.name !== template.name ? resized.name : `${template.name} (${minutes} min)`
 
     // Each version may go on the calendar once; sending several is the athlete's way of deciding later.
     const alreadyScheduled = plan.scheduled.some(
       (entry) => entry.date === body.date && entry.templateId === template.id && entry.minutes === minutes,
     )
-    if (alreadyScheduled) return context.json({ ok: true, date: body.date, name, alreadyScheduled })
+    // Read before the new one is sent, removed after: a failed send leaves the old plan standing.
+    const replaced = await replacedRacePlans(deps.source, body.date, template.id)
 
-    // intervals.icu forwards per athlete: the switches are set to this sport's
-    // destinations first, so a run does not land on the turbo trainer.
-    const wanted = config.destinations[template.sport]
-    if (wanted) await deps.source.applyDestinations(wanted)
+    if (!alreadyScheduled) {
+      // intervals.icu forwards per athlete: the switches are set to this sport's
+      // destinations first, so a run does not land on the turbo trainer.
+      const wanted = config.destinations[template.sport]
+      if (wanted) await deps.source.applyDestinations(wanted)
 
-    await deps.source.createWorkout({
-      date: body.date,
-      sport: template.sport,
-      templateId: template.id,
-      name,
-      description:
-        short?.description ?? session.description,
-      minutes,
-    })
+      await deps.source.createWorkout({
+        date: body.date,
+        sport: template.sport,
+        templateId: template.id,
+        name,
+        description: resized?.description ?? session.description,
+        minutes,
+      })
+    }
+    // Also when already sent, so a removal that failed before is done on the next tap.
+    await Promise.all(replaced.map((eventId) => deps.source.deleteWorkout(eventId)))
 
     return context.json({ ok: true, date: body.date, name, alreadyScheduled })
   })

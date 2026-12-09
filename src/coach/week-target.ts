@@ -2,6 +2,7 @@ import type { CoachConfig, PlannedSession, SessionMinutes, SessionVariant, Train
 import { addDays, startOfWeek } from './dates.ts'
 import { returnWindow } from './breaks.ts'
 import { effectiveWeeklyMin } from './day-decision.ts'
+import { t } from './lang.ts'
 import { intensityClass } from './library.ts'
 import type { VolumeHistory } from './season.ts'
 import { inBreak, normalWeekMinutes, seasonAt } from './season.ts'
@@ -96,7 +97,7 @@ export const weekTarget = (config: CoachConfig, date: string, history?: VolumeHi
 
 /** The one sentence the target owes: the settings no longer describe the athlete. */
 export const targetNote = (target: WeekTarget): string | null =>
-  target.average > target.budget * OVER_BUDGET ? 'Du trainierst mehr als eingestellt.' : null
+  target.average > target.budget * OVER_BUDGET ? t('Du trainierst mehr als eingestellt.') : null
 
 /** Sessions of a usual week: what the athlete manages, inside what they set. */
 export const usualSessions = (config: CoachConfig, state: TrainingState): number => {

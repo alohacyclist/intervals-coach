@@ -3,6 +3,8 @@
   "name": "intervals-coach",
   "main": "worker/index.ts",
   "compatibility_date": "2026-08-31",
+  // Carries the language of a request through its awaits (server/lang.ts).
+  "compatibility_flags": ["nodejs_als"],
   "assets": {
     "directory": "./dist/",
     "binding": "ASSETS",
@@ -43,6 +45,7 @@
   // refuses to start if intervals.icu or Strava credentials are set. See docs/demo.md.
   "env": {
     "demo": {
+      // Kept from the earlier name: demo.etmal.coach and the demo KV namespace hang on this Worker.
       "name": "formkurve-demo",
       "workers_dev": true,
       "vars": { "DEMO_MODE": "on" },

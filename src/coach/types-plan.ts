@@ -12,6 +12,8 @@ import type {
 import type {
   GarminAttribution,
   AdherenceDay,
+  EstimateSummary,
+  RideEstimate,
   StrengthSuggestion,
   StimulusRecency,
   TrainingState,
@@ -46,14 +48,13 @@ export type WorkoutTemplate = {
   /** Progression family; harder levels unlock once the previous one was done. */
   readonly family?: string
   readonly level?: number
-  /** Fixed reference session, repeated unchanged so results stay comparable. */
+  /** A test: fixed, never progressed, and scheduled only when it is due, never as ordinary work. */
   readonly benchmark?: boolean
   /**
-   * What the reference session answers. The eight week rotation tracks 'vo2';
-   * 'threshold' is the sustained maximal effort that settles an FTP, and is
-   * offered when the configured value is in doubt rather than on a schedule.
+   * What the test measures: 'threshold' is the sustained maximal effort that
+   * settles an FTP, a threshold pace or a CSS.
    */
-  readonly measures?: 'vo2' | 'threshold'
+  readonly measures?: 'threshold'
   /** Only offered around a race: the race itself, or the openers the day before. */
   readonly occasion?: 'race' | 'pre-race'
   /**
@@ -80,6 +81,8 @@ export type ProfileSegment = {
   readonly percent: number
   readonly intensity: IntensityClass
   readonly label: string | null
+  /** The watts or pace to hold, as printed on the block: "277–289 W"; null where there is no one value. */
+  readonly target: string | null
 }
 
 export type SessionVariant = {
@@ -95,6 +98,10 @@ export type SessionVariant = {
   readonly profile: readonly ProfileSegment[]
   /** What was removed, so the athlete can see the stimulus survived. */
   readonly cuts: readonly string[]
+  /** For the `extra` version: what was added, so the athlete can see nothing of the work grew. */
+  readonly added?: readonly string[]
+  /** For an `extra` version with work in it: the minute the work begins, and the latest it could. */
+  readonly core?: { readonly from: number; readonly latest: number }
 }
 
 export type PlannedSession = {
@@ -108,11 +115,10 @@ export type PlannedSession = {
   /** The version shown first: the usual one, or the one the week still asks for. */
   readonly suggestedTier: SessionTier
   readonly race?: RaceDetails
-  /** On a goal race's race plan: the target and what the threshold says about it. */
+  /** The plan of a race goal's race day, with what the threshold says about its target. */
   readonly racePlan?: RacePlanDetails
 }
 
-/** How a race-day target compares with what the current threshold projects. */
 export type RaceVerdict = 'ambitious' | 'fitting' | 'conservative'
 
 export type RacePlanDetails = {
@@ -120,9 +126,8 @@ export type RacePlanDetails = {
   readonly distanceKm: number
   readonly targetSec: number
   readonly goalSec: number
-  /** The athlete's latest result over the distance. */
   readonly lastSec: number
-  /** From the current threshold; null where there is none to project from. */
+  /** From the threshold; null without a pace threshold. */
   readonly projectedSec: number | null
   readonly verdict: RaceVerdict | null
 }
@@ -147,6 +152,8 @@ export type PlannedDay = {
   readonly recommended: Sport | 'REST'
   readonly options: readonly PlannedSession[]
   readonly notes: readonly string[]
+  /** On a day with more time: in a few words what it is used for and where it stops; the why is in the notes. */
+  readonly moreTime: readonly string[]
   /** Beyond the athlete's stated weekly capacity — a suggestion, not a plan. */
   readonly optional: boolean
   /** Strength belongs on a hard day, never the day before one. */
@@ -164,6 +171,8 @@ export type CompletedSession = {
   readonly compliance: number | null
   /** The proposal it fulfilled, when the athlete pushed it from the app. */
   readonly templateId: string | null
+  /** Load estimated from speed and the climb: the ride had neither power nor heart rate. */
+  readonly estimate?: EstimateSummary
 }
 
 /** A way out of a goal that is not likely: train more, aim lower, or take longer. */
@@ -205,26 +214,17 @@ export type ThresholdSuggestion = {
   readonly message: string
 }
 
-export type BenchmarkResult = {
+/** What a completed threshold test measured, and whether the targets should follow it. */
+export type TestOutcome = {
   readonly sport: Sport
-  readonly date: string
-  readonly averageHr: number | null
-  readonly previousDate: string | null
-  readonly previousAverageHr: number | null
-  readonly verdict: 'first' | 'better' | 'unchanged' | 'worse' | 'unknown'
-  /** Compared over the work intervals, pace per beat; or over the whole activity, heart rate alone. */
-  readonly basis: 'intervals' | 'activity'
-  /** Pace or power per heartbeat against last time, in percent; positive is better. */
-  readonly efficiencyChange: number | null
+  readonly metric: SportThreshold['metric']
+  /** The threshold set now, in the sport's own unit. */
+  readonly configured: number
+  /** The threshold the test gives; null when the block was not held and nothing is read from it. */
+  readonly measured: number | null
+  /** Only a value that differs after rounding is worth adopting. */
+  readonly adoptable: boolean
   readonly message: string
-}
-
-export type BenchmarkStatus = {
-  readonly due: boolean
-  readonly weeksSinceLast: number | null
-  readonly intervalWeeks: number
-  readonly sessions: readonly { readonly sport: Sport; readonly templateId: string; readonly name: string }[]
-  readonly results: readonly BenchmarkResult[]
 }
 
 /** Where intervals.icu forwards planned workouts. Global per athlete, not per session. */
@@ -259,7 +259,12 @@ export type FamilyLevel = {
   readonly family: string
   readonly sport: Sport
   readonly label: string
+  /** The level on offer: the chosen one where the athlete chose, else the earned one. */
   readonly level: number
+  /** The level the intervals have earned, whatever was chosen. */
+  readonly earned: number
+  /** The level the athlete chose, null while the family follows its intervals. */
+  readonly chosen: number | null
   readonly top: number
   readonly current: string | null
   readonly next: string | null
@@ -331,7 +336,7 @@ export type ExecutionTrace = {
 }
 
 /** A planned step as drawn in the execution strip. */
-export type ExecutionSegment = ProfileSegment & {
+export type ExecutionSegment = Omit<ProfileSegment, 'target'> & {
   readonly state: 'rest' | 'on' | 'off' | 'missing'
   /** Share of the planned duration actually ridden or run, 0 to 1. */
   readonly done: number
@@ -353,14 +358,18 @@ export type Execution = {
   readonly compliance: number | null
   /** Why no interval could be compared at all, in words for the athlete. */
   readonly unavailable: string | null
-  /** For the reference session: how it compares with the one before. Only the card asks for it. */
-  readonly benchmark?: BenchmarkResult | null
+  /** For a threshold test: what it measured and what follows, right under the session. */
+  readonly test?: TestOutcome | null
+  /** A few sentences on what the session means and what follows from it; empty when nothing is worth saying. */
+  readonly feedback?: readonly string[]
   /** Null without a usable stream: pool swims, or a ride without a meter. */
   readonly trace: ExecutionTrace | null
   /** "Garmin <device>" when the session was recorded on a Garmin; the card and the picture name it. */
   readonly garmin?: string | null
   /** Set when the heart rate recording failed somewhere; the card names it under the session. */
   readonly heart?: HeartNote | null
+  /** A ride without power, read from speed and the climb: where the sets lay and roughly what they took. */
+  readonly estimate?: RideEstimate | null
 }
 
 /** The four-week blocks a season is built from; the entry weeks are what is left over at its start. */
@@ -406,14 +415,89 @@ export type WeekOutlook = {
   readonly openStimuli: readonly StimulusRecency[]
 }
 
+/** One weekly reading of what the athlete could do: watts for a ride, seconds over a distance for a run. */
+export type StandingPoint = {
+  readonly date: string
+  readonly value: number
+}
+
+/** Where the line through the last weeks puts the goal. */
+export type StandingVerdict = 'reached' | 'on-track' | 'late' | 'stalled'
+
+/**
+ * What the athlete could do today if it counted, estimated from training: FTP on
+ * the bike, a race time over the goal distance on foot.
+ */
+export type SportStanding = {
+  readonly sport: Sport
+  readonly measure: 'ftp' | 'race'
+  /** The race distance for `race`; null for `ftp`. */
+  readonly distanceKm: number | null
+  /** Watts for `ftp`, seconds for `race`. */
+  readonly current: number
+  /** Against four weeks ago, in the same unit; null without a reading that old. */
+  readonly change: number | null
+  /** Weekly, oldest first, the last one today. Empty where only the setting is known. */
+  readonly series: readonly StandingPoint[]
+  readonly goal: { readonly id: string; readonly value: number; readonly date: string | null } | null
+  /** The line through the last eight weeks, per week in the measure's unit; null with too few readings. */
+  readonly trendPerWeek: number | null
+  /** When the trend of the last eight weeks reaches the goal. */
+  readonly reachBy: string | null
+  readonly verdict: StandingVerdict | null
+  /** eftp: intervals.icu's estimate; runs: pace and heart rate of the runs; setting: the athlete's own value. */
+  readonly source: 'eftp' | 'runs' | 'setting'
+}
+
+/**
+ * Two ways out for a goal that will not happen as set, worked out from the
+ * athlete's own trend where there is one: a target the date allows, or a date
+ * the target needs. Either may be missing where it would say nothing.
+ */
+export type GoalOption = {
+  readonly goalId: string
+  /** trend: the athlete's last eight weeks; typical: what training usually brings, where the trend does not rise. */
+  readonly basis: 'trend' | 'typical'
+  /** The gain per week the options assume, in the goal's unit (watts, or seconds faster). */
+  readonly perWeek: number
+  /** Where the options start from. */
+  readonly current: number
+  readonly value: { readonly targetValue: number; readonly label: string } | null
+  readonly date: { readonly targetDate: string } | null
+}
+
+/** Where fitness settles at the load of the last four weeks, shown once it will not rise much further. */
+export type FitnessCeiling = {
+  /** flat: closing in on the level; falling: the level lies below today's fitness. */
+  readonly kind: 'flat' | 'falling'
+  /** The fitness the recent load settles at: its average per day. */
+  readonly level: number
+  /** Fitness the next four weeks bring at that load; negative when it falls. */
+  readonly ahead: number
+  readonly hoursPerWeek: number
+  /** Easy minutes more per week that lift the level enough to keep gaining. */
+  readonly moreMinutes: number
+  /** The level with those minutes added. */
+  readonly raised: number
+  /** What the profile allows at most per week: sessions times the longest session. */
+  readonly budgetHours: number
+  /** The extra time does not fit in that budget: it takes more time set aside, not just using it. */
+  readonly budgetFull: boolean
+}
+
 export type Progress = {
   readonly today: string
   readonly historyDays: number
   readonly fitness: readonly FitnessPoint[]
+  /** Absent where the curve still has room to rise, or a break, recovery week or taper explains it. */
+  readonly ceiling: FitnessCeiling | null
   readonly weeks: readonly WeekLoad[]
   readonly levels: readonly FamilyLevel[]
-  readonly benchmark: BenchmarkStatus
   readonly forecast: readonly Forecast[]
+  /** What the athlete could do today, per sport, and how it has moved. */
+  readonly standing: readonly SportStanding[]
+  /** Ways to make the goals that will not happen as set realistic again. */
+  readonly goalOptions: readonly GoalOption[]
   readonly season: readonly SeasonWeek[]
   /** One sentence when the season leaves the base work out, else null. */
   readonly seasonNote: string | null

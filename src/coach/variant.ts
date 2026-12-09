@@ -1,4 +1,5 @@
-import type { Block, Repeat, SportThreshold, Step } from './types.ts'
+import type { Block, Repeat, Sport, SportThreshold, Step, Stimulus, WorkoutTemplate } from './types.ts'
+import { locale, t } from './lang.ts'
 
 /**
  * Every session also exists as a short version, so a day with less time than
@@ -83,7 +84,7 @@ const trimEdge = (
   if (seconds <= floorSec) return trim
   return {
     blocks: replaceAt(trim.blocks, index, withMinutes(block, floorSec)),
-    cuts: [...trim.cuts, `${block.label} auf ${Math.round(floorSec / 60)} min`],
+    cuts: [...trim.cuts, t`${block.label} auf ${Math.round(floorSec / 60)} min`],
   }
 }
 
@@ -155,7 +156,7 @@ const repeatCuts = (
   return Object.entries(counted).map(([change, blocks]) => {
     const [from, to] = change.split('>')
     const prefix = blocks > 1 ? `${blocks}\u00d7` : ''
-    return `${prefix}${to} statt ${prefix}${from} Intervalle`
+    return t`${prefix}${to} statt ${prefix}${from} Intervalle`
   })
 }
 
@@ -207,7 +208,7 @@ const shrinkContinuous = (trim: Trim, targetSec: number, threshold: SportThresho
     ),
     cuts: [
       ...trim.cuts,
-      `Hauptteil ${Math.round((mainSec * keep) / 60)} statt ${Math.round(mainSec / 60)} min`,
+      t`Hauptteil ${Math.round((mainSec * keep) / 60)} statt ${Math.round(mainSec / 60)} min`,
     ],
   }
 }
@@ -233,13 +234,13 @@ export const shorten = (
 }
 
 const minutesLabel = (minutes: number): string =>
-  `${Number.isInteger(minutes) ? minutes : minutes.toLocaleString('de-DE', { maximumFractionDigits: 1 })}min`
+  `${Number.isInteger(minutes) ? minutes : minutes.toLocaleString(locale(), { maximumFractionDigits: 1 })}min`
 
 const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** Replaces the first count the name gives as `<from>x`, but not the 4 of "14x". */
 const replaceCount = (name: string, from: string, to: string): string =>
-  name.replace(new RegExp(`(?<![\\d,])${escape(from)}x`), `${to}x`)
+  name.replace(new RegExp(`(?<![\\d,.])${escape(from)}x`), `${to}x`)
 
 /**
  * The counts in a name follow the repeats: "3x6x40/20" with two intervals less
@@ -265,13 +266,14 @@ const renameRepeats = (
     if (current.includes(nested)) return current.replace(nested, `${sets.length}x${after.times}x`)
     const rep = repSeconds(block, threshold) / 60
     return current.replace(
-      new RegExp(`(?<![\\d,])${sets.length}x${escape(minutesLabel(block.times * rep))}`),
+      new RegExp(`(?<![\\d,.])${sets.length}x${escape(minutesLabel(block.times * rep))}`),
       `${sets.length}x${minutesLabel(after.times * rep)}`,
     )
   }, name)
 }
 
-const DURATION_PATTERN = /(?<![\d,])(\d+(?:,\d+)?)(min|h)(?![a-z])/i
+// A decimal is written with a comma in German and a point in English; a name may carry either.
+const DURATION_PATTERN = /(?<![\d,.])(\d+(?:[,.]\d+)?)(min|h)(?![a-z])/i
 
 const nameMinutes = (value: string, unit: string): number => {
   const amount = Number(value.replace(',', '.'))
@@ -322,3 +324,115 @@ export const renameShortened = (
   original.some((block) => block.kind === 'repeat')
     ? renameRepeats(name, original, shortened, threshold)
     : renameDuration(name, original, shortened, threshold)
+
+/**
+ * The other direction, for a day with more time than usual. Nothing of the
+ * session itself grows — not the intervals, not their number, not the targets.
+ * What grows is easy base: a base ride simply goes on, and anything with work
+ * in it gets the base after the work, while the legs were still fresh for it.
+ */
+export type Stretch = {
+  readonly name: string
+  readonly minutes: number
+  readonly load: number
+  readonly blocks: readonly Block[]
+  /** What was added, in the athlete's words. */
+  readonly added: readonly string[]
+  /**
+   * Where a session with work in it has its work: the minute the core begins, and the
+   * latest it could begin with all the added base in front of it. Absent for base rides,
+   * where the whole ride is the core.
+   */
+  readonly core?: { readonly from: number; readonly latest: number }
+}
+
+/** Easy base in each sport, as the library's long sessions prescribe it. Swimming is counted in metres and not stretched. */
+const BASE_TARGET: Partial<Record<Sport, string>> = { Ride: '60-72%', Run: '76-84% Pace' }
+/** What an hour of that base costs — about what the library's long sessions carry per hour. */
+export const BASE_LOAD_PER_HOUR: Partial<Record<Sport, number>> = { Ride: 46, Run: 55 }
+/** Where the duration is the stimulus, the session itself gets longer. */
+const CONTINUOUS: readonly Stimulus[] = ['ENDURANCE', 'LONG']
+
+/** A test, a reference, a race or a recovery spin stretched is no longer that session. */
+export const stretchable = (template: WorkoutTemplate): boolean =>
+  BASE_TARGET[template.sport] !== undefined &&
+  template.benchmark !== true &&
+  template.measures === undefined &&
+  template.occasion === undefined &&
+  template.stimulus !== 'RECOVERY'
+
+const longestMainStep = (blocks: readonly Block[], threshold: SportThreshold): number =>
+  blocks.reduce<number>((best, block, position) => {
+    if (!isMainStep(block)) return best
+    const incumbent = blocks[best]
+    return incumbent && isMainStep(incumbent) && stepSeconds(incumbent, threshold) >= stepSeconds(block, threshold)
+      ? best
+      : position
+  }, -1)
+
+/** Minutes until the work begins: the labelled steps a session opens with are its warm-up. */
+const warmupSeconds = (blocks: readonly Block[], threshold: SportThreshold): number => {
+  const first = blocks.findIndex((block) => block.kind !== 'step' || block.label === undefined)
+  return totalSeconds(first === -1 ? blocks : blocks.slice(0, first), threshold)
+}
+
+export const lengthen = (
+  template: WorkoutTemplate,
+  threshold: SportThreshold,
+  extraMinutes: number,
+  /** The minute the athlete wants the work to begin; without it, right after the warm-up. */
+  coreAt?: number,
+): Stretch | null => {
+  const target = BASE_TARGET[template.sport]
+  if (!stretchable(template) || target === undefined || extraMinutes < MIN_SAVING_MINUTES) return null
+  const extraSec = extraMinutes * 60
+  const minutes = template.minutes + extraMinutes
+  const load = template.load + Math.round((extraMinutes / 60) * (BASE_LOAD_PER_HOUR[template.sport] ?? 0))
+
+  const main = CONTINUOUS.includes(template.stimulus) ? longestMainStep(template.blocks, threshold) : -1
+  const step = template.blocks[main]
+  if (step && isMainStep(step)) {
+    const before = stepSeconds(step, threshold)
+    const blocks = replaceAt(template.blocks, main, withMinutes(step, before + extraSec))
+    const renamed = renameDuration(template.name, template.blocks, blocks, threshold)
+    return {
+      name: renamed === template.name ? `${template.name} (${minutes} min)` : renamed,
+      minutes,
+      load,
+      blocks,
+      added: [t`Hauptteil ${Math.round((before + extraSec) / 60)} statt ${Math.round(before / 60)} min`],
+    }
+  }
+
+  // The base goes after the work while the legs were fresh for it — unless the athlete
+  // wants the work later, then as much as that takes goes in front, after the warm-up.
+  const warmup = warmupSeconds(template.blocks, threshold)
+  const warmupMinutes = Math.round(warmup / 60)
+  const ahead = coreAt === undefined ? 0 : Math.min(extraMinutes, Math.max(0, Math.round(coreAt - warmupMinutes)))
+  const after = extraMinutes - ahead
+  const base = (length: number): Step => ({ kind: 'step', duration: `${length}m`, target, label: t('Grundlage') })
+  const opening = template.blocks.findIndex((block) => block.kind !== 'step' || block.label === undefined)
+  const start = opening === -1 ? template.blocks.length : opening
+  // Before the cool-down, which stays the last thing ridden.
+  const last = template.blocks[template.blocks.length - 1]
+  const end = last?.kind === 'step' && last.label !== undefined && template.blocks.length - 1 >= start ? template.blocks.length - 1 : template.blocks.length
+  const blocks = [
+    ...template.blocks.slice(0, start),
+    ...(ahead > 0 ? [base(ahead)] : []),
+    ...template.blocks.slice(start, end),
+    ...(after > 0 ? [base(after)] : []),
+    ...template.blocks.slice(end),
+  ]
+  const from = warmupMinutes + ahead
+  return {
+    name: t`${template.name} + ${extraMinutes}min Grundlage`,
+    minutes,
+    load,
+    blocks,
+    added: [
+      ...(ahead > 0 ? [t`${ahead} min lockere Grundlage vor dem Hauptteil, Intervalle ab Minute ${from}`] : []),
+      ...(after > 0 ? [t`${after} min lockere Grundlage nach dem Hauptteil`] : []),
+    ],
+    core: { from, latest: warmupMinutes + extraMinutes },
+  }
+}

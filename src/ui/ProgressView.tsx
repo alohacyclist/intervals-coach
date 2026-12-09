@@ -1,23 +1,26 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { CoachConfig, Progress } from '../coach/types.ts'
-import { ApiError, EXPIRED_SESSION_URL, getConfig, getProgress } from './api.ts'
+import type { CoachConfig, Progress, Sport } from '../coach/types.ts'
+import { ApiError, EXPIRED_SESSION_URL, chooseLevel, getConfig, getProgress } from './api.ts'
 import { FitnessCurve } from './components/FitnessCurve.tsx'
 import { WeekBars } from './components/WeekBars.tsx'
 import { SeasonBand } from './components/SeasonBand.tsx'
 import { LevelLadder } from './components/LevelLadder.tsx'
-import { BenchmarkCard } from './components/BenchmarkCard.tsx'
 import { GoalsPanel } from './components/GoalsPanel.tsx'
+import { StandingCard } from './components/StandingCard.tsx'
 import { SPORT_LABELS } from '../coach/types.ts'
 import { DEFAULT_PROGRESS_SPAN, EARLY_DAYS, isProgressSpan, PROGRESS_SPANS, trackedDays } from '../coach/progress.ts'
 import type { ProgressSpan } from '../coach/progress.ts'
+import { goalAhead } from '../coach/phase.ts'
 import { GarminAttribution } from './components/GarminAttribution.tsx'
+import { SportIcon } from './components/SportIcon.tsx'
+import { t } from '../coach/lang.ts'
 
 const SPAN_KEY = 'progress-span'
 const SPAN_LABELS: Readonly<Record<ProgressSpan, string>> = {
-  30: '30 Tage',
-  90: '90 Tage',
-  180: '180 Tage',
-  365: '1 Jahr',
+  30: t('30 Tage'),
+  90: t('90 Tage'),
+  180: t('180 Tage'),
+  365: t('1 Jahr'),
 }
 
 /** Private browsing modes throw on storage access; the page then opens on the default. */
@@ -53,6 +56,7 @@ export const ProgressView = ({ onNeedsOnboarding }: Props) => {
   const [error, setError] = useState<string | null>(null)
   const [span, setSpan] = useState<ProgressSpan>(readSpan)
   const [busy, setBusy] = useState(false)
+  const [savingLevel, setSavingLevel] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setError(null)
@@ -70,7 +74,7 @@ export const ProgressView = ({ onNeedsOnboarding }: Props) => {
         window.location.href = EXPIRED_SESSION_URL
         return
       }
-      setError(caught instanceof Error ? caught.message : 'Unbekannter Fehler')
+      setError(caught instanceof Error ? caught.message : t('Unbekannter Fehler'))
     } finally {
       setBusy(false)
     }
@@ -85,32 +89,51 @@ export const ProgressView = ({ onNeedsOnboarding }: Props) => {
     void load()
   }, [load])
 
+  const pickLevel = async (family: string, level: number | null) => {
+    setSavingLevel(family)
+    try {
+      setConfig(await chooseLevel(family, level))
+      setProgress(await getProgress(span))
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : t('Stufe nicht gespeichert'))
+    } finally {
+      setSavingLevel(null)
+    }
+  }
+
   if (error) {
     return (
       <p className="error error--block" role="alert">
         {error}
         <button type="button" onClick={() => void load()}>
-          Erneut versuchen
+          {t('Erneut versuchen')}
         </button>
       </p>
     )
   }
 
-  if (!progress) return <p className="loading" role="status">Lade Verlauf von intervals.icu…</p>
+  if (!progress) return <p className="loading" role="status">{t('Lade Verlauf von intervals.icu…')}</p>
 
   const { totals } = progress
   // A new athlete would otherwise meet zeros and empty charts, which read as broken.
   const early = trackedDays(progress.fitness) < EARLY_DAYS
   const sports = Object.entries(totals.sessionsBySport)
     .filter(([sport]) => sport in SPORT_LABELS)
-    .map(([sport, count]) => `${SPORT_LABELS[sport as keyof typeof SPORT_LABELS]} ${count}`)
+    .map(([sport, count]) => ({ sport: sport as Sport, count }))
+    .sort((left, right) => right.count - left.count)
+  const mostSessions = sports[0]?.count ?? 1
+  const openGoals = (config?.goals ?? []).filter(
+    (goal) => !progress.standing.some((entry) => entry.goal?.id === goal.id),
+  )
+  // No goal ahead any more: the panel says what the plan does until a new one is set.
+  const idle = !(config?.goals ?? []).some((goal) => goalAhead(goal, progress.today))
 
   return (
     <>
       <div className="span-switch">
-        <h1 className="span-switch__title">Verlauf</h1>
+        <h1 className="span-switch__title">{t('Verlauf')}</h1>
         {/* The page stays on the last span while the next one loads, so it does not jump to empty. */}
-        <div className="mode" role="group" aria-label="Zeitraum" aria-busy={busy}>
+        <div className="mode" role="group" aria-label={t('Zeitraum')} aria-busy={busy}>
           {PROGRESS_SPANS.map((option) => (
             <button
               key={option}
@@ -126,15 +149,21 @@ export const ProgressView = ({ onNeedsOnboarding }: Props) => {
       </div>
       <GarminAttribution attribution={progress.garmin} />
 
+      {/* Where the athlete stands opens the page: it is what the page is asked first. */}
+      <StandingCard
+        standing={progress.standing}
+        goals={config?.goals ?? []}
+        options={progress.goalOptions}
+        onAdjusted={() => void load()}
+      />
+
       {early && (
         <section className="totals early">
           <div className="totals__head">
-            <h2>Noch am Anfang</h2>
+            <h2>{t('Noch am Anfang')}</h2>
           </div>
           <p className="early__text">
-            Nach etwa zwei Wochen Training siehst du hier, wie sich deine Fitness entwickelt, wie
-            viel du pro Woche trainierst und auf welcher Stufe du je Trainingsart stehst. Bis dahin
-            reicht der Plan: einfach die Einheit des Tages machen.
+            {t('Nach etwa zwei Wochen Training siehst du hier, wie sich deine Fitness entwickelt, wie viel du pro Woche trainierst und auf welcher Stufe du je Trainingsart stehst. Bis dahin reicht der Plan: einfach die Einheit des Tages machen.')}
           </p>
         </section>
       )}
@@ -142,52 +171,68 @@ export const ProgressView = ({ onNeedsOnboarding }: Props) => {
       {(!early || totals.sessions > 0) && (
         <section className={busy ? 'totals totals--stale' : 'totals'}>
           <div className="totals__head">
-            <h2>Erreicht</h2>
-            <span className="totals__span readout">letzte {progress.historyDays} Tage</span>
+            <h2>{t('Erreicht')}</h2>
+            <span className="totals__span readout">{t`letzte ${progress.historyDays} Tage`}</span>
           </div>
           <dl className="metrics">
             <div>
-              <dt>Einheiten</dt>
+              <dt>{t('Einheiten')}</dt>
               <dd>{totals.sessions}</dd>
             </div>
             <div>
-              <dt>Stunden</dt>
+              <dt>{t('Stunden')}</dt>
               <dd>{totals.hours}</dd>
             </div>
             <div>
-              <dt>Load gesamt</dt>
+              <dt>{t('Load gesamt')}</dt>
               <dd>{totals.load}</dd>
             </div>
             <div>
-              <dt>Tage trainiert</dt>
+              <dt>{t('Tage trainiert')}</dt>
               <dd>{totals.days}</dd>
             </div>
             <div>
-              <dt>Längste Pause</dt>
+              <dt>{t('Längste Pause')}</dt>
               <dd>{totals.longestBreak}</dd>
             </div>
             <div>
-              <dt>Ø pro Woche</dt>
+              <dt>{t('Ø pro Woche')}</dt>
               <dd>{Math.round((totals.sessions / progress.historyDays) * 7 * 10) / 10}</dd>
             </div>
           </dl>
-          {sports.length > 0 && <p className="totals__split readout">{sports.join(' · ')}</p>}
+          {sports.length > 0 && (
+            <ul className="sport-bars">
+              {sports.map(({ sport, count }) => (
+                <li key={sport}>
+                  <SportIcon sport={sport} />
+                  <i style={{ width: `${(count / mostSessions) * 100}%` }} />
+                  <span>{count}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       )}
 
-      {!early && <FitnessCurve points={progress.fitness} />}
+      {!early && <FitnessCurve points={progress.fitness} ceiling={progress.ceiling} />}
 
       <SeasonBand season={progress.season} note={progress.seasonNote} />
 
       {!early && <WeekBars weeks={progress.weeks} />}
 
-      <LevelLadder levels={progress.levels} />
+      <LevelLadder levels={progress.levels} onChoose={(family, level) => void pickLevel(family, level)} saving={savingLevel} />
 
-      {(progress.benchmark.due || progress.benchmark.results.length > 0) && (
-        <BenchmarkCard status={progress.benchmark} />
+      {/* Goals the standing already shows with their trend are not told a second time, from older numbers. */}
+      {config && (idle || openGoals.length > 0) && (
+        <GoalsPanel
+          goals={openGoals}
+          forecast={progress.forecast}
+          today={progress.today}
+          idle={idle}
+          options={progress.goalOptions}
+          onAdjusted={() => void load()}
+        />
       )}
-
-      {config && <GoalsPanel goals={config.goals} forecast={progress.forecast} today={progress.today} />}
     </>
   )
 }

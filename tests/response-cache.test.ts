@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_CONFIG } from '../src/coach/config-schema.ts'
+import { defaultConfig } from '../src/coach/config-schema.ts'
 import { bypassingReads, fetchSportSettings, updateSportThreshold } from '../server/intervals.ts'
 import type { IntervalsAuth } from '../server/intervals.ts'
 import { TTL_SECONDS, responseCache } from '../worker/response-cache.ts'
@@ -112,7 +112,7 @@ describe('the plan with the cache in the Worker', () => {
       consentAt: '2026-09-01T00:00:00Z',
       lastSeenAt: new Date().toISOString(),
     })
-    await env.COACH_CONFIG.put('config:iA', JSON.stringify(DEFAULT_CONFIG))
+    await env.COACH_CONFIG.put('config:iA', JSON.stringify(defaultConfig()))
     return { env, cookie: await sessionFor('iA') }
   }
 
@@ -146,6 +146,24 @@ describe('the plan with the cache in the Worker', () => {
       env,
     )
     expect(calls.slice(before)).toContain('GET /athlete/iA/events')
+  })
+
+  it('takes everything but the calendar from the recent reads when pushing', async () => {
+    const { env, cookie } = await setUp()
+    const calls = stubIntervals()
+    const plan = (await (await call('/api/plan?days=7', { headers: { Cookie: cookie } }, env)).json()) as {
+      days: { date: string; options: { template: { id: string } }[] }[]
+    }
+    const day = plan.days[0]!
+    const before = calls.length
+    const push = await call(
+      '/api/push',
+      { method: 'POST', headers: { Cookie: cookie }, body: JSON.stringify({ date: day.date, templateId: day.options[0]!.template.id }) },
+      env,
+    )
+    expect(push.status).toBe(200)
+    const reads = calls.slice(before).filter((entry) => entry.startsWith('GET '))
+    expect(reads).toEqual(['GET /athlete/iA/events'])
   })
 
   it('sends the version on screen even when the rebuilt plan no longer offers the session', async () => {

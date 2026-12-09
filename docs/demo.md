@@ -1,11 +1,11 @@
 # Demo-Zugang
 
-Formkurve mit Beispieldaten, zum Zeigen in Bewerbungen und Gesprächen. Eine erfundene
+Etmal mit Beispieldaten, zum Zeigen in Bewerbungen und Gesprächen. Eine erfundene
 Athletin (Rad, Lauf, Schwimmen) mit einem Jahr Training: ruhige Grundlage, danach zwölf
-strukturierte Wochen im 3:1-Rhythmus mit Schwellentests, Formkontrolle, einer Erkältung
+strukturierte Wochen im 3:1-Rhythmus mit Schwellentests, einer Erkältung
 als eingetragener Pause und einer ausgefallenen Qualitätseinheit kurz vor heute. Am
 Plan sieht man so, wie die App nach einem Ausfall umplant. Ein B-Rennen über 10 km vom
-letzten Sonntag hat kein Ergebnis: über dem Plan steht deshalb die Karte Neue Planung. Alles liegt relativ zu
+vorletzten Sonntag hat kein Ergebnis: über dem Plan steht deshalb die Karte Neue Planung. Alles liegt relativ zu
 „heute“, die Demo wirkt also an jedem Tag aktuell, und derselbe Tag ergibt immer
 dieselben Daten.
 
@@ -42,12 +42,15 @@ Den KV-Namespace legt Wrangler beim ersten Deploy selbst an (automatisches Provi
 deshalb steht in `wrangler.jsonc` keine id). Bis `DEMO_PASSWORD` gesetzt ist, antwortet
 die Demo mit „Nicht konfiguriert“. Das Secret wirkt sofort, ein zweiter Deploy ist nicht nötig.
 
-Danach liegt die Demo unter `https://formkurve-demo.<dein-subdomain>.workers.dev`. Für eine
-eigene Adresse (z. B. `demo.formkurve.org`) im Cloudflare-Dashboard beim Worker
+Die Demo läuft unter **https://demo.etmal.coach/**; ohne eigene Adresse liegt sie unter
+`https://formkurve-demo.<dein-subdomain>.workers.dev`. Für eine
+eigene Adresse (z. B. `demo.etmal.coach`) im Cloudflare-Dashboard beim Worker
 `formkurve-demo` unter *Settings → Domains & Routes* eine Custom Domain hinzufügen.
 
-Der GitHub-Workflow deployt nur die Produktion. Die Demo wird von Hand mit
-`npm run deploy:demo` aktualisiert, auch nach Änderungen an der App.
+Der GitHub-Workflow deployt bei jedem Push auf `main` auch die Demo (Job *Demo-Worker*),
+mit demselben Cloudflare-Token wie die Produktion; sie bleibt damit auf dem Stand der App.
+Ist in GitHub das Secret `DEMO_PASSWORD` gesetzt, geht es mit; sonst bleibt das Passwort,
+das beim Worker liegt. Von Hand geht es weiter mit `npm run deploy:demo`.
 
 **Nicht setzen** in der Umgebung `demo`: `INTERVALS_*`, `APP_PASSWORD`, `STRAVA_*`. Optional
 ist `SESSION_SECRET`. Dann signiert er die Sitzungen statt des Demo-Passworts, und ein
@@ -57,7 +60,7 @@ Passwortwechsel beendet sie nicht mehr.
 
 Adresse und Demo-Passwort, zum Beispiel im Anschreiben:
 
-> Formkurve lässt sich mit Beispieldaten ausprobieren: demo.formkurve.org, Passwort `…`
+> Etmal lässt sich mit Beispieldaten ausprobieren: demo.etmal.coach, Passwort `…`
 
 Jeder, der sich anmeldet, landet in seiner eigenen Sandbox. Ein Passwort für alle reicht
 also. Pro Bewerbungsrunde ein eigenes Passwort zu nehmen, schadet aber nicht.
@@ -88,6 +91,10 @@ npm run cf:demo                            # wrangler dev --env demo
 npm run demo:preview                       # Plan und Verlauf der Demo als Text
 npm run demo:preview -- 2026-12-24         # … an einem beliebigen Tag
 ```
+
+Die Demo legt alles um heute herum an. Mit der Variable `DEMO_TODAY` (JJJJ-MM-TT) gilt ein
+fester Tag statt der Uhr. Die Browser-Tests in `playwright.config.ts` setzen so einen Tag mit
+Intervallkern, damit sie nicht vom Datum abhängen.
 
 ## Dateien
 

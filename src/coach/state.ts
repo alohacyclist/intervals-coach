@@ -10,7 +10,7 @@ import type {
 } from './types.ts'
 import { ALL_SPORTS } from './types.ts'
 import { addDays, diffDays, startOfWeek } from './dates.ts'
-import { computeFitness, deliveredStimuli, isHardActivity, rampRate } from './fitness.ts'
+import { computeFitness, ctlGain, deliveredStimuli, isHardActivity, rampRate } from './fitness.ts'
 import { computeReadiness } from './readiness.ts'
 import { raceSamples } from './zrl.ts'
 import { minutesOf, sessionsLast6Weeks, weeklyMinutes } from './volume.ts'
@@ -39,6 +39,25 @@ const lastHardLoad = (activities: readonly Activity[], today: string, sport: Spo
   const newest = Math.min(...hard.map((entry) => entry.age))
   return Math.max(...hard.filter((entry) => entry.age === newest).map((entry) => entry.load))
 }
+
+/** Six weeks: long enough to hold the last long session, short enough that it still counts. */
+const LONGEST_RECENT_DAYS = 42
+/** Twelve weeks: a ride done this season has not been forgotten by the legs. */
+const LONGEST_SEASON_DAYS = 84
+
+/** What the athlete has managed in one go — the yardstick for a day with more time. */
+const longestWithin = (activities: readonly Activity[], today: string, sport: Sport, days: number): number =>
+  Math.round(
+    Math.max(
+      0,
+      ...activities
+        .filter((activity) => {
+          const age = diffDays(activity.date, today)
+          return activity.sport === sport && age >= 0 && age < days && activity.load > 0
+        })
+        .map((activity) => activity.movingTimeSec / 60),
+    ),
+  )
 
 /** Four weeks, because a single week says more about the week than the athlete. */
 const FREQUENCY_DAYS = 28
@@ -179,6 +198,12 @@ export const buildState = (
     lastHardLoad: Object.fromEntries(
       ALL_SPORTS.map((sport) => [sport, lastHardLoad(activities, today, sport)]),
     ) as Record<Sport, number>,
+    longestRecentMinutes: Object.fromEntries(
+      ALL_SPORTS.map((sport) => [sport, longestWithin(activities, today, sport, LONGEST_RECENT_DAYS)]),
+    ) as Record<Sport, number>,
+    longestSeasonMinutes: Object.fromEntries(
+      ALL_SPORTS.map((sport) => [sport, longestWithin(activities, today, sport, LONGEST_SEASON_DAYS)]),
+    ) as Record<Sport, number>,
     sessionsPerWeekRecent: sessionsPerWeek(activities, today),
     hardSessionsLast7: last7.filter(isHardActivity).length,
     hardSessionsThisWeek: thisWeek.filter(isHardActivity).length,
@@ -199,6 +224,7 @@ export const buildState = (
       ),
     loadLast7: Math.round(last7.reduce((sum, activity) => sum + activity.load, 0)),
     rampRate: rampRate(activities, today),
+    ctlGain28: ctlGain(activities, today, 28),
     readiness: computeReadiness(wellness, today, overall.tsb),
     recency: stimulusRecency(activities, today),
     lastActivity: newestActivity(activities, today),

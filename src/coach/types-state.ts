@@ -1,4 +1,5 @@
 import type { Sport, Stimulus, RaceSample } from './types-config.ts'
+import { perLang, t } from './lang.ts'
 
 export type Activity = {
   readonly id: string
@@ -24,8 +25,56 @@ export type Activity = {
   readonly zoneSeconds: Readonly<Record<string, number>>
   /** The recording device as intervals.icu names it, e.g. "Garmin Edge 530". */
   readonly device?: string | null
+  /** On a trainer or in Zwift: wheel speed there says nothing about the road. */
+  readonly indoor?: boolean
+  /**
+   * Set when load, intensity and time in zone were estimated by this app from
+   * speed and the climb, because the ride was recorded without power and heart rate.
+   */
+  readonly estimate?: EstimateSummary
   /** Power and heart rate summary intervals.icu computes per ride; absent without a power meter. */
   readonly rideStats?: RideStats | null
+}
+
+/** One set of a session, looked for in a ride without power. */
+export type EstimatedBlock = {
+  /** Seconds since the start of the recording. */
+  readonly startSecond: number
+  readonly seconds: number
+  /** Found where its work stands out and comes near the target; unclear where the ride cannot be read there. */
+  readonly verdict: 'found' | 'unclear' | 'missing'
+  readonly workWatts: number
+  readonly restWatts: number
+  readonly targetWatts: number
+}
+
+/** What speed and the climb say about a ride without power. */
+export type RideEstimate = {
+  readonly version: number
+  readonly load: number
+  /** Weighted power over FTP, in percent, where intervals.icu would give its intensity. */
+  readonly intensity: number
+  /** The square mean of the thirty-second power — normalised power would weigh the wind. */
+  readonly weightedWatts: number
+  readonly averageWatts: number
+  readonly zoneSeconds: Readonly<Record<string, number>>
+  readonly blocks: readonly EstimatedBlock[]
+}
+
+/** A ride estimate as the views need it. */
+export type EstimateSummary = {
+  readonly blocksFound: number
+  readonly blocksUnclear: number
+  readonly blocksTotal: number
+}
+
+/** A ride estimate kept by the app, so the streams are read once. Null: tried and not readable. */
+export type StoredRideEstimate = {
+  readonly activityId: string
+  readonly date: string
+  readonly templateId: string | null
+  readonly estimate: RideEstimate | null
+  readonly version: number
 }
 
 /**
@@ -78,6 +127,8 @@ export type AdherenceDay = {
   readonly activityId: string | null
   /** The proposal it fulfilled, when one is known. */
   readonly templateId: string | null
+  /** Whether the day's load includes an estimate from speed and the climb. */
+  readonly estimated?: boolean
 }
 
 export type StrengthExercise = {
@@ -91,11 +142,11 @@ export type StrengthPhase = 'intro' | 'full' | 'maintain'
 /** What the athlete can actually train with. */
 export type Equipment = 'gym' | 'dumbbells' | 'bodyweight'
 
-export const EQUIPMENT_LABELS: Readonly<Record<Equipment, string>> = {
-  gym: 'Studio / Langhantel',
-  dumbbells: 'Kurzhanteln bis 10 kg',
-  bodyweight: 'Nur Körpergewicht',
-}
+export const EQUIPMENT_LABELS: Readonly<Record<Equipment, string>> = perLang(() => ({
+  gym: t('Studio / Langhantel'),
+  dumbbells: t('Kurzhanteln bis 10 kg'),
+  bodyweight: t('Nur Körpergewicht'),
+}))
 
 export type StrengthSuggestion = {
   readonly name: string
@@ -153,6 +204,10 @@ export type TrainingState = {
   readonly daysSinceHard: Readonly<Record<Sport, number>>
   /** Load of that most recent hard session — how much recovery it actually bought. */
   readonly lastHardLoad: Readonly<Record<Sport, number>>
+  /** Longest session per sport over the last six weeks, in minutes — how much more time can be used. */
+  readonly longestRecentMinutes: Readonly<Record<Sport, number>>
+  /** The same over twelve weeks. */
+  readonly longestSeasonMinutes: Readonly<Record<Sport, number>>
   /** Sessions per week over the last four weeks — what the athlete really manages. */
   readonly sessionsPerWeekRecent: number
   readonly hardSessionsLast7: number
@@ -169,6 +224,8 @@ export type TrainingState = {
   readonly loadLast7: number
   /** CTL change over the last 7 days. */
   readonly rampRate: number
+  /** CTL change over the last 28 days: one full 3:1 cycle, so a recovery week does not read as a plateau. */
+  readonly ctlGain28: number
   readonly readiness: Readiness
   readonly recency: readonly StimulusRecency[]
   /** The newest activity the plan was built from — makes stale data visible. */

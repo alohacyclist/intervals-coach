@@ -1,54 +1,63 @@
 import type { BlockReading, DashboardRide, DashboardSummary, SteadyAnalysis, SteadyStatus } from '../../coach/dashboard.ts'
+import type { EfficiencyTrend } from '../../coach/dashboard-trend.ts'
+import { TREND_MIN_RIDES, TREND_WEEKS } from '../../coach/dashboard-trend.ts'
 import type { SteadyBlock, SteadyFinding, SteadyRule, SteadyThresholds } from '../../coach/steady-block.ts'
+import { weekdayLabel } from '../../coach/dates.ts'
+import { lang, locale, perLang, t } from '../../coach/lang.ts'
 
-/** German decimals with a fixed number of digits: 1,45. */
+/** Decimals in the athlete's locale with a fixed number of digits: 1,45 or 1.45. */
 export const num = (value: number, digits = 0): string =>
-  value.toLocaleString('de-DE', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+  value.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits })
 
 /** A signed share as percent: +5,5 %. */
 export const pct = (share: number): string => `${share >= 0 ? '+' : '−'}${num(Math.abs(share) * 100, 1)} %`
 
-const WEEKDAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa']
-
-/** "Do 12.11." from an ISO day. */
-export const shortDate = (date: string): string => {
-  const day = new Date(`${date}T00:00:00Z`)
-  return `${WEEKDAYS[day.getUTCDay()]} ${date.slice(8, 10)}.${date.slice(5, 7)}.`
+/** "12.11." or "12/11" from an ISO day. */
+export const dayMonth = (date: string): string => {
+  const [day, month] = [date.slice(8, 10), date.slice(5, 7)]
+  return lang() === 'en' ? `${day}/${month}` : `${day}.${month}.`
 }
+
+/** "Do 12.11." or "Thu 12/11" from an ISO day. */
+export const shortDate = (date: string): string => `${weekdayLabel(date)} ${dayMonth(date)}`
 
 export const clock = (minute: number): string =>
   `${String(Math.floor(minute / 60)).padStart(1, '0')}:${String(minute % 60).padStart(2, '0')}`
 
-export const RULE_NAMES: Readonly<Record<SteadyRule, string>> = {
-  hrDrift: 'Puls-Drift',
-  elevatedHr: 'Puls über Basis',
-}
+export const RULE_NAMES: Readonly<Record<SteadyRule, string>> = perLang(() => ({
+  hrDrift: t('Puls-Drift'),
+  elevatedHr: t('Puls über Basis'),
+}))
 
-export const where = (indoor: boolean): string => (indoor ? 'Indoor' : 'Draußen')
+export const where = (indoor: boolean): string => (indoor ? t('Indoor') : t('Draußen'))
 
 /** HR per watt of the second block half against the first. */
 export const driftOf = (block: SteadyBlock): number => block.secondHalfHrPerW / block.firstHalfHrPerW - 1
 
 /** What a ride's status reads as in the table; a finding outranks every status. */
 export const statusLabel = (status: SteadyStatus | undefined, warned: boolean): string => {
-  if (warned) return 'Warnung'
+  if (warned) return t('Warnung')
   switch (status) {
     case 'checked':
-      return 'Ruhig'
+      return t('Ruhig')
     case 'noBaseline':
-      return 'Ohne Basis'
+      return t('Ohne Basis')
     case 'noBlock':
-      return 'Kein Block'
+      return t('Kein Block')
     case 'pending':
-      return 'Lädt'
+      return t('Lädt')
     case 'unreadable':
-      return 'Nicht lesbar'
+      return t('Nicht lesbar')
     default:
-      return 'Ausgelassen'
+      return t('Ausgelassen')
   }
 }
 
 export type Tone = 'warn' | 'calm' | 'muted'
+
+/** A finding outranks every status; only a fully checked ride reads as calm. */
+export const toneOf = (status: SteadyStatus | undefined, warned: boolean): Tone =>
+  warned ? 'warn' : status === 'checked' ? 'calm' : 'muted'
 
 export type FindingItem = {
   readonly rideId: string
@@ -60,12 +69,12 @@ export type FindingItem = {
 }
 
 const findingTitle = (findings: readonly SteadyFinding[]): string =>
-  findings.map((f) => (f.rule === 'hrDrift' ? 'Puls stieg im Block' : 'Puls über deiner Basis')).join(' · ')
+  findings.map((f) => (f.rule === 'hrDrift' ? t('Puls stieg im Block') : t('Puls über deiner Basis'))).join(' · ')
 
 const findingLine = (f: SteadyFinding): string =>
   f.rule === 'hrDrift'
-    ? `${pct(f.deviation)} zweite Blockhälfte`
-    : `${pct(f.deviation)} über ${f.referenceRides} vergleichbare Fahrten`
+    ? t`${pct(f.deviation)} zweite Blockhälfte`
+    : t`${pct(f.deviation)} über ${f.referenceRides} vergleichbare Fahrten`
 
 /** The findings of one ride, grouped: a ride may trip both rules at once. */
 export const byRide = (findings: readonly SteadyFinding[]): ReadonlyMap<string, readonly SteadyFinding[]> =>
@@ -89,7 +98,7 @@ export const findingItems = (summary: DashboardSummary, analysis: SteadyAnalysis
     return [
       {
         rideId,
-        code: `Warnung ${String(i + 1).padStart(2, '0')} · ${findings.map((f) => RULE_NAMES[f.rule]).join(' + ')}`,
+        code: t`Warnung ${String(i + 1).padStart(2, '0')} · ${findings.map((f) => RULE_NAMES[f.rule]).join(' + ')}`,
         date: shortDate(ride.date),
         title: findingTitle(findings),
         line: findings.map(findingLine).join(' · '),
@@ -103,10 +112,10 @@ export const findingItems = (summary: DashboardSummary, analysis: SteadyAnalysis
     .map(
       (ride): FindingItem => ({
         rideId: ride.id,
-        code: 'Prüfung · verworfen',
+        code: t('Prüfung · verworfen'),
         date: shortDate(ride.date),
-        title: 'Kein ruhiger Block, Regeln greifen nicht',
-        line: ride.variabilityIndex === null ? 'wechselnde Leistung' : `VI ${num(ride.variabilityIndex, 2)} · wechselnde Leistung`,
+        title: t('Kein ruhiger Block, Regeln greifen nicht'),
+        line: ride.variabilityIndex === null ? t('wechselnde Leistung') : t`VI ${num(ride.variabilityIndex, 2)} · wechselnde Leistung`,
         tone: 'muted',
       }),
     )
@@ -117,10 +126,10 @@ export const findingItems = (summary: DashboardSummary, analysis: SteadyAnalysis
       : [
           {
             rideId: calmRide.id,
-            code: 'Prüfung · ruhig',
+            code: t('Prüfung · ruhig'),
             date: shortDate(calmRide.date),
-            title: 'Puls pro Watt stabil',
-            line: analysis.status[calmRide.id] === 'checked' ? 'beide Regeln geprüft, kein Treffer' : 'Drift geprüft, Basis fehlt noch',
+            title: t('Puls pro Watt stabil'),
+            line: analysis.status[calmRide.id] === 'checked' ? t('beide Regeln geprüft, kein Treffer') : t('Drift geprüft, Basis fehlt noch'),
             tone: 'calm',
           },
         ]
@@ -132,29 +141,29 @@ export const verdictSentence = (
   status: SteadyStatus | undefined,
   findings: readonly SteadyFinding[],
   block: SteadyBlock | null,
-  t: SteadyThresholds,
+  th: SteadyThresholds,
 ): string => {
   const drift = findings.find((f) => f.rule === 'hrDrift')
   const elevated = findings.find((f) => f.rule === 'elevatedHr')
   if (drift && elevated)
-    return `Doppelt auffällig: Der Puls pro Watt lag schon zu Beginn ${pct(elevated.deviation)} über deiner Basis und stieg im Block weiter um ${pct(drift.deviation)}.`
+    return t`Doppelt auffällig: Der Puls pro Watt lag schon zu Beginn ${pct(elevated.deviation)} über deiner Basis und stieg im Block weiter um ${pct(drift.deviation)}.`
   if (drift)
-    return `Bei gleicher Leistung stieg der Puls pro Watt in der zweiten Blockhälfte um ${pct(drift.deviation)}, das Aufwärmen ist ausgelassen. Die Linie bei ${num(t.hrDrift * 100)} % ist eine Konvention aus der Trainingspraxis, kein geprüfter Grenzwert.`
+    return t`Bei gleicher Leistung stieg der Puls pro Watt in der zweiten Blockhälfte um ${pct(drift.deviation)}, das Aufwärmen ist ausgelassen. Die Linie bei ${num(th.hrDrift * 100)} % ist eine Konvention aus der Trainingspraxis, kein geprüfter Grenzwert.`
   if (elevated)
-    return `Schon die erste Blockhälfte lag ${pct(elevated.deviation)} über dem Mittel von ${elevated.referenceRides} vergleichbaren Fahrten der letzten ${t.baselineDays} Tage (gleiche Umgebung, Leistung ±${num(t.comparablePowerBand * 100)} %). Das spricht für einen anderen Tag, nicht für eine ermüdende Fahrt.`
+    return t`Schon die erste Blockhälfte lag ${pct(elevated.deviation)} über dem Mittel von ${elevated.referenceRides} vergleichbaren Fahrten der letzten ${th.baselineDays} Tage (gleiche Umgebung, Leistung ±${num(th.comparablePowerBand * 100)} %). Das spricht für einen anderen Tag, nicht für eine ermüdende Fahrt.`
   switch (status) {
     case 'checked':
-      return `Beide Regeln geprüft, kein Treffer: Drift ${block ? pct(driftOf(block)) : '–'}, und der Puls pro Watt liegt im Rahmen deiner vergleichbaren Fahrten.`
+      return t`Beide Regeln geprüft, kein Treffer: Drift ${block ? pct(driftOf(block)) : '–'}, und der Puls pro Watt liegt im Rahmen deiner vergleichbaren Fahrten.`
     case 'noBaseline':
-      return `Drift geprüft: ${block ? pct(driftOf(block)) : '–'}. Für den Vergleich mit früheren Fahrten fehlen noch ${t.baselineMinRides} vergleichbare Fahrten in derselben Umgebung.`
+      return t`Drift geprüft: ${block ? pct(driftOf(block)) : '–'}. Für den Vergleich mit früheren Fahrten fehlen noch ${th.baselineMinRides} vergleichbare Fahrten in derselben Umgebung.`
     case 'noBlock':
-      return `Nach dem Aufwärmen gibt es keine ${num(t.minDurationS / 60)} Minuten mit gleichmäßiger Leistung. Bei wechselnder Last schwankt der Puls pro Watt mit der Last, nicht mit dem Körper: keine Aussage.`
+      return t`Nach dem Aufwärmen gibt es keine ${num(th.minDurationS / 60)} Minuten mit gleichmäßiger Leistung. Bei wechselnder Last schwankt der Puls pro Watt mit der Last, nicht mit dem Körper: keine Aussage.`
     case 'unreadable':
-      return 'Die Messreihe dieser Fahrt ließ sich nicht lesen. Die Regeln haben sie ausgelassen.'
+      return t('Die Messreihe dieser Fahrt ließ sich nicht lesen. Die Regeln haben sie ausgelassen.')
     case 'pending':
-      return 'Die Messreihe wird noch gelesen.'
+      return t('Die Messreihe wird noch gelesen.')
     default:
-      return `Kürzer als ${num((t.warmupS + t.minDurationS) / 60)} Minuten oder ohne Leistung und Puls: zu wenig für einen ruhigen Block.`
+      return t`Kürzer als ${num((th.warmupS + th.minDurationS) / 60)} Minuten oder ohne Leistung und Puls: zu wenig für einen ruhigen Block.`
   }
 }
 
@@ -190,19 +199,19 @@ export const rideRows = (
       ef: ride.efficiencyFactor === null ? '–' : num(ride.efficiencyFactor, 2),
       steady: block ? `${num(block.durationS / 60)} min · ${pct(driftOf(block))}` : '–',
       status: statusLabel(status, isWarned),
-      tone: isWarned ? 'warn' : status === 'checked' ? 'calm' : 'muted',
+      tone: toneOf(status, isWarned),
     }
   })
 }
 
-const COVERAGE_TEXT: Readonly<Record<SteadyStatus, string>> = {
-  checked: 'voll geprüft',
-  noBaseline: 'ohne Basis',
-  noBlock: 'ohne Block',
-  skipped: 'zu kurz',
-  pending: 'lädt',
-  unreadable: 'nicht lesbar',
-}
+const COVERAGE_TEXT: Readonly<Record<SteadyStatus, string>> = perLang(() => ({
+  checked: t('voll geprüft'),
+  noBaseline: t('ohne Basis'),
+  noBlock: t('ohne Block'),
+  skipped: t('zu kurz'),
+  pending: t('lädt'),
+  unreadable: t('nicht lesbar'),
+}))
 
 export const COVERAGE_ORDER: readonly SteadyStatus[] = ['checked', 'noBaseline', 'noBlock', 'skipped', 'pending', 'unreadable']
 
@@ -214,8 +223,8 @@ export const coverageLine = (coverage: Readonly<Record<SteadyStatus, number>>): 
 
 export const coverageLabel = (status: SteadyStatus): string => COVERAGE_TEXT[status]
 
-export const DISCLAIMER =
-  'Hinweis, keine Diagnose. Hitze, Trinken, Schlaf und Koffein misst niemand. Indoor und draußen werden nie miteinander verglichen.'
+export const disclaimer = (): string =>
+  t('Hinweis, keine Diagnose. Hitze, Trinken, Schlaf und Koffein misst niemand. Indoor und draußen werden nie miteinander verglichen.')
 
 /** Per shown week: does a ride of that week carry a finding. */
 export const warnedWeeks = (summary: DashboardSummary, findings: readonly SteadyFinding[]): readonly boolean[] => {
@@ -229,3 +238,85 @@ export const warnedWeeks = (summary: DashboardSummary, findings: readonly Steady
     return days.some((d) => d >= w.weekStart && d < next)
   })
 }
+
+/** The cockpit's tiles in reading order; each opens as a focus view. */
+export const TILES = ['findings', 'ride', 'load', 'efficiency', 'coverage', 'rides'] as const
+export type TileKey = (typeof TILES)[number]
+
+export const tileTitle = (key: TileKey): string => {
+  switch (key) {
+    case 'findings':
+      return t('Befunde')
+    case 'ride':
+      return t('Fahrtverlauf')
+    case 'load':
+      return t('Belastung')
+    case 'efficiency':
+      return t('Effizienz')
+    case 'coverage':
+      return t('Abdeckung')
+    default:
+      return t('Fahrten')
+  }
+}
+
+export const warningsLabel = (count: number): string =>
+  count === 0 ? t('Keine Warnung') : count === 1 ? t('1 Warnung') : t`${count} Warnungen`
+
+/** How many shown rides both rules could judge: silence must not read as health. */
+export const checkedLabel = (coverage: Readonly<Record<SteadyStatus, number>>): string => {
+  const all = COVERAGE_ORDER.reduce((sum, s) => sum + coverage[s], 0)
+  return t`${coverage.checked} von ${all} Fahrten voll geprüft`
+}
+
+/** What a rule's threshold means; each rule names its own, the drift line must not explain the baseline. */
+export const ruleHint = (rule: SteadyRule, thresholds: SteadyThresholds): string =>
+  rule === 'hrDrift'
+    ? t`Unter ${num(thresholds.hrDrift * 100)} % hält deine Ausdauer diese Dauer bei dieser Leistung. Darüber: an der Grenze, oder Hitze, zu wenig getrunken, Müdigkeit.`
+    : t`Bis ${num(thresholds.elevatedHr * 100)} % über deiner Basis ist normale Tagesform. Darüber: Müdigkeit, Hitze, wenig Schlaf oder Stress.`
+
+/** The trend in one sentence, or why there is none yet. */
+export const trendSentence = (trend: EfficiencyTrend): string =>
+  trend.change === null
+    ? t`${where(trend.indoor)}: zu wenig gleichmäßige Fahrten für einen Trend. Nötig sind je ${TREND_MIN_RIDES} in den letzten ${TREND_WEEKS} Wochen und den ${TREND_WEEKS} davor, da sind ${trend.recentRides} und ${trend.earlierRides}.`
+    : t`${where(trend.indoor)}: EF der letzten ${TREND_WEEKS} Wochen ${pct(trend.change)} gegenüber den ${TREND_WEEKS} Wochen davor, aus ${trend.recentRides} und ${trend.earlierRides} Fahrten.`
+
+/** One steady block in the drift chart: the drift and what makes two blocks comparable. */
+export type DriftPoint = {
+  readonly rideId: string
+  readonly date: string
+  readonly indoor: boolean
+  readonly drift: number
+  readonly minutes: number
+  readonly watts: number
+  readonly warned: boolean
+}
+
+/** Every shown ride with a steady block read so far, oldest first. */
+export const driftPoints = (
+  summary: DashboardSummary,
+  readings: ReadonlyMap<string, BlockReading>,
+  findings: readonly SteadyFinding[],
+): readonly DriftPoint[] => {
+  const drifted = new Set(findings.filter((f) => f.rule === 'hrDrift').map((f) => f.activityId))
+  return summary.rides
+    .flatMap((ride): DriftPoint[] => {
+      const block = readings.get(ride.id)?.block
+      if (!block) return []
+      return [
+        {
+          rideId: ride.id,
+          date: ride.date,
+          indoor: ride.indoor,
+          drift: driftOf(block),
+          minutes: Math.round(block.durationS / 60),
+          watts: Math.round(block.avgWatts),
+          warned: drifted.has(ride.id),
+        },
+      ]
+    })
+    .reverse()
+}
+
+export const driftPointLabel = (p: DriftPoint): string =>
+  t`${shortDate(p.date)} · ${where(p.indoor)} · ${p.minutes} min bei ${p.watts} W · Drift ${pct(p.drift)}`

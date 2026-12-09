@@ -3,6 +3,7 @@ import type { Completion } from './progression.ts'
 import type { VolumeHistory } from './season.ts'
 import { diffDays, formatClock, formatSeconds } from './dates.ts'
 import { formatDistance, racePaceSecPer100m, racePaceSecPerKm } from './format.ts'
+import { locale, t } from './lang.ts'
 import { findTemplate, thresholdTestFor } from './library.ts'
 import { goalAhead } from './phase.ts'
 import { ftpOf, thresholdFor } from './thresholds.ts'
@@ -201,34 +202,34 @@ export const showRange = (goal: Pick<Goal, 'kind'>, range: NonNullable<Forecast[
 const months = (weeks: number): number => Math.round(weeks / WEEKS_PER_MONTH)
 
 const duration = (weeks: number): string => {
-  if (weeks >= BLOCK_WEEKS) return `${months(weeks)} Monaten`
-  return weeks === 1 ? '1 Woche' : `${weeks} Wochen`
+  if (weeks >= BLOCK_WEEKS) return months(weeks) === 1 ? t('1 Monat') : t`${months(weeks)} Monaten`
+  return weeks === 1 ? t('1 Woche') : t`${weeks} Wochen`
 }
 
 const period = (from: number, to: number): string => {
   if (duration(from) === duration(to)) return duration(from)
   if (from >= BLOCK_WEEKS) return `${months(from)}–${duration(to)}`
   if (to < BLOCK_WEEKS) return `${from}–${duration(to)}`
-  return `${duration(from)} bis ${duration(to)}`
+  return t`${duration(from)} bis ${duration(to)}`
 }
 
 /** Where a race time stands today and where that number comes from. */
 const standing = (goal: Goal, current: number, projected: boolean): string => {
   const perHundred = goal.sport === 'Swim'
   const source = !projected
-    ? 'eingetragen'
+    ? t('eingetragen')
     : perHundred
-      ? 'aus deiner CSS hochgerechnet'
-      : 'aus deiner Schwellenpace hochgerechnet'
+      ? t('aus deiner CSS hochgerechnet')
+      : t('aus deiner Schwellenpace hochgerechnet')
   // No distance, no projection: a guessed 10 km would be absurd for a swim and wrong for a marathon.
   if (goal.distanceKm === undefined) {
-    return `Stand heute ${formatClock(current)} (${source}, ohne Distanz keine Hochrechnung).`
+    return t`Stand heute ${formatClock(current)} (${source}, ohne Distanz keine Hochrechnung).`
   }
   const pace = formatSeconds(
     perHundred ? racePaceSecPer100m(current, goal.distanceKm) : racePaceSecPerKm(current, goal.distanceKm),
   )
   const where = formatDistance(goal.sport, goal.distanceKm)
-  return `Stand heute ${formatClock(current)} auf ${where} (${pace}${perHundred ? '/100m' : '/km'}, ${source}).`
+  return t`Stand heute ${formatClock(current)} auf ${where} (${pace}${perHundred ? '/100m' : '/km'}, ${source}).`
 }
 
 /** The weekly hours from which the upper half of the range applies, in half hours. */
@@ -239,15 +240,15 @@ const moreTime = (item: Case, weeks: number | null): ForecastOption | null => {
   if (item.model.half !== 'lower' || item.average === null) return null
   const upper: Model = { ...item.model, half: 'upper' }
   const value = moreHours(item.average)
-  const lead = `Mehr Zeit: ab ${value.toLocaleString('de-DE')} h pro Woche`
+  const lead = t`Mehr Zeit: ab ${value.toLocaleString(locale())} h pro Woche`
   if (weeks === null) {
     const earliest = weeksToReach((week) => spanAt(upper, week).high, item.needed)
-    return earliest === null ? null : { kind: 'more-time', value, text: `${lead} frühestens in ${duration(earliest)}.` }
+    return earliest === null ? null : { kind: 'more-time', value, text: t`${lead} frühestens in ${duration(earliest)}.` }
   }
   const top = spanAt(upper, weeks).high
   if (item.needed > top) return null
   const reach = show(item.goal, valueAfter(item.goal, item.current, top))
-  return { kind: 'more-time', value, text: `${lead} sind bis zu ${reach} drin.` }
+  return { kind: 'more-time', value, text: t`${lead} sind bis zu ${reach} drin.` }
 }
 
 const adjust = (item: Case, span: Span, when = ''): ForecastOption => {
@@ -256,7 +257,7 @@ const adjust = (item: Case, span: Span, when = ''): ForecastOption => {
   return {
     kind: 'adjust',
     value: Math.round(likely),
-    text: `Ziel anpassen: ${when}${show(item.goal, likely)} wäre wahrscheinlich, ${show(item.goal, possible)} möglich.`,
+    text: t`Ziel anpassen: ${when}${show(item.goal, likely)} wäre wahrscheinlich, ${show(item.goal, possible)} möglich.`,
   }
 }
 
@@ -267,8 +268,8 @@ const later = (item: Case): ForecastOption | null => {
   const latest = weeksToReach((weeks) => spanAt(item.model, weeks).low, item.needed)
   const text =
     latest === null
-      ? `Später: frühestens in ${duration(earliest)}.`
-      : `Später: erreichbar in ${period(earliest, latest)}.`
+      ? t`Später: frühestens in ${duration(earliest)}.`
+      : t`Später: erreichbar in ${period(earliest, latest)}.`
   return { kind: 'later', value: earliest, text }
 }
 
@@ -286,11 +287,11 @@ const dated = (item: Case, weeks: number): Outcome => {
   const verdict =
     item.needed <= (span.low + span.high) / 2 ? 'likely' : item.needed <= span.high ? 'possible' : 'unlikely'
   const range = rangeOf(item.goal, item.current, span)
-  const lead = measured(item) ? 'Aus deinen Tests geschätzt' : 'Schätzung'
+  const lead = measured(item) ? t('Aus deinen Tests geschätzt') : t('Schätzung')
   return {
     verdict,
     range,
-    message: `${lead} bis zum Termin: ${showRange(item.goal, range)}.`,
+    message: t`${lead} bis zum Termin: ${showRange(item.goal, range)}.`,
     options: verdict === 'likely' ? [] : offered([moreTime(item, weeks), adjust(item, span), later(item)]),
   }
 }
@@ -301,15 +302,15 @@ const openEnded = (item: Case): Outcome => {
   const verdict = latest !== null ? 'likely' : earliest !== null ? 'possible' : 'unlikely'
   const reach =
     earliest === null
-      ? 'Mit dem jetzigen Training außer Reichweite'
+      ? t('Mit dem jetzigen Training außer Reichweite')
       : latest === null
-        ? `Frühestens in ${duration(earliest)} erreichbar`
-        : `Erreichbar in rund ${period(earliest, latest)}`
-  const year = adjust(item, spanAt(item.model, ADJUST_WEEKS), 'in einem Jahr ')
+        ? t`Frühestens in ${duration(earliest)} erreichbar`
+        : t`Erreichbar in rund ${period(earliest, latest)}`
+  const year = adjust(item, spanAt(item.model, ADJUST_WEEKS), `${t('in einem Jahr')} `)
   return {
     verdict,
     range: null,
-    message: `Kein Termin. ${reach} (${measured(item) ? 'aus deinen Tests geschätzt' : 'Schätzung'}).`,
+    message: t`Kein Termin. ${reach} (${measured(item) ? t('aus deinen Tests geschätzt') : t('Schätzung')}).`,
     options: verdict === 'likely' ? [] : offered([moreTime(item, null), verdict === 'unlikely' ? year : null]),
   }
 }
@@ -353,8 +354,8 @@ const forecastGoal = (goal: Goal, config: CoachConfig, volume: Volume, context: 
   if (needed <= 0) {
     const message =
       goal.kind === 'ftp'
-        ? `Ziel erreicht: jetzt ${current} W, angepeilt waren ${goal.targetValue} W.`
-        : `${where}Die Zielzeit liegt bereits im Bereich deiner aktuellen Form.`
+        ? t`Ziel erreicht: jetzt ${current} W, angepeilt waren ${goal.targetValue} W.`
+        : t`${where}Die Zielzeit liegt bereits im Bereich deiner aktuellen Form.`
     return { ...base, verdict: 'likely', range: null, basis: 'assumption', firstEstimate: false, message, options: [] }
   }
 
@@ -367,7 +368,7 @@ const forecastGoal = (goal: Goal, config: CoachConfig, volume: Volume, context: 
     ...outcome,
     basis: measured(item) ? 'measured' : 'assumption',
     firstEstimate,
-    message: `${where}${outcome.message}${firstEstimate ? ' Erste Schätzung, bis dein Test da ist.' : ''}`,
+    message: `${where}${outcome.message}${firstEstimate ? ` ${t('Erste Schätzung, bis dein Test da ist.')}` : ''}`,
   }
 }
 

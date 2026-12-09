@@ -7,6 +7,7 @@ import {
   applyDestinations,
   bypassingReads,
   createWorkoutEvent,
+  deleteWorkoutEvent,
   fetchActivities,
   fetchActivity,
   fetchActivityIntervals,
@@ -42,12 +43,14 @@ export type IntervalsSource = {
   readonly activity: (activityId: string) => Promise<Activity>
   readonly intervals: (activityId: string) => Promise<readonly ActualInterval[]>
   readonly workIntervals: (activityId: string) => Promise<readonly WorkInterval[]>
-  readonly streams: (activityId: string, sport: Sport | null) => Promise<ActivityStreams>
+  /** `hills` adds altitude and distance; a run always gets them. */
+  readonly streams: (activityId: string, sport: Sport | null, hills?: boolean) => Promise<ActivityStreams>
   readonly sportSettings: () => Promise<SportSettings>
   readonly destinations: () => Promise<readonly DestinationState[]>
 
   readonly applyDestinations: (wanted: readonly WorkoutDestination[]) => Promise<readonly DestinationState[]>
   readonly createWorkout: (event: CalendarEvent) => Promise<unknown>
+  readonly deleteWorkout: (eventId: string) => Promise<void>
   readonly updateThreshold: (sport: Sport, value: number) => Promise<unknown>
   readonly replaceHeartRate: (activityId: string, heartRate: readonly (number | null)[]) => Promise<void>
   readonly addActivityNote: (activityId: string, content: string) => Promise<void>
@@ -77,11 +80,12 @@ export const httpSource = (auth: IntervalsAuth): IntervalsSource => ({
   activity: (activityId) => fetchActivity(auth, activityId),
   intervals: (activityId) => fetchIntervals(auth, activityId),
   workIntervals: (activityId) => fetchActivityIntervals(auth, activityId),
-  streams: (activityId, sport) => fetchStreams(auth, activityId, sport),
+  streams: (activityId, sport, hills) => fetchStreams(auth, activityId, sport, hills ?? sport === 'Run'),
   sportSettings: () => fetchSportSettings(auth),
   destinations: () => fetchDestinations(auth),
   applyDestinations: (wanted) => applyDestinations(auth, wanted),
   createWorkout: (event) => createWorkoutEvent(auth, event),
+  deleteWorkout: (eventId) => deleteWorkoutEvent(auth, eventId),
   updateThreshold: (sport, value) => updateSportThreshold(auth, sport, value),
   replaceHeartRate: (activityId, heartRate) => replaceHeartRate(auth, activityId, heartRate),
   addActivityNote: (activityId, content) => addActivityNote(auth, activityId, content),

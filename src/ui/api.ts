@@ -4,6 +4,7 @@ import type { BlockReading, DashboardSummary, RideTrace } from '../coach/dashboa
 import type { PlanningPrefill } from '../coach/planning.ts'
 import type { ZrlRaceInput } from './zrl-rows.ts'
 import { OFFLINE, humanError } from './error-message.ts'
+import { LANGUAGE } from './language.ts'
 
 export class ApiError extends Error {
   constructor(
@@ -24,7 +25,8 @@ const send = async (path: string, init?: RequestInit): Promise<Response> => {
   try {
     return await fetch(path, {
       ...init,
-      headers: { 'Content-Type': 'application/json', ...init?.headers },
+      // The server writes its sentences in the language this browser reads.
+      headers: { 'Content-Type': 'application/json', 'X-Etmal-Lang': LANGUAGE, ...init?.headers },
     })
   } catch {
     throw new ApiError(humanError(OFFLINE), OFFLINE)
@@ -103,8 +105,10 @@ export const correctHeart = (
   })
 
 /** `fresh` skips the server's few minutes of memory — for the refresh button, not for reloads after a change. */
-export const getPlan = (days: number, intent?: string, fresh = false): Promise<Plan> =>
-  request<Plan>(`/api/plan?days=${days}${intent ? `&intent=${intent}` : ''}${fresh ? '&frisch=1' : ''}`)
+export const getPlan = (days: number, intent?: string, fresh = false, minutes?: number, coreAt?: number): Promise<Plan> =>
+  request<Plan>(
+    `/api/plan?days=${days}${intent ? `&intent=${intent}` : ''}${minutes ? `&minutes=${minutes}` : ''}${minutes && coreAt !== undefined ? `&coreAt=${coreAt}` : ''}${fresh ? '&frisch=1' : ''}`,
+  )
 
 export const getProgress = (days: number): Promise<Progress> =>
   request<Progress>(`/api/progress?days=${days}`)
@@ -117,7 +121,11 @@ export const getPlanningPrefill = (): Promise<PlanningPrefill> =>
 export const putConfig = (config: CoachConfig): Promise<CoachConfig> =>
   request<CoachConfig>('/api/config', { method: 'PUT', body: JSON.stringify(config) })
 
-/** A goal race's race-day target in seconds; null goes back to the goal time. */
+/** Chooses the level of one progression family; null hands it back to the intervals. */
+export const chooseLevel = (family: string, level: number | null): Promise<CoachConfig> =>
+  request<CoachConfig>('/api/level', { method: 'PUT', body: JSON.stringify({ family, level }) })
+
+/** Sets a race goal's target for race day; null goes back to the goal time. */
 export const putRaceTarget = (goalId: string, targetSec: number | null): Promise<CoachConfig> =>
   request<CoachConfig>('/api/race-target', { method: 'PUT', body: JSON.stringify({ goalId, targetSec }) })
 
@@ -136,6 +144,13 @@ export const syncSettings = (): Promise<{ config: CoachConfig }> =>
 export const adoptThreshold = (sport: string, observed: number): Promise<unknown> =>
   request('/api/threshold', { method: 'POST', body: JSON.stringify({ sport, observed }) })
 
+/** Takes one of the ways out the progress page offered: another target, or another date. */
+export const adjustGoal = (
+  goalId: string,
+  change: { readonly targetValue?: number; readonly targetDate?: string },
+): Promise<CoachConfig> =>
+  request<CoachConfig>('/api/goal-adjust', { method: 'POST', body: JSON.stringify({ goalId, ...change }) })
+
 export const logStrength = (date: string, done: boolean): Promise<unknown> =>
   request('/api/strength', { method: 'POST', body: JSON.stringify({ date, done }) })
 
@@ -149,11 +164,25 @@ export const pushWorkout = (
   templateId: string,
   variant: SessionTier = 'max',
   intent?: string,
-): Promise<{ name: string; alreadyScheduled: boolean }> =>
-  request<{ name: string; alreadyScheduled: boolean }>('/api/push', {
-    method: 'POST',
-    body: JSON.stringify({ date, templateId, variant, intent }),
+  minutes?: number,
+  coreAt?: number,
+): Promise<{ name: string; alreadyScheduled: boolean }> => {
+  const send = () =>
+    request<{ name: string; alreadyScheduled: boolean }>('/api/push', {
+      method: 'POST',
+      body: JSON.stringify({ date, templateId, variant, intent, minutes, coreAt }),
+    })
+  // A gateway that did not answer is asked once more. Safe: the server reads the calendar
+  // afresh before it writes, so a workout the first attempt did create is not sent twice.
+  return send().catch(async (error: unknown) => {
+    if (!(error instanceof ApiError) || !GATEWAY.includes(error.status)) throw error
+    await new Promise((resolve) => setTimeout(resolve, PUSH_RETRY_MS))
+    return send()
   })
+}
+
+const GATEWAY: readonly number[] = [502, 503, 504]
+const PUSH_RETRY_MS = 1500
 
 export const deleteAccount = (): Promise<{ ok: boolean }> =>
   request<{ ok: boolean }>('/api/account', { method: 'DELETE' })

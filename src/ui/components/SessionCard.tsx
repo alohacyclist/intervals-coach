@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import type { PlannedSession, RaceDetails, SessionTier } from '../../coach/types.ts'
-import { SPORT_LABELS, TIER_LABELS } from '../../coach/types.ts'
+import { TIER_LABELS } from '../../coach/types.ts'
 import { pushWorkout } from '../api.ts'
 import { WorkoutProfile } from './WorkoutProfile.tsx'
 import { Term } from './Term.tsx'
+import { SportIcon } from './SportIcon.tsx'
 import { RaceTarget } from './RaceTarget.tsx'
+import { locale, t } from '../../coach/lang.ts'
 
 type Props = {
   readonly session: PlannedSession
@@ -18,25 +20,37 @@ type Props = {
   readonly destinations: readonly string[]
   /** Today's wish, sent along so the push rebuilds the plan that was on screen. */
   readonly intent?: string
-  /** A setting on the card changed the plan; it has to be fetched again. */
-  readonly onPlanChanged: () => void
+  /** Today's time, sent along for the same reason. */
+  readonly minutesToday?: number
+  /** Where today's lengthened work begins, for the same reason. */
+  readonly coreAt?: number
+  /** False when the surrounding day already carries this session's name as its heading. */
+  readonly titled?: boolean
+  /** Lets the surrounding day show the version chosen here. */
+  readonly onTier?: (tier: SessionTier) => void
+  /** A changed race-day target rebuilds the plan around it. */
+  readonly onPlanChanged?: () => void
 }
 
 type PushState = { readonly status: 'idle' | 'busy' | 'error'; readonly message?: string }
 
 const decimal = (value: number): string =>
-  value.toLocaleString('de-DE', { maximumFractionDigits: 1 })
+  value.toLocaleString(locale(), { maximumFractionDigits: 1 })
 
 /** A race has no push button: it happens on Zwift, not from the calendar. */
 const raceFacts = (race: RaceDetails): string =>
   [
-    race.distanceKm === null ? 'Route noch offen' : `${decimal(race.distanceKm)} km`,
+    race.distanceKm === null ? t('Route noch offen') : `${decimal(race.distanceKm)} km`,
     race.elevationM === null ? null : `${race.elevationM} hm`,
-    race.race.route ? `${race.race.laps} ${race.race.laps === 1 ? 'Runde' : 'Runden'}` : null,
-    race.rough ? 'grobe Schätzung' : `geschätzt aus ${race.basedOn} Rennen`,
+    race.race.route ? `${race.race.laps} ${race.race.laps === 1 ? t('Runde') : t('Runden')}` : null,
+    race.rough ? t('grobe Schätzung') : t`geschätzt aus ${race.basedOn} Rennen`,
   ]
     .filter(Boolean)
     .join(' · ')
+
+/** The suggested version is what the athlete sees first — unless they said they have more time. */
+const preferredTier = (session: PlannedSession): SessionTier =>
+  session.variants.some((variant) => variant.tier === 'extra') ? 'extra' : session.suggestedTier
 
 export const SessionCard = ({
   session,
@@ -46,11 +60,15 @@ export const SessionCard = ({
   scheduledMinutes,
   destinations,
   intent,
+  minutesToday,
+  coreAt,
+  titled = true,
+  onTier,
   onPlanChanged,
 }: Props) => {
   const [push, setPush] = useState<PushState>({ status: 'idle' })
   const [sent, setSent] = useState<readonly number[]>([])
-  const [tier, setTier] = useState<SessionTier>(session.suggestedTier)
+  const [tier, setTier] = useState<SessionTier>(preferredTier(session))
 
   const variants = session.variants
   const active = variants.find((variant) => variant.tier === tier) ?? variants[variants.length - 1]
@@ -63,17 +81,18 @@ export const SessionCard = ({
 
   const choose = (next: SessionTier) => {
     setTier(next)
+    onTier?.(next)
     setPush({ status: 'idle' })
   }
 
   const onPush = async () => {
     setPush({ status: 'busy' })
     try {
-      await pushWorkout(date, session.template.id, tier, intent)
+      await pushWorkout(date, session.template.id, tier, intent, minutesToday, coreAt)
       setSent((previous) => [...previous, minutes])
       setPush({ status: 'idle' })
     } catch (error) {
-      setPush({ status: 'error', message: error instanceof Error ? error.message : 'Fehler' })
+      setPush({ status: 'error', message: error instanceof Error ? error.message : t('Fehler') })
     }
   }
 
@@ -97,24 +116,23 @@ export const SessionCard = ({
       className={`session ${recommended ? 'session--recommended' : ''} ${done ? 'session--done' : ''}`}
     >
       <div className="session__head">
-        <span className={`badge badge--${session.sport.toLowerCase()}`}>
-          {SPORT_LABELS[session.sport]}
-        </span>
-        {recommended && <span className="badge badge--pick">Empfehlung</span>}
-        {done && <span className="badge badge--done">✓ Erledigt</span>}
+        {/* Without a title the day's pick tile above already shows sport and star. */}
+        {titled && <SportIcon sport={session.sport} />}
+        {titled && recommended && <span className="badge badge--pick">{t('★ empfohlen')}</span>}
+        {done && <span className="badge badge--done">{t('✓ Erledigt')}</span>}
         <span className="session__meta">
-          <Term term="tss">{active?.load ?? session.template.load} TSS</Term>
+          <Term term="tss">{active?.load ?? session.template.load}{t(' TSS')}</Term>
         </span>
       </div>
 
-      <h3>{active?.name ?? session.template.name}</h3>
+      {titled && <h3>{active?.name ?? session.template.name}</h3>}
       {/* The pick says why in one line; an alternative keeps it with the rest of the why. */}
       {recommended && <p className="session__reason">{session.reason}</p>}
       {session.race && <p className="session__race readout">{raceFacts(session.race)}</p>}
-      {session.racePlan && <RaceTarget details={session.racePlan} onChanged={onPlanChanged} />}
+      {session.racePlan && onPlanChanged && <RaceTarget details={session.racePlan} onChanged={onPlanChanged} />}
 
       {variants.length > 1 ? (
-        <div className="variants" role="group" aria-label="Dauer wählen">
+        <div className="variants" role="group" aria-label={t('Dauer wählen')}>
           {variants.map((variant) => (
             <button
               key={variant.tier}
@@ -125,7 +143,7 @@ export const SessionCard = ({
               aria-pressed={variant.tier === tier}
               onClick={() => choose(variant.tier)}
             >
-              {variant.minutes} min{' '}
+              {variant.minutes}{t(' min')}{' '}
               <span>
                 {TIER_LABELS[variant.tier]}
                 {onCalendar(variant.minutes) && ' ✓'}
@@ -133,11 +151,11 @@ export const SessionCard = ({
             </button>
           ))}
         </div>
-      ) : (
+      ) : titled ? (
         <p className="session__duration readout">
-          {active?.minutes ?? session.template.minutes} min
+          {active?.minutes ?? session.template.minutes}{t(' min')}
         </p>
-      )}
+      ) : null}
 
       {profile.length > 0 && <WorkoutProfile profile={profile} minutes={minutes} />}
 
@@ -146,7 +164,7 @@ export const SessionCard = ({
           stand in for it, the table is the only reading and stays open. */}
       {profile.length > 0 ? (
         <details className="disclose session__steps">
-          <summary>Schritte im Detail</summary>
+          <summary>{t('Schritte im Detail')}</summary>
           {stepList}
         </details>
       ) : (
@@ -155,31 +173,35 @@ export const SessionCard = ({
 
       {/* The one sentence why stays above; the coaching prose is a tap away. */}
       <details className="disclose session__why">
-        <summary>Warum diese Einheit</summary>
+        <summary>{t('Warum diese Einheit')}</summary>
         {!recommended && <p className="session__note">{session.reason}</p>}
+        {active?.added && active.added.length > 0 && (
+          <p className="session__note">
+            {active.added.join(' · ')}{t('. Intervalle und Zielwerte bleiben unverändert — die zusätzliche Zeit ist lockere Grundlage, kein zweiter Reiz.')}
+          </p>
+        )}
         {trimmed && (
           <p className="session__note">
-            {active?.cuts.join(' · ')}. Intervalllänge und Zielwerte bleiben unverändert — nur das
-            Volumen sinkt. Fehlen dabei Intervalle, zählt sie nicht für die nächste Stufe.
+            {active?.cuts.join(' · ')}{t('. Intervalllänge und Zielwerte bleiben unverändert — nur das Volumen sinkt. Fehlen dabei Intervalle, zählt sie nicht für die nächste Stufe.')}
           </p>
         )}
         <p className="session__note">{session.template.coachNote}</p>
       </details>
 
       {done || session.race ? null : onCalendar(minutes) ? (
-        <p className="session__sent readout">✓ Diese Fassung ist im Kalender</p>
+        <p className="session__sent readout">{t('✓ Diese Fassung ist im Kalender')}</p>
       ) : (
-        <button type="button" onClick={onPush} disabled={push.status === 'busy'}>
+        <button type="button" className="session__push" onClick={onPush} disabled={push.status === 'busy'}>
           {push.status === 'busy'
-            ? 'Sende…'
+            ? t('Sende…')
             : destinations.length > 0
-              ? `→ Kalender + ${destinations.join(', ')}`
-              : '→ Kalender'}
+              ? t`→ Kalender + ${destinations.join(', ')}`
+              : t('→ Kalender')}
         </button>
       )}
       {push.status === 'error' && <p className="error" role="alert">{push.message}</p>}
       <p className="sr-only" role="status">
-        {push.status === 'busy' ? 'Wird an den Kalender gesendet…' : sent.includes(minutes) ? 'Diese Fassung ist jetzt im Kalender.' : ''}
+        {push.status === 'busy' ? t('Wird an den Kalender gesendet…') : sent.includes(minutes) ? t('Diese Fassung ist jetzt im Kalender.') : ''}
       </p>
     </article>
   )

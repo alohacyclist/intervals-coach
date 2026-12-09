@@ -76,7 +76,7 @@ describe('planner on demo data', () => {
     expect(recommended.template.stimulus).toBe('THRESHOLD')
   })
 
-  it('shows weeks of history with a recovery week, levels and a reference session', async () => {
+  it('shows weeks of history with a recovery week and levels', async () => {
     const { get } = routesOn('2026-10-21')
     const progress = await get('/api/progress')
     const loads = progress['weeks'].map((week: { load: number }) => week.load)
@@ -84,7 +84,6 @@ describe('planner on demo data', () => {
     const recent = loads.slice(-6, -1)
     expect(Math.min(...recent)).toBeLessThan(Math.max(...recent) * 0.75)
     expect(progress['levels'].length).toBeGreaterThan(0)
-    expect(progress['benchmark'].due).toBe(false)
   })
 
   it('compares a session with its plan and finds the faulty heart recording, without offering to write it', async () => {
@@ -112,6 +111,57 @@ describe('planner on demo data', () => {
     expect(response.status).toBe(403)
     expect(((await response.json()) as { error: string }).error).toMatch(/Demo mit Beispieldaten/)
     expect(network).not.toHaveBeenCalled()
+  })
+
+  it('lengthens today on a day with more time, and only today', async () => {
+    // One day after the other: the clock is faked per day, so the days must not run at once.
+    // A plateau may lengthen a later day on its own; the wish must not add to that.
+    const lengthened = (day: Record<string, any>): readonly string[] =>
+      day['options']
+        .filter((option: Record<string, any>) => option['variants'].some((variant: Record<string, any>) => variant['tier'] === 'extra'))
+        .map((option: Record<string, any>) => option['template'].id)
+    const stretchedOn: boolean[] = []
+    for (const date of WEEK) {
+      const { get } = routesOn(date)
+      const usual = await get('/api/plan')
+      const wished = await get('/api/plan?minutes=180')
+      for (const [index, day] of wished['days'].entries()) {
+        if (index === 0) continue
+        for (const id of lengthened(day)) expect(lengthened(usual['days'][index]), `${date}, day ${index}`).toContain(id)
+      }
+      stretchedOn.push(lengthened(wished['days'][0]).length > lengthened(usual['days'][0]).length)
+    }
+    expect(stretchedOn.some(Boolean)).toBe(true)
+  })
+
+  it('ignores a time wish that is no number of minutes', async () => {
+    const { get } = routesOn('2026-10-21')
+    const usual = await get('/api/plan')
+    const odd = await get('/api/plan?minutes=lang')
+    expect(odd['days']).toEqual(usual['days'])
+  })
+
+  it('takes a way out for a goal and keeps the plan in step with it', async () => {
+    const { app, data, get } = routesOn('2026-10-21')
+    const goal = data.config.goals.find((entry) => entry.kind === 'ftp')!
+    const response = await app.request('/api/goal-adjust', {
+      method: 'POST',
+      body: JSON.stringify({ goalId: goal.id, targetValue: goal.targetValue - 10, targetDate: '2027-03-01' }),
+    })
+    expect(response.status).toBe(200)
+    const config = await get('/api/config')
+    const saved = config['goals'].find((entry: { id: string }) => entry.id === goal.id)
+    expect(saved).toMatchObject({ targetValue: goal.targetValue - 10, targetDate: '2027-03-01' })
+    expect(saved.label).toBe(goal.label.replace(String(goal.targetValue), String(goal.targetValue - 10)))
+  })
+
+  it('refuses a date in the past for a goal', async () => {
+    const { app, data } = routesOn('2026-10-21')
+    const response = await app.request('/api/goal-adjust', {
+      method: 'POST',
+      body: JSON.stringify({ goalId: data.config.goals[0]!.id, targetDate: '2026-01-01' }),
+    })
+    expect(response.status).toBe(400)
   })
 
   it('keeps a declared break in the plan, as the real app does', async () => {

@@ -1,5 +1,6 @@
 import type { AthleteProfile, CoachConfig, Forecast, ForecastOption, Goal, GoalKind, SeasonWeek } from '../coach/types.ts'
 import { addDays, formatClock } from '../coach/dates.ts'
+import { perLang, t } from '../coach/lang.ts'
 import { forecastGoals, outcomeMeasurements } from '../coach/forecast.ts'
 import type { PlanningPrefill, TimeAnswers } from '../coach/planning.ts'
 import { recentHours, timeBudgetFrom } from '../coach/planning.ts'
@@ -49,11 +50,11 @@ export type Assessment = {
   readonly firstTest: boolean
 }
 
-const GOAL_CHOICES: readonly { readonly value: GoalChoice; readonly label: string }[] = [
-  { value: 'none', label: 'Kein konkretes Ziel – fit bleiben' },
-  { value: 'raceTime', label: 'Wettkampf – eine Zielzeit' },
-  { value: 'ftp', label: 'FTP steigern' },
-]
+const GOAL_CHOICES: readonly { readonly value: GoalChoice; readonly label: string }[] = perLang(() => [
+  { value: 'none', label: t('Kein konkretes Ziel – fit bleiben') },
+  { value: 'raceTime', label: t('Wettkampf – eine Zielzeit') },
+  { value: 'ftp', label: t('FTP steigern') },
+])
 
 const MAX_HOURS = 40
 const SHORTEST_MINUTES = 20
@@ -142,11 +143,11 @@ export const timeErrors = (time: TimeDraft): TimeErrors => {
   const longest = numberOf(time.longest)
   const sessions = numberOf(time.sessions)
   return {
-    ...(hours > 0 && hours <= MAX_HOURS ? {} : { hours: 'Stunden pro Woche, z. B. 4,5' }),
-    ...(longest >= SHORTEST_MINUTES ? {} : { longest: `Mindestens ${SHORTEST_MINUTES} Minuten` }),
+    ...(hours > 0 && hours <= MAX_HOURS ? {} : { hours: t('Stunden pro Woche, z. B. 4,5') }),
+    ...(longest >= SHORTEST_MINUTES ? {} : { longest: t`Mindestens ${SHORTEST_MINUTES} Minuten` }),
     ...(Number.isInteger(sessions) && sessions >= 1 && sessions <= MAX_SESSIONS
       ? {}
-      : { sessions: `Eine Zahl von 1 bis ${MAX_SESSIONS}` }),
+      : { sessions: t`Eine Zahl von 1 bis ${MAX_SESSIONS}` }),
   }
 }
 

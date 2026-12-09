@@ -2,7 +2,8 @@ import type { CoachConfig, Intent, DayType, Sport, TrainingState } from './types
 import { diffDays, startOfWeek } from './dates.ts'
 import { breakLimit } from './breaks.ts'
 import type { Simulation } from './simulation.ts'
-import { minDaysSinceHard, blockingHardLoad } from './simulation.ts'
+import { minDaysSinceHard, blockingHardLoad, legsNote, legsRecovering } from './simulation.ts'
+import { t } from './lang.ts'
 
 /** Minimum days between two hard sessions, regardless of sport. */
 export const HARD_SPACING_DAYS = 2
@@ -16,7 +17,8 @@ const FULL_HARD_LOAD = 48
 
 /** Beyond this, rest stops being recovery and starts being detraining. */
 const MAX_CONSECUTIVE_REST = 2
-
+/** CTL gained per week past which the plan warns, and stops adding length on top. */
+export const FAST_RAMP = 6
 export type DayDecision = {
   readonly dayType: DayType
   readonly reason: string
@@ -58,7 +60,7 @@ export const effectiveWeeklyMin = (config: CoachConfig, state: TrainingState): n
 /** Past what the athlete signed up for, but supported by how they have recovered. */
 const beyondPlan = (dayType: DayType, reason: string): DayDecision => ({
   dayType,
-  reason: `${reason} Freiwillig, nicht eingeplant.`,
+  reason: t`${reason} Freiwillig, nicht eingeplant.`,
   optional: true,
 })
 
@@ -89,14 +91,14 @@ export const applyWeeklyCapacity = (
   if (!restedEnough || state.readiness.score === 'red') {
     return plan(
       'REST',
-      `Wochenpensum erfüllt (${Math.min(simulation.sessionsThisWeek, max)} von ${max}) — heute ist Pause eingeplant`,
+      t`Wochenpensum erfüllt (${Math.min(simulation.sessionsThisWeek, max)} von ${max}) — heute ist Pause eingeplant`,
     )
   }
 
   return {
     ...decision,
     optional: true,
-    reason: `${simulation.consecutiveRest} Ruhetage in Folge, Wochenpensum bereits erfüllt — freiwillig, nicht eingeplant. ${decision.reason}`,
+    reason: t`${simulation.consecutiveRest} Ruhetage in Folge, Wochenpensum bereits erfüllt — freiwillig, nicht eingeplant. ${decision.reason}`,
   }
 }
 
@@ -127,20 +129,24 @@ export const applyIntent = (
   if (onBreak && intent === 'hard') {
     return {
       ...decision,
-      reason: `${decision.reason} Solange die Pause eingetragen ist, gibt es keine harte Einheit — beende sie oben, wenn du wieder fit bist.`,
+      reason: t`${decision.reason} Solange die Pause eingetragen ist, gibt es keine harte Einheit — beende sie oben, wenn du wieder fit bist.`,
     }
   }
 
   const spacing = minDaysSinceHard(simulation, sports)
   const warning =
-    intent === 'hard' && spacing < HARD_SPACING_DAYS
-      ? ` Achtung: erst ${spacing === 0 ? 'heute' : `vor ${spacing} Tag${spacing === 1 ? '' : 'en'}`} eine harte Einheit — zwei harte Tage hintereinander kosten mehr, als sie bringen.`
-      : ''
+    intent !== 'hard'
+      ? ''
+      : spacing < HARD_SPACING_DAYS
+        ? t` Achtung: erst ${spacing === 0 ? t('heute') : (spacing === 1 ? t('vor 1 Tag') : t`vor ${spacing} Tagen`)} eine harte Einheit — zwei harte Tage hintereinander kosten mehr, als sie bringen.`
+        : sports.every((sport) => legsRecovering(simulation, sport))
+          ? t` Achtung: ${legsNote(simulation)}.`
+          : ''
 
   return {
     dayType: wanted,
     optional: true,
-    reason: `Von dir gewählt: ${intent === 'hard' ? 'harte Einheit' : intent === 'easy' ? 'lockere Einheit' : 'Pause'}. Der Plan hätte vorgesehen: ${decision.reason}${warning}`,
+    reason: t`Von dir gewählt: ${intent === 'hard' ? t('harte Einheit') : intent === 'easy' ? t('lockere Einheit') : t('Pause')}. Der Plan hätte vorgesehen: ${decision.reason}${warning}`,
   }
 }
 
@@ -156,7 +162,6 @@ export const decideDay = (
   date: string,
   sports: readonly Sport[],
 ): DayDecision => {
-  const { max } = config.profile.weeklySessions
   const min = effectiveWeeklyMin(config, state)
   const readinessRed = state.readiness.score === 'red'
   const planned = simulation.sessionsThisWeek
@@ -170,11 +175,11 @@ export const decideDay = (
 
   if (readinessRed && dayIndex === 0) {
     return simulation.fitness.tsb < -25
-      ? plan('REST', 'Erholungssignale und tiefe Form — heute gar nichts')
-      : plan('RECOVERY', 'Erholungssignale sprechen gegen Belastung')
+      ? plan('REST', t('Erholungssignale und tiefe Form — heute gar nichts'))
+      : plan('RECOVERY', t('Erholungssignale sprechen gegen Belastung'))
   }
   if (simulation.fitness.tsb < -30) {
-    return plan('RECOVERY', 'Form deutlich im Minus — nur Regeneration')
+    return plan('RECOVERY', t('Form deutlich im Minus — nur Regeneration'))
   }
   if (minDaysSinceHard(simulation, sports) < HARD_SPACING_DAYS) {
     const blocking = blockingHardLoad(simulation, sports)
@@ -183,7 +188,7 @@ export const decideDay = (
     if (blocking > 0 && blocking < FULL_HARD_LOAD) {
       return plan(
         'EASY',
-        `Die letzte harte Einheit war kurz (Load ${blocking}) — locker statt Pause`,
+        t`Die letzte harte Einheit war kurz (Load ${blocking}) — locker statt Pause`,
       )
     }
     // A hard day is followed by rest. The weekly minimum is reached by spreading
@@ -195,14 +200,20 @@ export const decideDay = (
       return plan(
         'REST',
         planned >= min
-          ? 'Mindestpensum erfüllt und keine 48h seit der letzten harten Einheit'
-          : `Pause nach harter Einheit — für die fehlende${needed === 1 ? '' : 'n'} ${needed} Einheit${needed === 1 ? '' : 'en'} bleiben noch ${room - 1} Tage`,
+          ? t('Mindestpensum erfüllt und keine 48h seit der letzten harten Einheit')
+          : needed === 1
+            ? t`Pause nach harter Einheit — für die fehlende 1 Einheit bleiben noch ${room - 1} Tage`
+            : t`Pause nach harter Einheit — für die fehlenden ${needed} Einheiten bleiben noch ${room - 1} Tage`,
       )
     }
-    return plan('EASY', 'Keine 48h seit der letzten harten Einheit, aber die Woche läuft aus — locker statt Pause')
+    return plan('EASY', t('Keine 48h seit der letzten harten Einheit, aber die Woche läuft aus — locker statt Pause'))
+  }
+  // Only a runner gets here: anyone with a second sport takes the quality day there.
+  if (sports.every((sport) => legsRecovering(simulation, sport))) {
+    return plan('EASY', t`${legsNote(simulation)} — heute locker`)
   }
   if (simulation.hardThisWeek >= budget) {
-    const spent = `Wochenbudget harter Einheiten erreicht (${simulation.hardThisWeek}/${budget})`
+    const spent = t`Wochenbudget harter Einheiten erreicht (${simulation.hardThisWeek}/${budget})`
     // The budget is a weekly count and knows nothing about recovery. Once the
     // athlete has plainly recovered, another quality session is defensible and
     // should be offered rather than waited out until the calendar rolls over.
@@ -213,13 +224,13 @@ export const decideDay = (
     return restedOut && fresh
       ? beyondPlan(
           'KEY',
-          `${spent}, aber nach ${simulation.consecutiveRest} Ruhetagen und mit Form ${simulation.fitness.tsb} ist eine weitere Qualitätseinheit vertretbar.`,
+          t`${spent}, aber nach ${simulation.consecutiveRest} Ruhetagen und mit Form ${simulation.fitness.tsb} ist eine weitere Qualitätseinheit vertretbar.`,
         )
       : plan('EASY', spent)
   }
-  if (simulation.fitness.tsb < -18) return backOff('Hohe Ermüdung — locker halten')
+  if (simulation.fitness.tsb < -18) return backOff(t('Hohe Ermüdung — locker halten'))
   if (readinessRed || (state.readiness.score === 'amber' && dayIndex === 0)) {
-    return backOff('Erholungswerte unter deiner Baseline')
+    return backOff(t('Erholungswerte unter deiner Baseline'))
   }
-  return plan('KEY', 'Erholt und im Wochenbudget — heute darf es wehtun')
+  return plan('KEY', t('Erholt und im Wochenbudget — heute darf es wehtun'))
 }

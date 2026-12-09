@@ -12,19 +12,20 @@
     "dev:web": "vite",
     "build": "tsc --noEmit && vite build",
     "start": "NODE_ENV=production tsx server/index.ts",
+    "lint": "biome lint --error-on-warnings",
     "test": "vitest run",
     "test:watch": "vitest",
     "coverage": "vitest run --coverage",
-    "deploy": "npm run build && wrangler deploy",
+    "e2e": "playwright test",
+    "deploy": "vitest run tests/wrangler-config.test.ts && npm run build && wrangler deploy",
     "cf": "npm run build && wrangler dev",
     "cf:demo": "npm run build && wrangler dev --env demo",
-    "deploy:demo": "npm run build && wrangler deploy --env demo",
+    "deploy:demo": "vitest run tests/wrangler-config.test.ts && npm run build && wrangler deploy --env demo",
     "demo:preview": "tsx scripts/demo-preview.ts",
     "demo:server": "tsx scripts/demo-server.ts"
   },
   "dependencies": {
-    "@fontsource/ibm-plex-mono": "^5.3.0",
-    "@fontsource/ibm-plex-sans-condensed": "^5.3.0",
+    "@fontsource/overpass": "^5.3.0",
     "@hono/node-server": "^2.1.1",
     "hono": "^4.13.5",
     "react": "^19.2.8",
@@ -32,6 +33,9 @@
     "zwift-data": "1.50.0"
   },
   "devDependencies": {
+    "@babel/parser": "^8.1.0",
+    "@biomejs/biome": "^2.6.6",
+    "@playwright/test": "^1.63.0",
     "@types/node": "^26.4.0",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.5",
@@ -42,6 +46,6 @@
     "typescript": "^7.0.2",
     "vite": "^8.2.2",
     "vitest": "^4.1.11",
-    "wrangler": "^4.86.0"
+    "wrangler": "^4.160.0"
   }
 }

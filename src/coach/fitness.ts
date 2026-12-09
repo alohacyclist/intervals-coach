@@ -4,6 +4,13 @@ import { addDays, diffDays } from './dates.ts'
 export const CTL_DAYS = 42
 export const ATL_DAYS = 7
 
+/**
+ * Less fitness than this gained over four weeks is a plateau. The plan reads it
+ * backwards (what the last four weeks brought), the progress page forwards (what
+ * the next four will bring at the same load).
+ */
+export const PLATEAU_GAIN = 2
+
 const emptyFitness: Fitness = { ctl: 0, atl: 0, tsb: 0 }
 
 /** Sums daily training load, restricted to `sport` when given. */
@@ -58,12 +65,16 @@ export const computeFitness = (
   }
 }
 
-/** CTL gained over the last 7 days — the ramp rate guardrail. */
-export const rampRate = (activities: readonly Activity[], today: string, historyDays = 180): number => {
+/** CTL gained over the last `days` days; negative when fitness fell. */
+export const ctlGain = (activities: readonly Activity[], today: string, days: number, historyDays = 180): number => {
   const from = addDays(today, -historyDays)
   const ctlSeries = ewmaSeries(dailyLoads(activities, from, today), CTL_DAYS)
-  return round(last(ctlSeries) - nthFromEnd(ctlSeries, 7))
+  return round(last(ctlSeries) - nthFromEnd(ctlSeries, days))
 }
+
+/** CTL gained over the last 7 days — the ramp rate guardrail. */
+export const rampRate = (activities: readonly Activity[], today: string, historyDays = 180): number =>
+  ctlGain(activities, today, 7, historyDays)
 
 /** Applies one extra day of load to an existing fitness snapshot. */
 export const projectFitness = (fitness: Fitness, load: number): Fitness => {
@@ -141,6 +152,18 @@ export const HARD_STIMULI: readonly Stimulus[] = ['VO2', 'THRESHOLD', 'SWEETSPOT
  */
 const MIN_QUALITY_LOAD = 40
 
+/**
+ * Without zones, a load this high is taken as hard whatever the average says:
+ * two hours with intervals in them average out as an easy ride.
+ */
+const UNZONED_HARD_LOAD = 90
+/**
+ * With zones, load alone only decides past every long session this app proposes
+ * (2,5 hours carry 120). Two easy hours are not a hard day — planned they never
+ * were, and ridden they must not become one.
+ */
+export const HARD_ON_LOAD_ALONE = 150
+
 const hasZones = (activity: Activity): boolean => Object.keys(activity.zoneSeconds).length > 0
 
 /**
@@ -153,7 +176,8 @@ const hasZones = (activity: Activity): boolean => Object.keys(activity.zoneSecon
  * there a minimum load has to stand in for evidence.
  */
 export const isHardActivity = (activity: Activity): boolean =>
-  activity.load >= 90 ||
+  activity.load >= HARD_ON_LOAD_ALONE ||
+  (!hasZones(activity) && activity.load >= UNZONED_HARD_LOAD) ||
   (HARD_STIMULI.includes(inferStimulus(activity)) &&
     (hasZones(activity) || activity.load >= MIN_QUALITY_LOAD))
 

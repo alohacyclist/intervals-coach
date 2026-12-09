@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Goal, Replan } from '../../coach/types.ts'
 import { formatClock } from '../../coach/dates.ts'
+import { t } from '../../coach/lang.ts'
 import { parseTime, TIME_FORMAT_HINT } from '../format-input.ts'
 import { TimeField } from './TimeField.tsx'
 
@@ -38,7 +39,7 @@ export const ReplanCard = ({ replan, goal, today, onStart }: Props) => {
   const start = () => {
     const value = goal === undefined ? null : valueOf(goal, text)
     if (value !== null && Number.isNaN(value)) {
-      setError(goal?.kind === 'ftp' ? 'FTP in Watt, z. B. 285' : TIME_FORMAT_HINT)
+      setError(goal?.kind === 'ftp' ? t('FTP in Watt, z. B. 285') : TIME_FORMAT_HINT)
       return
     }
     const date = replan.result?.date ?? goal?.targetDate ?? today
@@ -50,26 +51,26 @@ export const ReplanCard = ({ replan, goal, today, onStart }: Props) => {
   }
 
   return (
-    <section className="replan" aria-label="Neue Planung">
+    <section className="replan" aria-label={t('Neue Planung')}>
       <h2 className="replan__title">
-        {replan.label} · {replan.reason === 'reached' ? 'erreicht' : 'vorbei'}
+        {replan.label} · {replan.reason === 'reached' ? t('erreicht') : t('vorbei')}
       </h2>
       <div className="replan__row">
         {goal?.kind === 'raceTime' && (
-          <TimeField label="Ergebnis (optional)" value={text} onChange={change} error={error} placeholder="38:30" />
+          <TimeField label={t('Ergebnis (optional)')} value={text} onChange={change} error={error} placeholder="38:30" />
         )}
         {goal?.kind === 'ftp' && (
           <label>
-            Ergebnis: FTP in Watt (optional)
+            {t('Ergebnis: FTP in Watt (optional)')}
             <input type="text" inputMode="numeric" value={text} onChange={(event) => change(event.target.value)} />
             {error !== null && <small className="error">{error}</small>}
           </label>
         )}
         <button type="button" className="cta cta--button" onClick={start}>
-          Neue Planung
+          {t('Neue Planung')}
         </button>
       </div>
-      {replan.result !== null && <p className="hint">Ergebnis aus deinen Daten erkannt. Du kannst es ändern.</p>}
+      {replan.result !== null && <p className="hint">{t('Ergebnis aus deinen Daten erkannt. Du kannst es ändern.')}</p>}
     </section>
   )
 }

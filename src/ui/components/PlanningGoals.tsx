@@ -1,4 +1,5 @@
 import type { AthleteProfile } from '../../coach/types.ts'
+import { t } from '../../coach/lang.ts'
 import { goalErrors } from '../goal-draft.ts'
 import type { GoalDraft } from '../goal-draft.ts'
 import type { GoalChoice, GoalSlot, PlanningDraft, SlotKey } from '../planning.ts'
@@ -46,8 +47,7 @@ const SlotFields = ({ slotKey, legend, slot, active, onSlot, onRemove, profile, 
       </div>
       {active === null ? (
         <p className="hint">
-          Der Plan wechselt Grundlage und Aufbau in Vier-Wochen-Blöcken und setzt ab und zu eine
-          Standortbestimmung. Ein Ziel kannst du jederzeit in den Einstellungen anlegen.
+          {t('Der Plan wechselt Grundlage und Aufbau in Vier-Wochen-Blöcken und setzt ab und zu eine Standortbestimmung. Ein Ziel kannst du jederzeit in den Einstellungen anlegen.')}
         </p>
       ) : (
         <GoalEditor
@@ -60,7 +60,7 @@ const SlotFields = ({ slotKey, legend, slot, active, onSlot, onRemove, profile, 
       )}
       {onRemove && (
         <button type="button" className="planning__link" onClick={onRemove}>
-          Zweites Ziel entfernen
+          {t('Zweites Ziel entfernen')}
         </button>
       )}
     </fieldset>
@@ -69,8 +69,8 @@ const SlotFields = ({ slotKey, legend, slot, active, onSlot, onRemove, profile, 
 
 const PrimaryChoice = ({ draft, onChange }: Pick<Props, 'draft' | 'onChange'>) => (
   <fieldset>
-    <legend>Was ist wichtiger</legend>
-    <div className="choices" role="radiogroup" aria-label="Was ist wichtiger">
+    <legend>{t('Was ist wichtiger')}</legend>
+    <div className="choices" role="radiogroup" aria-label={t('Was ist wichtiger')}>
       {(['first', 'second'] as const).map((key) => (
         <label key={key} className="sports__toggle">
           <input
@@ -79,11 +79,11 @@ const PrimaryChoice = ({ draft, onChange }: Pick<Props, 'draft' | 'onChange'>) =
             checked={draft.primary === key}
             onChange={() => onChange({ ...draft, primary: key })}
           />
-          {key === 'first' ? 'Erstes Ziel' : 'Zweites Ziel'}
+          {key === 'first' ? t('Erstes Ziel') : t('Zweites Ziel')}
         </label>
       ))}
     </div>
-    <p className="hint">Das wichtigere Ziel steuert Aufbau und harte Tage. Das andere läuft mit.</p>
+    <p className="hint">{t('Das wichtigere Ziel steuert Aufbau und harte Tage. Das andere läuft mit.')}</p>
   </fieldset>
 )
 
@@ -95,7 +95,7 @@ export const PlanningGoals = ({ draft, onChange, profile, today, showMissing, ta
       <SlotFields
         {...shared}
         slotKey="first"
-        legend={draft.second === null ? 'Was willst du erreichen' : 'Erstes Ziel'}
+        legend={draft.second === null ? t('Was willst du erreichen') : t('Erstes Ziel')}
         slot={draft.first}
         active={active.first}
         onSlot={(first) => onChange({ ...draft, first })}
@@ -104,7 +104,7 @@ export const PlanningGoals = ({ draft, onChange, profile, today, showMissing, ta
         <SlotFields
           {...shared}
           slotKey="second"
-          legend="Zweites Ziel"
+          legend={t('Zweites Ziel')}
           slot={draft.second}
           active={active.second}
           onSlot={(second) => onChange({ ...draft, second })}
@@ -113,7 +113,7 @@ export const PlanningGoals = ({ draft, onChange, profile, today, showMissing, ta
       )}
       {draft.second === null && active.first !== null && (
         <button type="button" className="planning__link" onClick={() => onChange(withSecondGoal(draft, taken))}>
-          Zweites Ziel dazu
+          {t('Zweites Ziel dazu')}
         </button>
       )}
       {active.first !== null && active.second !== null && <PrimaryChoice draft={draft} onChange={onChange} />}

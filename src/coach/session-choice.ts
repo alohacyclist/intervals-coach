@@ -15,12 +15,13 @@ import { STIMULUS_LABELS } from './types.ts'
 import { formNote } from './wording.ts'
 import { PHASE_LABELS, goalForSport, primaryGoal } from './phase.ts'
 import { breakLimit, returnWindow } from './breaks.ts'
-import { intensityClass, isPreferredSport, templatesFor } from './library.ts'
-import { ladderTest } from './progression.ts'
-import { STALE_STIMULUS_DAYS, stimulusAge } from './simulation.ts'
+import { intensityClass, isPreferredSport, namesOf, templatesFor } from './library.ts'
+import { chosenLevel, ladderTest } from './progression.ts'
+import { STALE_STIMULUS_DAYS, legsRecovering, stimulusAge } from './simulation.ts'
 import type { Simulation } from './simulation.ts'
 import type { DayDecision } from './day-decision.ts'
-import { effectiveWeeklyMin } from './day-decision.ts'
+import { FAST_RAMP, effectiveWeeklyMin } from './day-decision.ts'
+import { locale, t } from './lang.ts'
 
 /** A gap this long means the body has detrained; VO2max is the wrong way back in. */
 const LAYOFF_DAYS = 10
@@ -60,14 +61,15 @@ const looksLikeRepeat = (
   template: WorkoutTemplate,
   recent: readonly RecentWorkout[],
 ): boolean => {
-  const wanted = signature(template.name)
+  // An activity keeps the name of the language its session was sent in.
+  const wanted = namesOf(template.id).map(signature)
   return recent
     // Only within one sport: "Schwelle kompakt" means a different session on a
     // bike than in running shoes, and the words alone cannot tell them apart.
     .filter((workout) => workout.sport === template.sport)
     .some((workout) => {
       const seen = new Set(signature(workout.name))
-      return wanted.filter((term) => seen.has(term)).length >= 2
+      return wanted.some((terms) => terms.filter((term) => seen.has(term)).length >= 2)
     })
 }
 
@@ -137,6 +139,28 @@ const withinLevel = (
 ): boolean =>
   template.family === undefined || (template.level ?? 1) <= (ceilings[template.family] ?? 1)
 
+/**
+ * A lower rung is the short version for a day too tight for the one earned —
+ * not a variation to rotate in. Offered beside the higher rung that fits, it won
+ * whenever that one had been done in the last days, and an athlete who earned
+ * the 5x1km kept getting the 3x1km. Below a rung that fits the phase and the
+ * time, it goes; a repeat of that rung leaves room for another stimulus instead.
+ */
+const belowReachableRung = (
+  template: WorkoutTemplate,
+  allowed: readonly WorkoutTemplate[],
+  phase: Phase,
+  budgetMinutes: number,
+): boolean =>
+  template.family !== undefined &&
+  allowed.some(
+    (higher) =>
+      higher.family === template.family &&
+      (higher.level ?? 1) > (template.level ?? 1) &&
+      higher.phases.includes(phase) &&
+      higher.minutes <= budgetMinutes,
+  )
+
 export const candidatesFor = (
   sport: Sport,
   dayType: DayType,
@@ -147,12 +171,13 @@ export const candidatesFor = (
   goalKind: GoalKind | undefined,
   easyOnly: boolean,
 ): readonly WorkoutTemplate[] => {
-  const available = templatesFor(sport)
+  const allowed = templatesFor(sport)
     // Benchmarks are scheduled deliberately, never offered as ordinary work; nor is anything made for a race.
     .filter((template) => template.benchmark !== true && template.occasion === undefined)
     // Race pace belongs to whoever is racing; a watt goal has no use for it.
     .filter((template) => template.goalKind === undefined || template.goalKind === goalKind)
     .filter((template) => withinLevel(template, ceilings))
+  const available = allowed.filter((template) => !belowReachableRung(template, allowed, phase, budgetMinutes))
 
   const byClass = (classes: readonly IntensityClass[]) =>
     available.filter((template) => classes.includes(intensityClass(template.stimulus)))
@@ -193,6 +218,7 @@ const levelNote = (
   template: WorkoutTemplate,
   ceilings: Readonly<Record<string, number>>,
   budgetMinutes: number,
+  choices: Readonly<Record<string, number>> | undefined,
 ): string => {
   const { family } = template
   if (family === undefined) return ''
@@ -202,13 +228,14 @@ const levelNote = (
     .map((candidate) => candidate.level ?? 1)
   const ceiling = ceilings[family] ?? 1
   const offered = Math.max(own, ...fitting.filter((level) => level <= ceiling))
-  if (own < offered) return ` · Stufe ${own} von ${offered} verfügbar`
+  if (own < offered) return t` · Stufe ${own} von ${offered} verfügbar — Stufe ${offered} passt heute nicht in Zeit oder Phase`
+  if (chosenLevel(family, choices) !== null) return t` · Stufe ${own}, selbst gewählt`
   if (fitting.includes(own + 1)) {
-    return ` · Stufe ${own} — Stufe ${own + 1} kommt, sobald jedes Intervall voll und mindestens im Zielbereich gefahren ist`
+    return t` · Stufe ${own} — Stufe ${own + 1} kommt, sobald jedes Intervall voll und mindestens im Zielbereich gefahren ist`
   }
   return ladderTest(family) === undefined
-    ? ` · Stufe ${own}`
-    : ` · Stufe ${own} — hältst du sie zweimal, kommt der nächste Test früher`
+    ? t` · Stufe ${own}`
+    : t` · Stufe ${own} — hältst du sie zweimal, kommt der nächste Test früher`
 }
 
 export const reasonFor = (
@@ -218,15 +245,16 @@ export const reasonFor = (
   simulation: Simulation,
   ceilings: Readonly<Record<string, number>>,
   budgetMinutes: number,
+  choices?: Readonly<Record<string, number>>,
 ): string => {
   const age = stimulusAge(simulation, template.sport, template.stimulus)
   const ageText =
     age >= STALE_STIMULUS_DAYS
-      ? 'dieser Reiz fehlt seit über vier Wochen'
-      : `${STIMULUS_LABELS[template.stimulus]} zuletzt vor ${age} Tagen`
-  if (dayType === 'KEY') return `${PHASE_LABELS[phase]}, Qualitätstag — ${ageText}${levelNote(template, ceilings, budgetMinutes)}`
-  if (dayType === 'EASY') return `Lockerer Tag zwischen zwei harten Einheiten (${PHASE_LABELS[phase]})`
-  return `Regeneration hat Vorrang (${PHASE_LABELS[phase]})`
+      ? t('dieser Reiz fehlt seit über vier Wochen')
+      : t`${STIMULUS_LABELS[template.stimulus]} zuletzt vor ${age} Tagen`
+  if (dayType === 'KEY') return t`${PHASE_LABELS[phase]}, Qualitätstag — ${ageText}${levelNote(template, ceilings, budgetMinutes, choices)}`
+  if (dayType === 'EASY') return t`Lockerer Tag zwischen zwei harten Einheiten (${PHASE_LABELS[phase]})`
+  return t`Regeneration hat Vorrang (${PHASE_LABELS[phase]})`
 }
 
 /** What the week still has room for when a day is handed to a sport. */
@@ -286,11 +314,15 @@ export const chooseRecommended = (
   const open = fitting.length > 0 ? fitting : mostRested
 
   if (dayType === 'KEY') {
-    if (steering) return hardSport(steering, open, simulation, config, date, room.hardBudget)
+    // Legs still carrying a hard run hand the quality to another sport, unless
+    // there is none — then the athlete asked for it.
+    const ready = open.filter((sport) => !legsRecovering(simulation, sport))
+    const candidates = ready.length > 0 ? ready : open
+    if (steering) return hardSport(steering, candidates, simulation, config, date, room.hardBudget)
     // Without a goal no sport leads: one with no quality work this week comes
     // first; among several, the one that has waited longest.
-    const first = open.includes(fallback) ? fallback : (open[0] ?? fallback)
-    const neglected = open.filter((sport) => simulation.hardThisWeekBySport[sport] === 0)
+    const first = candidates.includes(fallback) ? fallback : (candidates[0] ?? fallback)
+    const neglected = candidates.filter((sport) => simulation.hardThisWeekBySport[sport] === 0)
     if (neglected.length > 0 && !neglected.includes(first)) return neglected[0] ?? first
     return first
   }
@@ -309,13 +341,13 @@ export const notesFor = (
   date: string,
 ): readonly string[] => {
   const notes: string[] = [decision.reason]
-  if (dayIndex === 0 && state.readiness.reasons[0] !== 'Keine Warnsignale') {
+  if (dayIndex === 0 && state.readiness.reasons[0] !== t('Keine Warnsignale')) {
     notes.push(...state.readiness.reasons)
   }
   notes.push(formNote(simulation.fitness))
   if (state.daysSinceAnySession >= LAYOFF_DAYS && state.daysSinceAnySession < 99) {
     notes.push(
-      `${state.daysSinceAnySession} Tage ohne Training — Wiedereinstieg über die Schwelle, VO₂max erst danach`,
+      t`${state.daysSinceAnySession} Tage ohne Training — Wiedereinstieg über die Schwelle, VO₂max erst danach`,
     )
   }
   const coming = returnWindow(config.breaks, date)
@@ -325,13 +357,13 @@ export const notesFor = (
   const min = effectiveWeeklyMin(config, state)
   // A break is not a shortfall, so the weekly count stays quiet during and just after one.
   if (simulation.sessionsThisWeek < min && !breakLimit(config.breaks, date) && !coming) {
-    notes.push(`Diese Woche ${simulation.sessionsThisWeek} von mindestens ${min} Einheiten`)
+    notes.push(t`Diese Woche ${simulation.sessionsThisWeek} von mindestens ${min} Einheiten`)
   }
   if (min < promised) {
     notes.push(
-      `Vorgenommen ${promised} Einheiten/Woche, zuletzt ${state.sessionsPerWeekRecent.toLocaleString('de-DE')} — geplant wird mit ${min}`,
+      t`Vorgenommen ${promised} Einheiten/Woche, zuletzt ${state.sessionsPerWeekRecent.toLocaleString(locale())} — geplant wird mit ${min}`,
     )
   }
-  if (state.rampRate > 6) notes.push(`Fitness steigt schnell (+${state.rampRate}/Woche) — Verletzungsrisiko beachten`)
+  if (state.rampRate > FAST_RAMP) notes.push(t`Fitness steigt schnell (+${state.rampRate}/Woche) — Verletzungsrisiko beachten`)
   return notes
 }

@@ -1,25 +1,26 @@
-import type { Equipment } from './types-state.ts'
+import type { Equipment, StoredRideEstimate } from './types-state.ts'
 import type { WorkoutDestination } from './types-plan.ts'
 
+import { perLang, t } from './lang.ts'
 export type Sport = 'Ride' | 'Run' | 'Swim'
 
 export const ALL_SPORTS: readonly Sport[] = ['Ride', 'Run', 'Swim'] as const
 
-export const SPORT_LABELS: Readonly<Record<Sport, string>> = {
-  Ride: 'Rad',
-  Run: 'Laufen',
-  Swim: 'Schwimmen',
-}
+export const SPORT_LABELS: Readonly<Record<Sport, string>> = perLang(() => ({
+  Ride: t('Rad'),
+  Run: t('Laufen'),
+  Swim: t('Schwimmen'),
+}))
 
 /**
  * How a session is said to have been done. A run is not "gefahren", and a text
  * that serves every sport has to ask for the word instead of assuming the bike.
  */
-export const SPORT_DONE: Readonly<Record<Sport, string>> = {
-  Ride: 'gefahren',
-  Run: 'gelaufen',
-  Swim: 'geschwommen',
-}
+export const SPORT_DONE: Readonly<Record<Sport, string>> = perLang(() => ({
+  Ride: t('gefahren'),
+  Run: t('gelaufen'),
+  Swim: t('geschwommen'),
+}))
 
 /**
  * Every sport is steered by a different quantity. Keeping them in one union lets
@@ -50,16 +51,16 @@ export type Stimulus =
   | 'RECOVERY'
 
 /** How a stimulus is named to the athlete; the enum names are for the code only. */
-export const STIMULUS_LABELS: Readonly<Record<Stimulus, string>> = {
+export const STIMULUS_LABELS: Readonly<Record<Stimulus, string>> = perLang(() => ({
   VO2: 'VO2max',
-  THRESHOLD: 'Schwelle',
+  THRESHOLD: t('Schwelle'),
   SWEETSPOT: 'Sweetspot',
   TEMPO: 'Tempo',
-  NEURO: 'Antritte',
-  ENDURANCE: 'Grundlage',
-  LONG: 'Lange Einheit',
-  RECOVERY: 'Regeneration',
-}
+  NEURO: t('Antritte'),
+  ENDURANCE: t('Grundlage'),
+  LONG: t('Lange Einheit'),
+  RECOVERY: t('Regeneration'),
+}))
 
 export type IntensityClass = 'hard' | 'moderate' | 'easy'
 
@@ -77,13 +78,15 @@ export type SessionMinutes = {
   readonly max: number
 }
 
-export type SessionTier = keyof SessionMinutes
+/** The configured budgets, and on a day with more time a version past all of them. */
+export type SessionTier = keyof SessionMinutes | 'extra'
 
-export const TIER_LABELS: Readonly<Record<SessionTier, string>> = {
+export const TIER_LABELS: Readonly<Record<SessionTier, string>> = perLang(() => ({
   min: 'knapp',
   normal: 'normal',
-  max: 'lang',
-}
+  max: t('lang'),
+  extra: t('mehr Zeit'),
+}))
 
 export type WeeklySessions = {
   readonly min: number
@@ -134,9 +137,12 @@ export type Goal = {
    */
   readonly outcome?: { readonly date: string; readonly value: number }
   /**
-   * Seconds. What the athlete decides to run on race day, which may differ from
-   * the goal once the taper shows how the legs feel. Absent: the goal itself.
+   * Whether the days before it are kept fresh. Absent means yes. For a main goal
+   * that is the taper week in every sport; for a side goal, which gets no block
+   * of its own, the two days before the race stay easy in every sport.
    */
+  readonly taper?: boolean
+  /** A race goal's target for race day, set right before the start; absent means the goal time. */
   readonly raceDayTargetSec?: number
 }
 
@@ -149,12 +155,12 @@ export type ZrlFormat = 'scratch' | 'points' | 'ttt' | 'truth'
 
 export const ZRL_FORMATS: readonly ZrlFormat[] = ['scratch', 'points', 'ttt', 'truth']
 
-export const ZRL_FORMAT_LABELS: Readonly<Record<ZrlFormat, string>> = {
+export const ZRL_FORMAT_LABELS: Readonly<Record<ZrlFormat, string>> = perLang(() => ({
   scratch: 'Scratch',
-  points: 'Punkterennen',
-  ttt: 'Mannschaftszeitfahren',
+  points: t('Punkterennen'),
+  ttt: t('Mannschaftszeitfahren'),
   truth: 'Race of Truth',
-}
+}))
 
 /** A Zwift route as the race uses it, copied in when the round is entered. */
 export type ZwiftRoute = {
@@ -247,4 +253,11 @@ export type CoachConfig = {
   readonly destinations: Partial<Record<Sport, readonly WorkoutDestination[]>>
   /** ISO date the plan started, anchors the 3:1 build/recovery cycle. */
   readonly planStart: string
+  /** Rides without power, read from speed and the climb once and kept. */
+  readonly rideEstimates?: readonly StoredRideEstimate[]
+  /**
+   * Levels the athlete chose per progression family, overriding the earned one
+   * in either direction. A family without an entry follows its intervals.
+   */
+  readonly levelChoices?: Readonly<Record<string, number>>
 }

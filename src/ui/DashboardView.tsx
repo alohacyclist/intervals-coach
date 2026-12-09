@@ -4,6 +4,7 @@ import type { DashboardWeeks } from '../coach/dashboard.ts'
 import { Cockpit } from './dashboard/Cockpit.tsx'
 import { MobileDashboard } from './dashboard/MobileDashboard.tsx'
 import { useDashboard, useMediaQuery } from './dashboard/useDashboard.ts'
+import { t } from '../coach/lang.ts'
 
 const WEEKS_KEY = 'dashboard-weeks'
 const CALM_KEY = 'dashboard-calm'
@@ -62,13 +63,13 @@ export const DashboardView = ({ onNeedsOnboarding }: Props) => {
       <p className="error error--block" role="alert">
         {state.error}
         <button type="button" onClick={state.retry}>
-          Erneut versuchen
+          {t('Erneut versuchen')}
         </button>
       </p>
     )
   }
   const { summary, analysis } = state
-  if (!summary || !analysis) return <p className="loading" role="status">Lade Fahrten von intervals.icu…</p>
+  if (!summary || !analysis) return <p className="loading" role="status">{t('Lade Fahrten von intervals.icu…')}</p>
   const ready = { ...state, summary, analysis }
 
   return wide ? (

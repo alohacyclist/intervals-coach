@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import type { RacePlanDetails, RaceVerdict } from '../../coach/types.ts'
-import { formatClock, formatSeconds } from '../../coach/dates.ts'
-import { TIME_FORMAT_HINT, parseTime } from '../format-input.ts'
+import { TIME_FORMAT_HINT, formatClock, formatSeconds, parseTime } from '../format-input.ts'
 import { putRaceTarget } from '../api.ts'
+import { t } from '../../coach/lang.ts'
 
 type Props = {
   readonly details: RacePlanDetails
@@ -10,11 +10,14 @@ type Props = {
   readonly onChanged: () => void
 }
 
-const VERDICTS: Readonly<Record<RaceVerdict, { readonly label: string; readonly badge: string }>> = {
-  ambitious: { label: 'ambitioniert', badge: 'badge--ambitious' },
-  fitting: { label: 'passt zur Form', badge: 'badge--on-track' },
-  conservative: { label: 'mit Luft', badge: 'badge--easy' },
+const VERDICT_BADGES: Readonly<Record<RaceVerdict, string>> = {
+  ambitious: 'badge--ambitious',
+  fitting: 'badge--on-track',
+  conservative: 'badge--easy',
 }
+
+const verdictLabel = (verdict: RaceVerdict): string =>
+  verdict === 'ambitious' ? t('ambitioniert') : verdict === 'fitting' ? t('passt zur Form') : t('mit Luft')
 
 /** The race-day target, changed right up to the start, with what the threshold says about it. */
 export const RaceTarget = ({ details, onChanged }: Props) => {
@@ -22,8 +25,7 @@ export const RaceTarget = ({ details, onChanged }: Props) => {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const parsed = parseTime(value)
-  const { projectedSec } = details
-  const verdict = details.verdict ? VERDICTS[details.verdict] : null
+  const { projectedSec, verdict } = details
 
   const save = async (targetSec: number | null) => {
     setBusy(true)
@@ -32,11 +34,18 @@ export const RaceTarget = ({ details, onChanged }: Props) => {
       await putRaceTarget(details.goalId, targetSec)
       onChanged()
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Fehler')
+      setError(failure instanceof Error ? failure.message : t('Fehler'))
     } finally {
       setBusy(false)
     }
   }
+
+  const facts = [
+    `${formatSeconds(details.targetSec / details.distanceKm)}/km`,
+    projectedSec === null ? null : t`Form sagt ${formatClock(projectedSec)}`,
+    t`Ziel ${formatClock(details.goalSec)}`,
+    t`zuletzt ${formatClock(details.lastSec)}`,
+  ]
 
   return (
     <form
@@ -48,7 +57,7 @@ export const RaceTarget = ({ details, onChanged }: Props) => {
     >
       <div className="race-target__row">
         <label className="race-target__label">
-          Zielzeit
+          {t('Zielzeit')}
           <input
             value={value}
             inputMode="numeric"
@@ -57,24 +66,20 @@ export const RaceTarget = ({ details, onChanged }: Props) => {
           />
         </label>
         <button type="submit" disabled={busy || parsed === null || parsed === details.targetSec}>
-          {busy ? 'Speichert…' : 'Übernehmen'}
+          {busy ? t('Speichert…') : t('Übernehmen')}
         </button>
-        {verdict && <span className={`badge ${verdict.badge}`}>{verdict.label}</span>}
+        {verdict && <span className={`badge ${VERDICT_BADGES[verdict]}`}>{verdictLabel(verdict)}</span>}
       </div>
-      <p className="race-target__facts readout">
-        {formatSeconds(details.targetSec / details.distanceKm)}/km
-        {projectedSec !== null && ` · Form sagt ${formatClock(projectedSec)}`}
-        {` · Ziel ${formatClock(details.goalSec)} · zuletzt ${formatClock(details.lastSec)}`}
-      </p>
+      <p className="race-target__facts readout">{facts.filter(Boolean).join(' · ')}</p>
       <div className="race-target__picks">
         {projectedSec !== null && projectedSec !== details.targetSec && (
           <button type="button" disabled={busy} onClick={() => void save(projectedSec)}>
-            Empfehlung {formatClock(projectedSec)} übernehmen
+            {t`Empfehlung ${formatClock(projectedSec)} übernehmen`}
           </button>
         )}
         {details.targetSec !== details.goalSec && (
           <button type="button" disabled={busy} onClick={() => void save(null)}>
-            Zurück zum Ziel {formatClock(details.goalSec)}
+            {t`Zurück zum Ziel ${formatClock(details.goalSec)}`}
           </button>
         )}
       </div>

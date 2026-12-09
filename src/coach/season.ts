@@ -9,7 +9,9 @@ import type {
   WeekMinutes,
 } from './types.ts'
 import { addDays, diffDays, startOfWeek } from './dates.ts'
-import { primaryGoal } from './phase.ts'
+import { primaryGoal, tapers } from './phase.ts'
+import { breakLimit } from './breaks.ts'
+import { t } from './lang.ts'
 import { weeklyBudgetMinutes, weeklyFloorMinutes } from './volume.ts'
 
 /**
@@ -77,8 +79,32 @@ type Slot = { readonly block: Block; readonly blockWeek: number }
 
 const weekOffset = (from: string, to: string): number => Math.floor(diffDays(from, to) / 7)
 
-const taperWeeksFor = (goal: Goal): number =>
-  goal.kind === 'raceTime' && goal.targetValue > LONG_RACE_SEC ? 2 : 1
+/**
+ * A main goal is tapered for unless the athlete switched that off. A side goal
+ * is raced out of training: it gets its easy days (coach/goal-race.ts), no week.
+ */
+const taperWeeksFor = (goal: Goal): number => {
+  if (goal.priority !== 'A' || !tapers(goal)) return 0
+  return goal.kind === 'raceTime' && goal.targetValue > LONG_RACE_SEC ? 2 : 1
+}
+
+/** A main goal race that was run: one on a break was not. */
+const isMainRace = (config: CoachConfig, goal: Goal): boolean =>
+  goal.kind === 'raceTime' &&
+  goal.priority === 'A' &&
+  goal.targetDate !== undefined &&
+  breakLimit(config.breaks, goal.targetDate) === null
+
+/**
+ * The calendar week after a main race is a recovery week in every sport: the
+ * taper before it took load off, the race put more on than any week of
+ * training, and building again straight away leaves the athlete sore and the
+ * plan unaware. The blocks start over from the week after it.
+ */
+const recoversFromRace = (config: CoachConfig, weekStart: string): boolean =>
+  config.goals.some(
+    (goal) => isMainRace(config, goal) && addDays(startOfWeek(goal.targetDate!), 7) === weekStart,
+  )
 
 /**
  * Blocks start over after a goal of the same rank: the week after a race is the
@@ -86,13 +112,16 @@ const taperWeeksFor = (goal: Goal): number =>
  */
 const originFor = (config: CoachConfig, date: string, goal: Goal | undefined): string => {
   const planWeek = startOfWeek(config.planStart)
-  const lastGoal = config.goals
+  const starts = config.goals
     .filter((entry) => goal === undefined || goal.priority === 'B' || entry.priority === 'A')
-    .flatMap((entry) => (entry.targetDate !== undefined && entry.targetDate < date ? [entry.targetDate] : []))
+    .flatMap((entry) =>
+      entry.targetDate !== undefined && entry.targetDate < date
+        ? [addDays(startOfWeek(entry.targetDate), isMainRace(config, entry) ? 14 : 7)]
+        : [],
+    )
     .sort()
-    .at(-1)
-  const afterGoal = lastGoal === undefined ? planWeek : addDays(startOfWeek(lastGoal), 7)
-  return afterGoal > planWeek ? afterGoal : planWeek
+  const afterGoal = starts.at(-1) ?? planWeek
+  return weekOffset(planWeek, afterGoal) > 0 ? afterGoal : planWeek
 }
 
 const layoutFor = (config: CoachConfig, date: string): Layout => {
@@ -102,7 +131,7 @@ const layoutFor = (config: CoachConfig, date: string): Layout => {
     return { origin: start, entryWeeks: 0, fullBlocks: null, raceWeeks: BLOCK_WEEKS, taperWeeks: 1, goalDate: null }
   }
   const goalWeek = startOfWeek(goal.targetDate)
-  const origin = start > goalWeek ? goalWeek : start
+  const origin = weekOffset(start, goalWeek) < 0 ? goalWeek : start
   const total = weekOffset(origin, goalWeek) + 1
   const short = total < BLOCK_WEEKS
   return {
@@ -260,7 +289,7 @@ export const seasonAt = (config: CoachConfig, date: string, history?: VolumeHist
   const tapering = layout.goalDate !== null && diffDays(date, layout.goalDate) < layout.taperWeeks * 7
   return {
     weekStart,
-    phase: tapering ? 'TAPER' : phaseIn(kind, slot, layout.taperWeeks),
+    phase: tapering ? 'TAPER' : recoversFromRace(config, weekStart) ? 'RECOVERY' : phaseIn(kind, slot, layout.taperWeeks),
     block: kind,
     blockStart: slot.block.start,
     blockWeek: slot.blockWeek,
@@ -318,11 +347,11 @@ export const seasonBand = (
 export const seasonNote = (config: CoachConfig, today: string, history?: VolumeHistory): string | null => {
   const position = seasonAt(config, today, history)
   if (position.replaced) {
-    return 'Statt mehr Umfang folgt ein Aufbau-Block: Dein Wochenbudget ist schon ausgeschöpft.'
+    return t('Statt mehr Umfang folgt ein Aufbau-Block: Dein Wochenbudget ist schon ausgeschöpft.')
   }
   const { fullBlocks } = layoutFor(config, today)
   if (fullBlocks !== null && fullBlocks <= 3 && position.block !== 'RACE') {
-    return 'Für einen Grundlagenblock reicht die Zeit nicht.'
+    return t('Für einen Grundlagenblock reicht die Zeit nicht.')
   }
   return null
 }

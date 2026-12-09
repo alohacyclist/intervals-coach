@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { CoachConfig } from '../coach/types.ts'
+import { perLang, t } from '../coach/lang.ts'
 import type { PlanningPrefill } from '../coach/planning.ts'
 import { recentHours } from '../coach/planning.ts'
 import { PlanningAssessment } from './components/PlanningAssessment.tsx'
@@ -15,11 +16,11 @@ import { assess, plannedConfig, plannedGoals, timeAnswersOf, timeErrors, withOpt
 
 type Step = 'goal' | 'time' | 'assessment'
 
-const STEPS: readonly { readonly key: Step; readonly label: string }[] = [
-  { key: 'goal', label: 'Ziel' },
-  { key: 'time', label: 'Zeit' },
-  { key: 'assessment', label: 'Einschätzung' },
-]
+const STEPS: readonly { readonly key: Step; readonly label: string }[] = perLang(() => [
+  { key: 'goal', label: t('Ziel') },
+  { key: 'time', label: t('Zeit') },
+  { key: 'assessment', label: t('Einschätzung') },
+])
 
 type Props = {
   /** The config the plan builds on; its goals are the ones kept as they are. */
@@ -35,7 +36,7 @@ type Props = {
   readonly onSubmit: (config: CoachConfig) => void
 }
 
-const CHECK_FIELDS = 'Bitte die markierten Felder prüfen.'
+const checkFields = (): string => t('Bitte die markierten Felder prüfen.')
 
 export const PlanningFlow = ({ base, draft, onChange, prefill, today, busy, error, leave, onSubmit }: Props) => {
   const [step, setStep] = useState<Step>('goal')
@@ -68,7 +69,7 @@ export const PlanningFlow = ({ base, draft, onChange, prefill, today, busy, erro
     ),
   )
   const unlikely = assessment?.forecast.some((entry) => entry.verdict === 'unlikely') ?? false
-  const forwardLabel = step !== 'assessment' ? 'Weiter' : unlikely ? 'Trotzdem versuchen' : 'Plan erstellen'
+  const forwardLabel = step !== 'assessment' ? t('Weiter') : unlikely ? t('Trotzdem versuchen') : t('Plan erstellen')
 
   return (
     <div className="planning">
@@ -108,16 +109,16 @@ export const PlanningFlow = ({ base, draft, onChange, prefill, today, busy, erro
 
       {(blocked || error) && (
         <p className="error" role="alert">
-          {blocked ? CHECK_FIELDS : error}
+          {blocked ? checkFields() : error}
         </p>
       )}
 
       <div className="planning__nav">
         <button type="button" disabled={busy} onClick={back}>
-          {step === 'goal' ? leave.label : 'Zurück'}
+          {step === 'goal' ? leave.label : t('Zurück')}
         </button>
         <button type="button" className="cta cta--button" disabled={busy} onClick={forward}>
-          {busy ? 'Speichert…' : forwardLabel}
+          {busy ? t('Speichert…') : forwardLabel}
         </button>
       </div>
     </div>

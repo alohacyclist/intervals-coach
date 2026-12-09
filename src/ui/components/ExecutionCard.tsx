@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { ExecutedStep, Execution, ExecutionSegment } from '../../coach/types.ts'
+import type { ExecutedStep, Execution, ExecutionSegment, RideEstimate } from '../../coach/types.ts'
 import { SPORT_DONE } from '../../coach/types.ts'
 import { getExecution } from '../api.ts'
 import { ZRL_TEMPLATE_ID } from '../../coach/zrl.ts'
@@ -8,6 +8,8 @@ import { ExecutionActions } from './ExecutionActions.tsx'
 import { drawableTrace, intensityWord, isCompared } from '../trace-geometry.ts'
 import { GarminDevice } from './GarminAttribution.tsx'
 import { HeartCorrection } from './HeartCorrection.tsx'
+import { TestResult } from './TestResult.tsx'
+import { t } from '../../coach/lang.ts'
 
 /**
  * Planned against done. The strip answers "did it sit" in a glance; the rows
@@ -24,11 +26,61 @@ type Props = {
 }
 
 const SYMBOL = { on: '✓', over: '↑', under: '↓' } as const
-const WORDS = { on: 'im Ziel', over: 'zu hart', under: 'zu leicht' } as const
+const WORDS = { on: t('im Ziel'), over: t('zu hart'), under: t('zu leicht') } as const
 
 const clock = (seconds: number): string => {
   const rounded = Math.round(seconds)
   return `${Math.floor(rounded / 60)}:${String(rounded % 60).padStart(2, '0')}`
+}
+
+/* ---------------------------------------------------------- estimated sets */
+
+const VERDICT = {
+  found: { mark: '■', word: 'erkannt' },
+  unclear: { mark: '◧', word: t('nicht eindeutig') },
+  missing: { mark: '□', word: t('nicht gefunden') },
+} as const
+
+/**
+ * A ride without power: where its sets lay, read from speed and the climb. The
+ * watts are an estimate — wind and position are unknown — so they are rounded
+ * and never compared against the corridor like measured ones.
+ */
+const EstimatedSets = ({ estimate }: { readonly estimate: RideEstimate }) => {
+  const found = estimate.blocks.filter((block) => block.verdict === 'found').length
+  return (
+    <div className="exec__estimate">
+      <p className="exec__note">
+        {t('Ohne Watt und Puls aufgezeichnet. Belastung und Sätze sind aus Tempo und Höhenprofil geschätzt')}
+        {estimate.blocks.length > 0 && (
+          <>
+            {' '}— <strong>{found}{t(' von ')}{estimate.blocks.length}{t(' Sätzen erkannt')}</strong>
+          </>
+        )}
+        .
+      </p>
+      {estimate.blocks.length > 0 && (
+        <ol className="exec__estimate-sets">
+          {estimate.blocks.map((block, index) => (
+            <li key={block.startSecond}>
+              <span aria-hidden="true">{VERDICT[block.verdict].mark}</span>{t(' Satz ')}{index + 1}{t(' ab')}{' '}
+              <span className="readout">{clock(block.startSecond)}</span>: {VERDICT[block.verdict].word}
+              {block.verdict !== 'missing' && (
+                <span className="readout">
+                  {' '}
+                  · ~{Math.round(block.workWatts / 5) * 5} W / ~{Math.round(block.restWatts / 5) * 5} W
+                  <small>{t(' (Ziel ')}{block.targetWatts} W)</small>
+                </span>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className="exec__legend">
+        <span>{t('Wind und Sitzposition sind unbekannt: bei Wind können die Watt um ein Drittel daneben liegen, die Lage der Sätze kaum.')}</span>
+      </p>
+    </div>
+  )
 }
 
 /* ------------------------------------------------------------------ strip */
@@ -63,7 +115,7 @@ const Strip = ({
   })
 
   const hit = steps.filter((step) => step.verdict === 'on').length
-  const spoken = `${steps.length} Intervalle geplant, ${hit} im Zielbereich`
+  const spoken = t`${steps.length} Intervalle geplant, ${hit} im Zielbereich`
 
   return (
     <div className={steps.length > 0 ? 'exec__strip' : 'exec__strip exec__strip--plain'}>
@@ -80,12 +132,12 @@ const Strip = ({
         {drawn.map(({ segment, index, x, width, height, step }) => {
           const y = HEIGHT - height
           const title = step
-            ? `Intervall ${step.index}: ${
-                step.verdict ? `${step.actualPercent} % (${WORDS[step.verdict]})` : `nicht ${done}`
+            ? t`Intervall ${step.index}: ${
+                step.verdict ? `${step.actualPercent} % (${WORDS[step.verdict]})` : t`nicht ${done}`
               }, ${step.actualSeconds === null ? '–' : clock(step.actualSeconds)} von ${clock(step.plannedSeconds)}${
-                step.pieces > 1 ? ', mit Unterbrechung' : ''
+                step.pieces > 1 ? t(', mit Unterbrechung') : ''
               }`
-            : segment.label ?? 'Pause'
+            : segment.label ?? t('Pause')
           if (segment.state === 'rest') {
             return (
               <rect key={index} x={x} y={y} width={width} height={height} className="exec__rest">
@@ -147,7 +199,7 @@ const Rows = ({ steps, done }: { readonly steps: readonly ExecutedStep[]; readon
               </span>
               <span className="exec__value readout">
                 {step.actualPercent === null
-                  ? `nicht ${done}`
+                  ? t`nicht ${done}`
                   : `${step.actualValue ?? ''} · ${step.actualPercent} %`}
                 {verdict && <b> {SYMBOL[verdict]}</b>}
               </span>
@@ -161,8 +213,8 @@ const Rows = ({ steps, done }: { readonly steps: readonly ExecutedStep[]; readon
               </span>
               <span className="exec__word">
                 {verdict ? WORDS[verdict] : ''}
-                {step.pieces > 1 ? ', mit Unterbrechung' : ''}
-                {step.cutShort ? ', abgebrochen' : ''}
+                {step.pieces > 1 ? t(', mit Unterbrechung') : ''}
+                {step.cutShort ? t(', abgebrochen') : ''}
               </span>
             </li>
           )
@@ -196,8 +248,8 @@ export const ExecutionCard = ({ activityId, templateId, date }: Props) => {
     }
   }, [activityId, templateId, date])
 
-  if (failed) return <p className="exec__quiet">Soll-Ist-Vergleich gerade nicht verfügbar.</p>
-  if (!execution) return <p className="exec__quiet">Soll-Ist-Vergleich wird geladen…</p>
+  if (failed) return <p className="exec__quiet">{t('Soll-Ist-Vergleich gerade nicht verfügbar.')}</p>
+  if (!execution) return <p className="exec__quiet">{t('Soll-Ist-Vergleich wird geladen…')}</p>
   return (
     <>
       <ExecutionView execution={execution} />
@@ -221,44 +273,45 @@ export const ExecutionView = ({ execution }: { readonly execution: Execution }) 
   const first = steps[0]
   const band =
     first && steps.every((step) => step.low === first.low && step.high === first.high)
-      ? `Ziel ${first.low}–${first.high} %`
+      ? t`Ziel ${first.low}–${first.high} %`
       : ''
 
   return (
-    <section className="exec" aria-label={`Soll und Ist: ${execution.templateName}`}>
+    <section className="exec" aria-label={t`Soll und Ist: ${execution.templateName}`}>
       <GarminDevice device={execution.garmin} />
       <dl className="exec__kpis">
         {compared ? (
           <>
             <div>
-              <dt>Im Zielbereich</dt>
+              <dt>{t('Im Zielbereich')}</dt>
               <dd>
                 {clock(execution.inTargetSeconds)}
-                <small> von {clock(execution.workPlannedSeconds)}</small>
+                <small>{t(' von ')}{clock(execution.workPlannedSeconds)}</small>
               </dd>
             </div>
             <div>
-              <dt>Intervallzeit</dt>
+              {/* A soft hyphen: one word this long does not fit a third of a phone. */}
+              <dt>{t('Inter­vall­zeit')}</dt>
               <dd>
                 {clock(execution.workDoneSeconds)}
-                <small> von {clock(execution.workPlannedSeconds)}</small>
+                <small>{t(' von ')}{clock(execution.workPlannedSeconds)}</small>
               </dd>
             </div>
           </>
         ) : (
           <div>
-            <dt>Dauer</dt>
+            <dt>{t('Dauer')}</dt>
             <dd>
               {Math.round(execution.duration.actual / 60)}
-              <small> von {Math.round(execution.duration.planned / 60)} min</small>
+              <small>{t(' von ')}{Math.round(execution.duration.planned / 60)}{t(' min')}</small>
             </dd>
           </div>
         )}
         <div>
-          <dt>Belastung</dt>
+          <dt>{t('Belastung')}</dt>
           <dd>
             {execution.load.actual}
-            <small> von {execution.load.planned} TSS</small>
+            <small>{t(' von ')}{execution.load.planned}{t(' TSS')}</small>
           </dd>
         </div>
       </dl>
@@ -270,46 +323,42 @@ export const ExecutionView = ({ execution }: { readonly execution: Execution }) 
       )}
       {trace && compared && undone.length > 0 && (
         <p className="exec__note">
-          Nicht {done}: Intervall {undone.map((step) => step.index).join(', ')}.
+          {t`Nicht ${done}: Intervall ${undone.map((step) => step.index).join(', ')}.`}
         </p>
       )}
 
-      {execution.unavailable && <p className="exec__note">{execution.unavailable}</p>}
+      {execution.unavailable && !execution.estimate && <p className="exec__note">{execution.unavailable}</p>}
+      {execution.estimate && <EstimatedSets estimate={execution.estimate} />}
       {execution.heart && <p className="exec__note exec__note--heart">{execution.heart.message}</p>}
-      {execution.benchmark && (
-        <p className="exec__benchmark">
-          <strong
-            className={
-              execution.benchmark.verdict === 'better'
-                ? 'history__ok'
-                : execution.benchmark.verdict === 'worse'
-                  ? 'history__miss'
-                  : ''
-            }
-          >
-            Formkontrolle:
-          </strong>{' '}
-          {execution.benchmark.message}
-        </p>
+      {execution.test && <TestResult outcome={execution.test} />}
+      {execution.feedback && execution.feedback.length > 0 && (
+        <div className="exec__test">
+          {execution.feedback.map((line, index) => (
+            <p key={line} className="exec__benchmark">
+              {index === 0 && <strong>{t('Fazit:')} </strong>}
+              {line}
+            </p>
+          ))}
+        </div>
       )}
 
       {trace && (
         <p className="exec__legend">
           {compared && (
             <>
-              <span><i className="exec__key exec__key--band" /> Zielkorridor</span>
-              <span><i className="exec__key exec__key--inband" /> Zeit im Korridor</span>
+              <span><i className="exec__key exec__key--band" />{t(' Zielkorridor')}</span>
+              <span><i className="exec__key exec__key--inband" />{t(' Zeit im Korridor')}</span>
             </>
           )}
           <span>
             <i className="exec__key exec__key--line" /> {intensityWord(execution.metric)},{' '}
-            {trace.smoothing}-s-Mittel
+            {trace.smoothing}{t('-s-Mittel')}
           </span>
           {trace.points.some((point) => point.heartRate !== null && !point.heartEstimated) && (
-            <span><i className="exec__key exec__key--pulse" /> Puls</span>
+            <span><i className="exec__key exec__key--pulse" />{t(' Puls')}</span>
           )}
           {trace.points.some((point) => point.heartEstimated) && (
-            <span><i className="exec__key exec__key--estimated" /> Puls geschätzt</span>
+            <span><i className="exec__key exec__key--estimated" />{t(' Puls geschätzt')}</span>
           )}
         </p>
       )}
@@ -317,14 +366,14 @@ export const ExecutionView = ({ execution }: { readonly execution: Execution }) 
         <>
           {!trace && (
             <p className="exec__legend">
-              <span><i className="exec__key exec__key--hit" /> im Ziel</span>
-              <span><i className="exec__key exec__key--off" /> daneben</span>
-              <span><i className="exec__key exec__key--missing" /> nicht {done}</span>
+              <span><i className="exec__key exec__key--hit" />{t(' im Ziel')}</span>
+              <span><i className="exec__key exec__key--off" />{t(' daneben')}</span>
+              <span><i className="exec__key exec__key--missing" />{' '}{t`nicht ${done}`}</span>
             </p>
           )}
           <details className="disclose exec__more">
             <summary>
-              Intervall für Intervall <span className="readout">{band}</span>
+              {t('Intervall für Intervall ')}<span className="readout">{band}</span>
             </summary>
             <Rows steps={steps} done={done} />
           </details>

@@ -1,11 +1,18 @@
+import { lang } from '../../coach/lang.ts'
 import { MAILER, OPERATOR, PROCESSOR, RETENTION_MONTHS, SUPERVISOR } from './operator.ts'
 
 export const Privacy = () => (
   <article className="legal">
     <h1>Datenschutzerklärung</h1>
+    {/* The German text is the binding one; an English reader is told so rather than left guessing. */}
+    {lang() === 'en' && (
+      <p className="legal__note" lang="en">
+        This page is available in German only. The German text is the legally binding version.
+      </p>
+    )}
 
     <p>
-      Formkurve verarbeitet Gesundheitsdaten. Diese Erklärung sagt in einfacher Sprache, was
+      Etmal verarbeitet Gesundheitsdaten. Diese Erklärung sagt in einfacher Sprache, was
       damit passiert, warum, wie lange und wie du es wieder rückgängig machst.
     </p>
 
@@ -130,7 +137,7 @@ export const Privacy = () => (
     <h2>Warteliste</h2>
     <p>
       Wenn du dich auf der Startseite für die Warteliste einträgst, verarbeiten wir deine
-      E-Mail-Adresse, um dich einmal zu benachrichtigen, sobald Formkurve für alle offen ist.
+      E-Mail-Adresse, um dich einmal zu benachrichtigen, sobald Etmal für alle offen ist.
       Rechtsgrundlage ist deine Einwilligung nach <strong>Art. 6 Abs. 1 lit. a DSGVO</strong>. Sie
       wird erst wirksam, wenn du den Link in der Bestätigungsmail anklickst (Double-Opt-In); dabei
       werden Zeitpunkt und IP-Adresse der Anmeldung und der Bestätigung als Nachweis gespeichert.
@@ -141,7 +148,7 @@ export const Privacy = () => (
       die Mails verschickt. Die Daten bleiben in der EU. Jede Mail enthält einen Link zum Abmelden;
       du kannst die Einwilligung auch jederzeit per Mail an{' '}
       <a href={`mailto:${OPERATOR.email}`}>{OPERATOR.email}</a> widerrufen. Gelöscht wird deine
-      Adresse, sobald du dich abmeldest, spätestens aber sechs Monate nach dem Start von Formkurve.
+      Adresse, sobald du dich abmeldest, spätestens aber sechs Monate nach dem Start von Etmal.
     </p>
 
     <h2>Empfänger</h2>

@@ -1,5 +1,6 @@
 import type { AthleteProfile, Goal, Phase, Sport } from './types.ts'
 import { diffDays } from './dates.ts'
+import { perLang, pick, t } from './lang.ts'
 
 /** Weeks remaining until a goal date, or null for open-ended goals. */
 export const weeksToGoal = (goal: Goal, today: string): number | null =>
@@ -35,6 +36,9 @@ export const goalForSport = (
 ): Goal | undefined =>
   [...active(goals, today)].filter((goal) => goal.sport === sport).sort(byRank(today))[0]
 
+/** Absent means yes: a goal is tapered for unless the athlete says otherwise. */
+export const tapers = (goal: Goal): boolean => goal.taper !== false
+
 const PHASE_HARD_BUDGET: Readonly<Record<Phase, number>> = {
   BASE: 2,
   BUILD: 3,
@@ -50,10 +54,10 @@ const PHASE_HARD_BUDGET: Readonly<Record<Phase, number>> = {
 export const weeklyHardBudget = (phase: Phase, profile: AthleteProfile): number =>
   Math.min(PHASE_HARD_BUDGET[phase], Math.ceil(profile.weeklySessions.max / 2))
 
-export const PHASE_LABELS: Readonly<Record<Phase, string>> = {
-  BASE: 'Grundlage',
-  BUILD: 'Aufbau',
-  SPECIFIC: 'Spezifisch',
-  TAPER: 'Tapering',
-  RECOVERY: 'Erholungswoche',
-}
+export const PHASE_LABELS: Readonly<Record<Phase, string>> = perLang(() => ({
+  BASE: pick('Grundlage', 'Base'),
+  BUILD: t('Aufbau'),
+  SPECIFIC: t('Spezifisch'),
+  TAPER: t('Tapering'),
+  RECOVERY: t('Erholungswoche'),
+}))

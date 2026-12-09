@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { CoachConfig, Goal, Plan } from '../coach/types.ts'
+import type { CoachConfig, Goal, Plan, PlannedDay } from '../coach/types.ts'
 import { ApiError, EXPIRED_SESSION_URL, getConfig, getPlan } from './api.ts'
 import type { Me } from './api.ts'
 import { DataIssueBanner } from './components/DataIssueBanner.tsx'
@@ -9,7 +9,9 @@ import { DestinationBar } from './components/DestinationBar.tsx'
 import { StateHeader } from './components/StateHeader.tsx'
 import { MetricsPanel } from './components/MetricsPanel.tsx'
 import { todaySummary } from '../coach/wording.ts'
-import { WeekOutlookCard } from './components/WeekOutlookCard.tsx'
+import { StillOpen } from './components/StillOpen.tsx'
+import { WeekHead } from './components/WeekHead.tsx'
+import { WeekLine } from './components/WeekLine.tsx'
 import { DayCard } from './components/DayCard.tsx'
 import { SettingsPanel } from './components/SettingsPanel.tsx'
 import { stravaResult } from './components/StravaPanel.tsx'
@@ -19,24 +21,54 @@ import { zrlRelevant } from './zrl-relevance.ts'
 import { GarminAttribution } from './components/GarminAttribution.tsx'
 import { ReplanCard } from './components/ReplanCard.tsx'
 import { ReplanFlow } from './ReplanFlow.tsx'
+import { CoreStartSlider, MoreTimeSlider, coreStartStops } from './components/MoreTimeSlider.tsx'
 
-const PLAN_DAYS = 3
+import { SHORT_HORIZON, keepHorizon, readHorizon } from './plan-horizon.ts'
+import type { PlanHorizon } from './plan-horizon.ts'
+import { locale, t } from '../coach/lang.ts'
+
+type Wish = {
+  readonly intent?: 'hard' | 'easy' | 'rest'
+  readonly minutes?: number
+  readonly coreAt?: number
+}
+
+const sameWish = (left: Wish, right: Wish): boolean =>
+  left.intent === right.intent && left.minutes === right.minutes && left.coreAt === right.coreAt
 
 type Props = {
   readonly me: Me
   readonly onNeedsOnboarding: () => void
 }
 
+const STAND_FORMAT: Intl.DateTimeFormatOptions = {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+}
+
+/** The latest minute the work of a lengthened session on this day could begin; 0 where none has work to move. */
+const latestCore = (day: PlannedDay): number =>
+  Math.max(0, ...day.options.flatMap((option) => option.variants.flatMap((variant) => (variant.core ? [variant.core.latest] : []))))
+
 const INTENTS = [
-  { key: undefined, label: 'Wie geplant' },
-  { key: 'hard', label: 'Heute hart' },
-  { key: 'easy', label: 'Heute locker' },
-  { key: 'rest', label: 'Heute Pause' },
+  { key: undefined, label: t('Wie geplant') },
+  { key: 'hard', label: t('Hart') },
+  { key: 'easy', label: t('Locker') },
+  { key: 'rest', label: t('Pause') },
 ] as const
 
 export const PlanView = ({ me, onNeedsOnboarding }: Props) => {
   const [intent, setIntent] = useState<'hard' | 'easy' | 'rest' | undefined>(undefined)
+  const [minutesToday, setMinutesToday] = useState<number | undefined>(undefined)
+  const [coreAt, setCoreAt] = useState<number | undefined>(undefined)
+  const [horizon, setHorizon] = useState<PlanHorizon>(readHorizon)
   const [plan, setPlan] = useState<Plan | null>(null)
+  // The wish the plan on screen was built for. While a new one loads, a workout sent is the one shown.
+  const [shownWish, setShownWish] = useState<Wish>({})
+  const [selected, setSelected] = useState<string | null>(null)
   const [config, setConfig] = useState<CoachConfig | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -65,14 +97,30 @@ export const PlanView = ({ me, onNeedsOnboarding }: Props) => {
     ]),
   )
 
+  // Where the work begins is asked of a given length; a new length asks it afresh.
+  const onMinutesToday = useCallback((minutes: number | undefined) => {
+    setMinutesToday(minutes)
+    setCoreAt(undefined)
+  }, [])
+
+  const currentWish: Wish = { intent, minutes: minutesToday, coreAt: minutesToday === undefined ? undefined : coreAt }
+
+  // Dragging the time slider asks for several plans in a row, and they need not come back in
+  // order: only the latest request may change the screen, or it shows 2 h under a slider at 1 h 45.
+  const latestLoad = useRef(0)
+
   const load = useCallback(async (fresh = false) => {
+    const ticket = ++latestLoad.current
     setBusy(true)
     setError(null)
     try {
-      const [nextPlan, nextConfig] = await Promise.all([getPlan(PLAN_DAYS, intent, fresh), getConfig()])
+      const [nextPlan, nextConfig] = await Promise.all([getPlan(horizon, intent, fresh, minutesToday, coreAt), getConfig()])
+      if (ticket !== latestLoad.current) return
       setPlan(nextPlan)
+      setShownWish({ intent, minutes: minutesToday, coreAt: minutesToday === undefined ? undefined : coreAt })
       setConfig(nextConfig)
     } catch (caught) {
+      if (ticket !== latestLoad.current) return
       if (caught instanceof ApiError && caught.needsOnboarding) {
         onNeedsOnboarding()
         return
@@ -81,11 +129,11 @@ export const PlanView = ({ me, onNeedsOnboarding }: Props) => {
         window.location.href = EXPIRED_SESSION_URL
         return
       }
-      setError(caught instanceof Error ? caught.message : 'Unbekannter Fehler')
+      setError(caught instanceof Error ? caught.message : t('Unbekannter Fehler'))
     } finally {
-      setBusy(false)
+      if (ticket === latestLoad.current) setBusy(false)
     }
-  }, [onNeedsOnboarding, intent])
+  }, [onNeedsOnboarding, horizon, intent, minutesToday, coreAt])
 
   useEffect(() => {
     void load()
@@ -123,7 +171,9 @@ export const PlanView = ({ me, onNeedsOnboarding }: Props) => {
           busy={busy}
           onRefresh={() => void load(true)}
           onSettings={() => setShowSettings((open) => !open)}
-        />
+        >
+          <WeekHead week={plan.week} today={plan.days[0]?.date ?? plan.state.today} />
+        </StateHeader>
       )}
       {plan && <GarminAttribution attribution={plan.garmin} />}
       {plan?.replan && config && (
@@ -161,53 +211,75 @@ export const PlanView = ({ me, onNeedsOnboarding }: Props) => {
         </div>
       )}
 
-      {plan && (
-        <div className="intent" role="group" aria-label="Wie soll heute werden?">
-          <span className="intent__label" aria-hidden="true">
-            Heute
-          </span>
-          {INTENTS.map((option) => (
-            <button
-              key={option.label}
-              type="button"
-              className={intent === option.key ? 'intent__on' : ''}
-              aria-pressed={intent === option.key}
-              onClick={() => setIntent(option.key)}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-      )}
-
       {error && (
         <p className="error error--block" role="alert">
           {error}
           <button type="button" onClick={() => void load()}>
-            Erneut versuchen
+            {t('Erneut versuchen')}
           </button>
         </p>
       )}
 
       {!plan && !error && (
         <p className="loading" role="status">
-          Lade Daten von intervals.icu…
+          {t('Lade Daten von intervals.icu…')}
         </p>
       )}
 
-      {plan?.days.map((day, index) => (
-        <DayCard
-          key={day.date}
-          day={day}
-          index={index}
-          strengthDone={config?.strengthLog.includes(day.date) ?? false}
-          onStrengthLogged={() => void load()}
-          onPlanChanged={() => void load()}
-          destinations={destinationLabels}
-          scheduled={(plan?.scheduled ?? []).filter((entry) => entry.date === day.date)}
-          intent={intent}
+      {plan && (
+        <WeekLine
+          history={plan.history}
+          days={plan.days}
+          selected={plan.days.some((day) => day.date === selected) ? (selected ?? '') : (plan.days[0]?.date ?? '')}
+          onSelect={setSelected}
+          horizon={horizon}
+          busy={busy}
+          onHorizon={(next) => {
+            keepHorizon(next)
+            setHorizon(next)
+          }}
+          panel={(day, index) => (
+            <DayCard
+              day={day}
+              index={index}
+              outlook={index >= SHORT_HORIZON}
+              strengthDone={config?.strengthLog.includes(day.date) ?? false}
+              onStrengthLogged={() => void load()}
+              onPlanChanged={() => void load()}
+              destinations={destinationLabels}
+              scheduled={plan.scheduled.filter((entry) => entry.date === day.date)}
+              intent={shownWish.intent}
+              minutesToday={shownWish.minutes}
+              coreAt={shownWish.coreAt}
+              updating={index === 0 && busy && !sameWish(shownWish, currentWish)}
+            >
+              {index === 0 && (
+                <>
+                  <div className="intent" role="group" aria-label={t('Wie soll heute werden?')}>
+                    {INTENTS.map((option) => (
+                      <button
+                        key={option.label}
+                        type="button"
+                        aria-pressed={intent === option.key}
+                        onClick={() => setIntent(option.key)}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                  {config && (
+                    <MoreTimeSlider usual={config.profile.sessionMinutes.max} current={minutesToday} onSettled={onMinutesToday} />
+                  )}
+                  {minutesToday !== undefined && coreStartStops(latestCore(day)).length > 1 && (
+                    // A new length starts the choice over: the latest start moves with it.
+                    <CoreStartSlider key={minutesToday} latest={latestCore(day)} current={coreAt} onSettled={setCoreAt} />
+                  )}
+                </>
+              )}
+            </DayCard>
+          )}
         />
-      ))}
+      )}
 
       {/* Today leads; what needs fixing, how the week is going and the numbers behind it follow. */}
       {plan?.state.dataIssue && <DataIssueBanner issue={plan.state.dataIssue} />}
@@ -220,7 +292,7 @@ export const PlanView = ({ me, onNeedsOnboarding }: Props) => {
         />
       )}
 
-      {plan && <WeekOutlookCard week={plan.week} />}
+      {plan && <StillOpen week={plan.week} />}
 
       {plan && <MetricsPanel state={plan.state} sports={(config?.profile.sports ?? []).map((setting) => setting.sport)} />}
 
@@ -243,15 +315,18 @@ export const PlanView = ({ me, onNeedsOnboarding }: Props) => {
 
       {plan && (
         <footer className="footer">
-          Stand: {new Date(plan.generatedAt).toLocaleString('de-DE')} ·{' '}
-          <a href="/datenschutz">Datenschutz</a> · <a href="/impressum">Impressum</a> ·{' '}
-          <a href="/auth/logout">Abmelden</a>
-          {me.mode === 'multi' && (
+          <span>{t('Stand: ')}{new Date(plan.generatedAt).toLocaleString(locale(), STAND_FORMAT)}</span>
+          {me.mode === 'multi' && <span className="footer__account">{t('Angemeldet als ')}{me.name}</span>}
+          {me.mode === 'multi' && me.consentAt && (
             <span className="footer__account">
-              Angemeldet als {me.name}
-              {me.consentAt && ` · Einwilligung ${new Date(me.consentAt).toLocaleDateString('de-DE')}`}
+              {t('Einwilligung ')}{new Date(me.consentAt).toLocaleDateString(locale())}
             </span>
           )}
+          <nav className="footer__links" aria-label={t('Rechtliches und Konto')}>
+            <a href="/datenschutz">{t('Datenschutz')}</a>
+            <a href="/impressum">{t('Impressum')}</a>
+            <a href="/auth/logout">{t('Abmelden')}</a>
+          </nav>
         </footer>
       )}
     </>

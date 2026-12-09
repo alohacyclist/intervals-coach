@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { locale, perLang, t } from '../../coach/lang.ts'
 import type { TimeDraft, TimeErrors } from '../planning.ts'
 
 type Props = {
@@ -9,19 +10,19 @@ type Props = {
   readonly recent: number | null
 }
 
-const FIELDS: readonly { readonly key: keyof TimeDraft; readonly label: string; readonly mode: 'decimal' | 'numeric' }[] = [
-  { key: 'hours', label: 'Stunden pro Woche', mode: 'decimal' },
-  { key: 'longest', label: 'Längste Einheit (Minuten)', mode: 'numeric' },
-  { key: 'sessions', label: 'Einheiten pro Woche höchstens', mode: 'numeric' },
-]
+const FIELDS: readonly { readonly key: keyof TimeDraft; readonly label: string; readonly mode: 'decimal' | 'numeric' }[] = perLang(() => [
+  { key: 'hours', label: t('Stunden pro Woche'), mode: 'decimal' },
+  { key: 'longest', label: t('Längste Einheit (Minuten)'), mode: 'numeric' },
+  { key: 'sessions', label: t('Einheiten pro Woche höchstens'), mode: 'numeric' },
+])
 
 export const PlanningTime = ({ time, onChange, errors, recent }: Props) => {
   const baseId = useId()
   return (
     <fieldset>
-      <legend>Wie viel Zeit hast du</legend>
+      <legend>{t('Wie viel Zeit hast du')}</legend>
       <p className="hint">
-        Der Plan startet bei dem, was du zuletzt trainiert hast, und wächst höchstens bis hierhin.
+        {t('Der Plan startet bei dem, was du zuletzt trainiert hast, und wächst höchstens bis hierhin.')}
       </p>
       <div className="grid">
         {FIELDS.map(({ key, label, mode }) => {
@@ -29,7 +30,7 @@ export const PlanningTime = ({ time, onChange, errors, recent }: Props) => {
           return (
             <label key={key}>
               {label}
-              {key === 'hours' && recent !== null ? ` · zuletzt ${String(recent).replace('.', ',')} h` : ''}
+              {key === 'hours' && recent !== null ? t` · zuletzt ${recent.toLocaleString(locale())} h` : ''}
               <input
                 type="text"
                 inputMode={mode}

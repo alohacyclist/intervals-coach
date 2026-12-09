@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { CoachConfig, Goal, Replan } from '../coach/types.ts'
+import { t } from '../coach/lang.ts'
 import type { PlanningPrefill } from '../coach/planning.ts'
 import { timeAnswersFrom } from '../coach/planning.ts'
 import { getPlanningPrefill, putConfig } from './api.ts'
@@ -47,16 +48,18 @@ export const ReplanFlow = ({ config, replan, result, today, onSaved, onCancel }:
     try {
       onSaved(await putConfig(next))
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Speichern fehlgeschlagen')
+      setError(caught instanceof Error ? caught.message : t('Speichern fehlgeschlagen'))
       setBusy(false)
     }
   }
 
   return (
     <section className="onboarding">
-      <h1>Neue Planung</h1>
+      <h1>{t('Neue Planung')}</h1>
       <p className="onboarding__lead">
-        {replan.label} ist {replan.reason === 'reached' ? 'erreicht' : 'vorbei'}. Was kommt als Nächstes?
+        {replan.reason === 'reached'
+          ? t`${replan.label} ist erreicht. Was kommt als Nächstes?`
+          : t`${replan.label} ist vorbei. Was kommt als Nächstes?`}
       </p>
       <PlanningFlow
         base={replanBase(
@@ -71,7 +74,7 @@ export const ReplanFlow = ({ config, replan, result, today, onSaved, onCancel }:
         today={today}
         busy={busy}
         error={error}
-        leave={{ label: 'Abbrechen', run: onCancel }}
+        leave={{ label: t('Abbrechen'), run: onCancel }}
         onSubmit={(next) => void save(next)}
       />
     </section>

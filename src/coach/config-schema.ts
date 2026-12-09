@@ -10,24 +10,29 @@ import type {
   TrainingBreak,
   WorkoutDestination,
   EnteredZrlRace,
+  EstimatedBlock,
+  RideEstimate,
+  StoredRideEstimate,
   ZrlFormat,
   ZrlRace,
   ZrlSettings,
   ZwiftRoute,
 } from './types.ts'
+import { chosenLevel } from './progression.ts'
 import { ALL_BREAK_KINDS, ALL_SPORTS, ZRL_FORMATS } from './types.ts'
 import type { Equipment } from './types.ts'
 import { MAX_PROPOSAL_DAYS } from './proposals.ts'
 import { ftpOf } from './thresholds.ts'
+import { t } from './lang.ts'
 
 export class ValidationError extends Error {
   constructor(readonly issues: readonly string[]) {
-    super(`Ungültige Konfiguration: ${issues.join('; ')}`)
+    super(t`Ungültige Konfiguration: ${issues.join('; ')}`)
     this.name = 'ValidationError'
   }
 }
 
-const DEFAULT_CONFIG: CoachConfig = {
+const STARTER_CONFIG: Omit<CoachConfig, 'planStart'> = {
   profile: {
     equipment: 'dumbbells',
     sports: [
@@ -69,8 +74,17 @@ const DEFAULT_CONFIG: CoachConfig = {
   zrlRaces: [],
   zrl: { enabled: false, taper: true },
   destinations: {},
-  planStart: new Date().toISOString().slice(0, 10),
 }
+
+/**
+ * Today, read when it is asked for. Read once at module load, a Cloudflare
+ * Worker gets the epoch — its clock stands still outside a request — and every
+ * new athlete started their plan on 1 January 1970.
+ */
+const todayIso = (): string => new Date().toISOString().slice(0, 10)
+
+/** The config a new athlete starts from, with the plan starting today. */
+export const defaultConfig = (): CoachConfig => ({ ...STARTER_CONFIG, planStart: todayIso() })
 
 /** Shape and calendar both: "2026-02-30" looks like a date and would break every weekday lookup. */
 export const isIsoDate = (value: unknown): value is string =>
@@ -97,7 +111,7 @@ const normaliseSessionMinutes = (profile: Record<string, unknown>): SessionMinut
     }
   }
   const legacy = Number(profile['maxSessionMinutes'])
-  if (!Number.isFinite(legacy) || legacy <= 0) return DEFAULT_CONFIG.profile.sessionMinutes
+  if (!Number.isFinite(legacy) || legacy <= 0) return STARTER_CONFIG.profile.sessionMinutes
   return { min: Math.max(30, Math.round(legacy * 0.7)), normal: legacy, max: legacy }
 }
 
@@ -132,7 +146,7 @@ const validateThreshold = (raw: unknown, where: string, issues: string[]): Sport
     return { metric: 'swimPace', cssSecPer100m: Number(threshold['cssSecPer100m']) }
   }
 
-  issues.push(`${where}.metric muss power, pace oder swimPace sein`)
+  issues.push(t`${where}.metric muss power, pace oder swimPace sein`)
   return { metric: 'power', ftp: 0 }
 }
 
@@ -157,12 +171,12 @@ const normaliseSports = (profile: Record<string, unknown>): readonly unknown[] =
 
 const validateSports = (raw: unknown, issues: string[]): readonly SportSetting[] => {
   const entries = Array.isArray(raw) ? raw : []
-  if (entries.length === 0) issues.push('profile.sports braucht mindestens eine Sportart')
+  if (entries.length === 0) issues.push(t('profile.sports braucht mindestens eine Sportart'))
 
   const settings = entries.map((entry, index) => {
     const setting = (entry ?? {}) as Record<string, unknown>
     const where = `profile.sports[${index}]`
-    if (!isSport(setting['sport'])) issues.push(`${where}.sport muss Ride, Run oder Swim sein`)
+    if (!isSport(setting['sport'])) issues.push(t`${where}.sport muss Ride, Run oder Swim sein`)
     return {
       sport: (isSport(setting['sport']) ? setting['sport'] : 'Ride') as Sport,
       threshold: validateThreshold(setting['threshold'], `${where}.threshold`, issues),
@@ -170,7 +184,7 @@ const validateSports = (raw: unknown, issues: string[]): readonly SportSetting[]
   })
 
   const seen = new Set(settings.map((setting) => setting.sport))
-  if (seen.size !== settings.length) issues.push('profile.sports darf jede Sportart nur einmal enthalten')
+  if (seen.size !== settings.length) issues.push(t('profile.sports darf jede Sportart nur einmal enthalten'))
   return settings
 }
 
@@ -182,7 +196,7 @@ const validateProfile = (raw: unknown, issues: string[]): AthleteProfile => {
   if (!positive(sessions['min'])) issues.push('profile.weeklySessions.min muss > 0 sein')
   if (!positive(sessions['max'])) issues.push('profile.weeklySessions.max muss > 0 sein')
   if (positive(sessions['min']) && positive(sessions['max']) && Number(sessions['min']) > Number(sessions['max'])) {
-    issues.push('profile.weeklySessions.min darf nicht über max liegen')
+    issues.push(t('profile.weeklySessions.min darf nicht über max liegen'))
   }
   const sessionMinutes = normaliseSessionMinutes(profile)
   for (const [tier, value] of Object.entries(sessionMinutes)) {
@@ -241,9 +255,9 @@ const formerBestOf = (raw: unknown): Goal['formerBest'] | null => {
 const validateGoal = (raw: unknown, index: number, issues: string[]): Goal => {
   const goal = legacyDistance((raw ?? {}) as Record<string, unknown>)
   const where = `goals[${index}]`
-  if (!isSport(goal['sport'])) issues.push(`${where}.sport muss Ride, Run oder Swim sein`)
-  if (goal['kind'] !== 'ftp' && goal['kind'] !== 'raceTime') issues.push(`${where}.kind muss ftp oder raceTime sein`)
-  if (goal['kind'] === 'ftp' && goal['sport'] !== 'Ride') issues.push(`${where}: ein FTP-Ziel gibt es nur fürs Rad`)
+  if (!isSport(goal['sport'])) issues.push(t`${where}.sport muss Ride, Run oder Swim sein`)
+  if (goal['kind'] !== 'ftp' && goal['kind'] !== 'raceTime') issues.push(t`${where}.kind muss ftp oder raceTime sein`)
+  if (goal['kind'] === 'ftp' && goal['sport'] !== 'Ride') issues.push(t`${where}: ein FTP-Ziel gibt es nur fürs Rad`)
   if (goal['kind'] === 'raceTime' && !positive(goal['distanceKm'])) {
     issues.push(`${where}.distanceKm muss > 0 sein`)
   }
@@ -265,7 +279,7 @@ const validateGoal = (raw: unknown, index: number, issues: string[]): Goal => {
     id: String(goal['id'] ?? `goal-${index}`),
     sport: goal['sport'] as Goal['sport'],
     kind: goal['kind'] as Goal['kind'],
-    label: String(goal['label'] ?? 'Ziel'),
+    label: String(goal['label'] ?? t('Ziel')),
     targetValue: Number(goal['targetValue']),
     currentValue: Number(goal['currentValue']),
     ...(positive(goal['distanceKm']) ? { distanceKm: Number(goal['distanceKm']) } : {}),
@@ -274,6 +288,7 @@ const validateGoal = (raw: unknown, index: number, issues: string[]): Goal => {
     ...(formerBest ? { formerBest } : {}),
     ...(outcome ? { outcome } : {}),
     // Only a race has a race day; anything else is a stale field, dropped rather than refused.
+    ...(goal['taper'] === false ? { taper: false } : {}),
     ...(goal['kind'] === 'raceTime' && positive(goal['raceDayTargetSec'])
       ? { raceDayTargetSec: Math.round(Number(goal['raceDayTargetSec'])) }
       : {}),
@@ -334,6 +349,79 @@ const validateProposals = (raw: unknown): readonly DayProposal[] => {
     .sort((left, right) => left.date.localeCompare(right.date))
     .slice(-MAX_PROPOSAL_DAYS)
 }
+
+/** Half a year of rides without power is far more than a sensor ever fails; older ones go first. */
+export const MAX_RIDE_ESTIMATES = 60
+const VERDICTS: readonly EstimatedBlock['verdict'][] = ['found', 'unclear', 'missing']
+
+const validateEstimatedBlock = (raw: unknown): EstimatedBlock | null => {
+  const block = (raw ?? {}) as Record<string, unknown>
+  const numbers = ['startSecond', 'seconds', 'workWatts', 'restWatts', 'targetWatts'] as const
+  if (!numbers.every((key) => finite(block[key]) && Number(block[key]) >= 0)) return null
+  const verdict = VERDICTS.find((entry) => entry === block['verdict'])
+  if (!verdict) return null
+  return {
+    startSecond: Number(block['startSecond']),
+    seconds: Number(block['seconds']),
+    verdict,
+    workWatts: Number(block['workWatts']),
+    restWatts: Number(block['restWatts']),
+    targetWatts: Number(block['targetWatts']),
+  }
+}
+
+const validateRideEstimate = (raw: unknown): RideEstimate | null => {
+  const estimate = (raw ?? {}) as Record<string, unknown>
+  const numbers = ['version', 'load', 'intensity', 'weightedWatts', 'averageWatts'] as const
+  if (!numbers.every((key) => finite(estimate[key]) && Number(estimate[key]) >= 0)) return null
+  const zones = (estimate['zoneSeconds'] ?? {}) as Record<string, unknown>
+  const blocks = Array.isArray(estimate['blocks']) ? estimate['blocks'].map(validateEstimatedBlock) : []
+  if (blocks.some((block) => block === null)) return null
+  return {
+    version: Number(estimate['version']),
+    load: Number(estimate['load']),
+    intensity: Number(estimate['intensity']),
+    weightedWatts: Number(estimate['weightedWatts']),
+    averageWatts: Number(estimate['averageWatts']),
+    zoneSeconds: Object.fromEntries(
+      Object.entries(zones).filter(
+        (entry): entry is [string, number] => /^(Z[1-7]|SS)$/.test(entry[0]) && finite(entry[1]) && entry[1] >= 0,
+      ),
+    ),
+    blocks: blocks.filter((block): block is EstimatedBlock => block !== null),
+  }
+}
+
+/** Only levels a family has; anything else falls back to what the intervals earned. */
+export const validateLevelChoices = (raw: unknown): Readonly<Record<string, number>> =>
+  raw !== null && typeof raw === 'object' && !Array.isArray(raw)
+    ? Object.fromEntries(
+        Object.entries(raw as Record<string, unknown>).flatMap(([family, level]) =>
+          typeof level === 'number' && chosenLevel(family, { [family]: level }) !== null ? [[family, level]] : [],
+        ),
+      )
+    : {}
+
+const validateRideEstimates = (raw: unknown): readonly StoredRideEstimate[] =>
+  (Array.isArray(raw) ? raw : [])
+    .map((entry) => (entry ?? {}) as Record<string, unknown>)
+    .filter(
+      (entry) =>
+        typeof entry['activityId'] === 'string' &&
+        entry['activityId'].length > 0 &&
+        isIsoDate(entry['date']) &&
+        finite(entry['version']) &&
+        (entry['templateId'] === null || typeof entry['templateId'] === 'string'),
+    )
+    .map((entry) => ({
+      activityId: String(entry['activityId']),
+      date: String(entry['date']),
+      templateId: entry['templateId'] === null ? null : String(entry['templateId']),
+      version: Number(entry['version']),
+      estimate: entry['estimate'] === null ? null : validateRideEstimate(entry['estimate']),
+    }))
+    .sort((left, right) => left.date.localeCompare(right.date))
+    .slice(-MAX_RIDE_ESTIMATES)
 
 /** A round is six races; a season holds four rounds. Past races are kept for a while, then dropped. */
 export const MAX_ZRL_RACES = 40
@@ -447,7 +535,13 @@ export const validateConfig = (raw: unknown): CoachConfig => {
     zrlRaces: validateZrlRaces(input['zrlRaces']),
     zrl: validateZrlSettings(input['zrl'], validateZrlRaces(input['zrlRaces'])),
     destinations: validateDestinations(input['destinations']),
-    planStart: isIsoDate(input['planStart']) ? input['planStart'] : DEFAULT_CONFIG.planStart,
+    planStart: isIsoDate(input['planStart']) ? input['planStart'] : todayIso(),
+    // Only once there is one, so a config without rides to estimate reads back as it was written.
+    ...(Array.isArray(input['rideEstimates']) ? { rideEstimates: validateRideEstimates(input['rideEstimates']) } : {}),
+    // Likewise only once a level was chosen.
+    ...(input['levelChoices'] !== undefined && Object.keys(validateLevelChoices(input['levelChoices'])).length > 0
+      ? { levelChoices: validateLevelChoices(input['levelChoices']) }
+      : {}),
   }
 
   if (issues.length > 0) throw new ValidationError(issues)
@@ -457,7 +551,7 @@ export const validateConfig = (raw: unknown): CoachConfig => {
 /** Raised when a user is authenticated but has not completed onboarding yet. */
 export class MissingConfigError extends Error {
   constructor() {
-    super('Onboarding noch nicht abgeschlossen')
+    super(t('Onboarding noch nicht abgeschlossen'))
     this.name = 'MissingConfigError'
   }
 }
@@ -468,4 +562,3 @@ export type ConfigStore = {
   readonly save: (config: CoachConfig) => Promise<CoachConfig>
 }
 
-export { DEFAULT_CONFIG }

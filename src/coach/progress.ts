@@ -1,21 +1,25 @@
 import type {
   Activity,
-  BenchmarkStatus,
+  AthleteProfile,
   FamilyLevel,
   FitnessPoint,
   Forecast,
+  GoalOption,
   Progress,
   SeasonWeek,
+  SportStanding,
   Sport,
-  Stimulus,
+  TrainingBreak,
+  Phase,
   WeekLoad,
 } from './types.ts'
 import { STIMULUS_LABELS } from './types.ts'
 import { addDays, diffDays, startOfWeek } from './dates.ts'
-import { ATL_DAYS, CTL_DAYS, dailyLoads, ewmaSeries } from './fitness.ts'
+import { ATL_DAYS, computeFitness, CTL_DAYS, dailyLoads, ewmaSeries } from './fitness.ts'
 import { LIBRARY } from './library.ts'
 import type { Completion } from './progression.ts'
-import { levelFor } from './progression.ts'
+import { chosenLevel, levelFor } from './progression.ts'
+import { fitnessCeiling } from './ceiling.ts'
 
 /**
  * What the plan page cannot answer: am I getting anywhere? The daily view asks
@@ -23,15 +27,6 @@ import { levelFor } from './progression.ts'
  * monthly. Every number here comes out of activities the plan already loaded,
  * so the page costs no extra call to intervals.icu.
  */
-
-/** Only for a caller that asks for the series alone, as the tests do. */
-const EMPTY_BENCHMARK: BenchmarkStatus = {
-  due: false,
-  weeksSinceLast: null,
-  intervalWeeks: 0,
-  sessions: [],
-  results: [],
-}
 
 /** Below this, curves and weekly bars show a start-up ramp rather than a trend. */
 export const EARLY_DAYS = 14
@@ -108,6 +103,7 @@ const familyLevels = (
   completions: readonly Completion[],
   sports: readonly Sport[],
   longestMinutes: number,
+  choices: Readonly<Record<string, number>> | undefined,
 ): readonly FamilyLevel[] => {
   const families = [...new Set(LIBRARY.map((template) => template.family).filter(Boolean))]
   return families
@@ -128,7 +124,9 @@ const familyLevels = (
         (left, right) => left - right,
       )
       const top = levels[levels.length - 1] ?? 1
-      const level = Math.min(levelFor(family, completions), top)
+      const earned = Math.min(levelFor(family, completions), top)
+      const chosen = chosenLevel(family, choices)
+      const level = Math.min(chosen ?? earned, top)
       const next = members.find((template) => (template.level ?? 1) === level + 1)
       const here = members.find((template) => (template.level ?? 1) === level)
       return [
@@ -137,6 +135,8 @@ const familyLevels = (
           sport: members[0]?.sport ?? ('Ride' as Sport),
           label: STIMULUS_LABELS[members[0]?.stimulus ?? 'ENDURANCE'],
           level,
+          earned,
+          chosen,
           top,
           current: here?.name ?? null,
           next: next?.name ?? null,
@@ -147,7 +147,6 @@ const familyLevels = (
 }
 
 type Achievements = {
-  readonly benchmark: BenchmarkStatus
   readonly forecast: readonly Forecast[]
   /** The athlete's own sports; empty means every family in the library. */
   readonly sports: readonly Sport[]
@@ -155,6 +154,18 @@ type Achievements = {
   readonly longestMinutes?: number
   readonly season?: readonly SeasonWeek[]
   readonly seasonNote?: string | null
+  /** Needs wellness and the profile, which only the route holds. */
+  readonly standing?: readonly SportStanding[]
+  /** Worked out from the goals and the standing, which only the route holds. */
+  readonly goalOptions?: readonly GoalOption[]
+  /** Levels the athlete chose, per family. */
+  readonly levelChoices?: Readonly<Record<string, number>>
+  /** What reading the ceiling needs from the config; without it none is read. */
+  readonly ceiling?: {
+    readonly profile: AthleteProfile
+    readonly breaks: readonly TrainingBreak[]
+    readonly phase: Phase
+  }
 }
 
 export const buildProgress = (
@@ -163,7 +174,7 @@ export const buildProgress = (
   today: string,
   historyDays = 180,
   weeks = 12,
-  achieved: Achievements = { benchmark: EMPTY_BENCHMARK, forecast: [], sports: [] },
+  achieved: Achievements = { forecast: [], sports: [] },
 ): Progress => {
   const from = addDays(today, -historyDays)
   const inRange = activities.filter((entry) => entry.date >= from && entry.date <= today)
@@ -177,10 +188,15 @@ export const buildProgress = (
     today,
     historyDays,
     fitness: fitnessSeries(activities, today, historyDays),
+    // Read from the fitness the plan steers by and the last four weeks, whatever span the page shows.
+    ceiling: achieved.ceiling
+      ? fitnessCeiling(activities, today, computeFitness(activities, today).ctl, achieved.ceiling)
+      : null,
     weeks: weeklyLoads(activities, today, weeks),
-    levels: familyLevels(completions, achieved.sports, achieved.longestMinutes ?? Infinity),
-    benchmark: achieved.benchmark,
+    levels: familyLevels(completions, achieved.sports, achieved.longestMinutes ?? Infinity, achieved.levelChoices),
     forecast: achieved.forecast,
+    standing: achieved.standing ?? [],
+    goalOptions: achieved.goalOptions ?? [],
     // The band comes from the calendar, not from activities; the route fills it.
     season: achieved.season ?? [],
     seasonNote: achieved.seasonNote ?? null,

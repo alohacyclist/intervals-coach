@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { goalForSport, primaryGoal } from '../src/coach/phase.ts'
 import { phaseAt } from '../src/coach/season.ts'
-import { goalRaceAround } from '../src/coach/goal-race.ts'
+import { goalRacesAround } from '../src/coach/goal-race.ts'
 import { ftpGoalWeekFrom, thresholdTestDue } from '../src/coach/threshold-test.ts'
 import { planDays } from '../src/coach/engine.ts'
 import { buildState } from '../src/coach/state.ts'
@@ -56,9 +56,9 @@ describe('which goal steers the plan', () => {
     expect(phaseAt(bRaceIn(5), TODAY)).not.toBe('TAPER')
   })
 
-  it('tapers for a B race that is the only goal', () => {
+  it('gives a B race no taper week even as the only goal: it gets its easy days', () => {
     const cfg = withGoals({ ...runGoal, priority: 'B', targetDate: addDays(TODAY, 5) })
-    expect(phaseAt(cfg, TODAY)).toBe('TAPER')
+    expect(phaseAt(cfg, TODAY)).toBe('SPECIFIC')
   })
 })
 
@@ -66,19 +66,21 @@ describe('the days before a B race', () => {
   const sports = ['Ride', 'Run'] as const
 
   it('keeps training normal until two days before', () => {
-    expect(goalRaceAround(bRaceIn(5), sports, TODAY)).toBeNull()
-    expect(goalRaceAround(bRaceIn(3), sports, TODAY)).toBeNull()
+    for (const daysOut of [5, 3]) {
+      const around = goalRacesAround(bRaceIn(daysOut), sports, TODAY)
+      expect([around.race, around.raceTomorrow, around.raceInTwoDays, around.raceSoon]).toEqual([null, null, null, null])
+    }
   })
 
   it('keeps the last two days easy and the race day a race', () => {
-    expect(goalRaceAround(bRaceIn(2), sports, TODAY)?.daysOut).toBe(2)
-    expect(goalRaceAround(bRaceIn(1), sports, TODAY)?.daysOut).toBe(1)
-    expect(goalRaceAround(bRaceIn(0), sports, TODAY)?.daysOut).toBe(0)
+    expect(goalRacesAround(bRaceIn(2), sports, TODAY).raceInTwoDays?.id).toBe('10k-sub36')
+    expect(goalRacesAround(bRaceIn(1), sports, TODAY).raceTomorrow?.id).toBe('10k-sub36')
+    expect(goalRacesAround(bRaceIn(0), sports, TODAY).race?.id).toBe('10k-sub36')
   })
 
   it('sharpens for a B race that is the only goal', () => {
     const cfg = withGoals({ ...runGoal, priority: 'B', targetDate: addDays(TODAY, 4) })
-    expect(goalRaceAround(cfg, sports, TODAY)?.daysOut).toBe(4)
+    expect(goalRacesAround(cfg, sports, TODAY).raceSoon?.daysOut).toBe(4)
   })
 })
 
@@ -97,23 +99,23 @@ describe('the test in the week of an FTP goal', () => {
 
   it('is due in the taper, however recent the last test', () => {
     const from = addDays(TODAY, -2)
-    const due = thresholdTestDue('Ride', tested(20), TODAY, fit, 'TAPER', false, 90, 2, from)
+    const due = thresholdTestDue('Ride', tested(20), TODAY, fit, 'TAPER', false, 90, 2, { goalWeekFrom: from })
     expect(due?.templateId).toBe('test-bike-ftp20')
     expect(due?.reason).toContain('Zielwoche')
   })
 
   it('is asked for once, not again after it was ridden in the goal week', () => {
     const from = addDays(TODAY, -2)
-    expect(thresholdTestDue('Ride', tested(1), TODAY, fit, 'TAPER', false, 90, 2, from)).toBeNull()
-    expect(thresholdTestDue('Ride', tested(3), TODAY, fit, 'TAPER', false, 90, 2, from)).not.toBeNull()
+    expect(thresholdTestDue('Ride', tested(1), TODAY, fit, 'TAPER', false, 90, 2, { goalWeekFrom: from })).toBeNull()
+    expect(thresholdTestDue('Ride', tested(3), TODAY, fit, 'TAPER', false, 90, 2, { goalWeekFrom: from })).not.toBeNull()
   })
 
   it('still yields to fatigue, a break and the time budget', () => {
     const from = addDays(TODAY, -2)
     const tired = { ctl: 40, atl: 62, tsb: -22 }
-    expect(thresholdTestDue('Ride', [], TODAY, tired, 'TAPER', false, 90, 2, from)).toBeNull()
-    expect(thresholdTestDue('Ride', [], TODAY, fit, 'TAPER', true, 90, 2, from)).toBeNull()
-    expect(thresholdTestDue('Ride', [], TODAY, fit, 'TAPER', false, 40, 2, from)).toBeNull()
+    expect(thresholdTestDue('Ride', [], TODAY, tired, 'TAPER', false, 90, 2, { goalWeekFrom: from })).toBeNull()
+    expect(thresholdTestDue('Ride', [], TODAY, fit, 'TAPER', true, 90, 2, { goalWeekFrom: from })).toBeNull()
+    expect(thresholdTestDue('Ride', [], TODAY, fit, 'TAPER', false, 40, 2, { goalWeekFrom: from })).toBeNull()
   })
 
   it('puts the test into the plan of the goal week', () => {

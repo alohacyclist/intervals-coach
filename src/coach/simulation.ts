@@ -9,9 +9,21 @@ import type {
 } from './types.ts'
 import { ALL_SPORTS } from './types.ts'
 import { startOfWeek } from './dates.ts'
-import { projectFitness } from './fitness.ts'
+import { HARD_ON_LOAD_ALONE, projectFitness } from './fitness.ts'
 import type { Effort } from './done.ts'
+import type { Completion } from './progression.ts'
 import { intensityClass } from './library.ts'
+import { daysSinceAnyTest } from './threshold-test.ts'
+import { daysSinceGoalRace } from './race-result.ts'
+import { t } from './lang.ts'
+
+/**
+ * Minimum days between two hard runs. Heart and metabolism are ready again after
+ * 48 hours, which is what the general spacing guards; tendons and bones take the
+ * impact of every stride and need longer. A ride costs them next to nothing, so
+ * in between the quality goes to the bike and the run stays light.
+ */
+export const RUN_HARD_SPACING_DAYS = 3
 
 export const STALE_STIMULUS_DAYS = 28
 
@@ -27,8 +39,16 @@ export type Simulation = {
   readonly stimulusAge: Readonly<Record<string, number>>
   readonly usedTemplateIds: readonly string[]
   readonly strengthThisWeek: number
-  /** One maximal test a week at most — the second would measure the first. */
-  readonly testedThisWeek: boolean
+  /**
+   * Days since the last maximal test in any sport, done or planned in this
+   * projection; see TEST_SPACING_DAYS.
+   */
+  readonly daysSinceTest: number
+  /**
+   * Sports whose test the projection already holds. Not done yet, it would
+   * otherwise still be due on every later day — the same test twice.
+   */
+  readonly testsPlanned: readonly Sport[]
   readonly consecutiveRest: number
   readonly weekStart: string
 }
@@ -40,7 +60,11 @@ const strengthThisWeekFrom = (state: TrainingState, config: CoachConfig): number
   return Math.max(state.strengthSessionsThisWeek, logged)
 }
 
-export const initSimulation = (state: TrainingState, config: CoachConfig): Simulation => ({
+export const initSimulation = (
+  state: TrainingState,
+  config: CoachConfig,
+  completions: readonly Completion[],
+): Simulation => ({
   fitness: state.overall,
   daysSinceHard: state.daysSinceHard,
   lastHardLoad: state.lastHardLoad,
@@ -54,7 +78,9 @@ export const initSimulation = (state: TrainingState, config: CoachConfig): Simul
   ),
   usedTemplateIds: [],
   strengthThisWeek: strengthThisWeekFrom(state, config),
-  testedThisWeek: false,
+  // A goal race was as maximal as any test, so the next test keeps its distance from it too.
+  daysSinceTest: Math.min(daysSinceAnyTest(completions, state.today), daysSinceGoalRace(config, state.today)),
+  testsPlanned: [],
   consecutiveRest: state.consecutiveRestDays,
   weekStart: startOfWeek(state.today),
 })
@@ -64,6 +90,13 @@ export const stimulusAge = (simulation: Simulation, sport: Sport, stimulus: Stim
 
 export const minDaysSinceHard = (simulation: Simulation, sports: readonly Sport[]): number =>
   Math.min(...sports.map((sport) => simulation.daysSinceHard[sport]))
+
+/** Whether the legs are still carrying the last hard run, whatever else has recovered. */
+export const legsRecovering = (simulation: Simulation, sport: Sport): boolean =>
+  sport === 'Run' && simulation.daysSinceHard.Run < RUN_HARD_SPACING_DAYS
+
+export const legsNote = (simulation: Simulation): string =>
+  t`Harter Lauf vor ${simulation.daysSinceHard.Run} Tagen — Sehnen und Knochen brauchen 72h, Kreislauf ist bereit`
 
 /** The load of the session that is holding the next hard day back. */
 export const blockingHardLoad = (simulation: Simulation, sports: readonly Sport[]): number => {
@@ -80,15 +113,21 @@ export const blockingHardLoad = (simulation: Simulation, sports: readonly Sport[
  * as moderate, it spent neither the week's budget nor the spacing, and the same
  * day came back the next day and the one after.
  */
-export const plannedEffort = (session: PlannedSession, dayType: DayType): Effort => ({
-  sport: session.sport,
-  load: session.template.load,
-  minutes:
-    session.variants.find((variant) => variant.tier === session.suggestedTier)?.minutes ??
-    session.template.minutes,
-  hard: dayType === 'KEY' || intensityClass(session.template.stimulus) === 'hard',
-  stimuli: [session.template.stimulus],
-})
+export const plannedEffort = (session: PlannedSession, dayType: DayType): Effort => {
+  // With more time today, the longer version is the one the athlete set out to ride.
+  const extra = session.variants.find((variant) => variant.tier === 'extra')
+  const load = extra?.load ?? session.template.load
+  return {
+    sport: session.sport,
+    load,
+    minutes:
+      extra?.minutes ??
+      session.variants.find((variant) => variant.tier === session.suggestedTier)?.minutes ??
+      session.template.minutes,
+    hard: dayType === 'KEY' || intensityClass(session.template.stimulus) === 'hard' || load >= HARD_ON_LOAD_ALONE,
+    stimuli: [session.template.stimulus],
+  }
+}
 
 export const advance = (
   simulation: Simulation,
@@ -96,7 +135,10 @@ export const advance = (
   offered: readonly PlannedSession[],
   strengthAdded: boolean,
   nextDate: string,
-  tested: boolean,
+  /** The sports measured on this day, done or still planned. */
+  tested: readonly Sport[],
+  /** Whether this day is a goal race: maximal, so the next test keeps its distance as from a test. */
+  raced: boolean,
 ): Simulation => {
   const sameWeek = startOfWeek(nextDate) === simulation.weekStart
   const sessions = efforts.filter((effort) => effort.sport !== 'Other')
@@ -146,7 +188,8 @@ export const advance = (
       ...offered.map((option) => option.template.id),
     ],
     strengthThisWeek: sameWeek ? simulation.strengthThisWeek + (strengthAdded ? 1 : 0) : 0,
-    testedThisWeek: (sameWeek && simulation.testedThisWeek) || tested,
+    daysSinceTest: tested.length > 0 || raced ? 1 : simulation.daysSinceTest + 1,
+    testsPlanned: [...new Set([...simulation.testsPlanned, ...tested])],
     consecutiveRest: efforts.length > 0 ? 0 : simulation.consecutiveRest + 1,
     weekStart: sameWeek ? simulation.weekStart : startOfWeek(nextDate),
   }

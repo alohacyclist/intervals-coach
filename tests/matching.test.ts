@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { matchedCompletions, mergeCompletions } from '../src/coach/matching.ts'
-import { completionsFrom } from '../src/coach/progression.ts'
+import { matchedCompletions, mergeCompletions, withScheduled } from '../src/coach/matching.ts'
+import { completionsFrom, scheduledFrom } from '../src/coach/progression.ts'
 import { addDays } from '../src/coach/dates.ts'
 import type { Activity, DayProposal } from '../src/coach/types.ts'
 import { activity, config, plannedEvent, TODAY } from './fixtures.ts'
@@ -81,6 +81,36 @@ describe('recognising a proposal without the calendar', () => {
       evidence: 'similar',
       variant: 'short',
     })
+  })
+
+  it('credits the 40/20 ridden inside a two hour ride', () => {
+    const ride = activity(1, 'Ride', {
+      load: 125,
+      movingTimeSec: 120 * 60,
+      zoneSeconds: { Z1: 1500, Z2: 4600, Z5: 600, Z6: 300, Z7: 200 },
+    })
+    const [match] = matchedCompletions([proposal(1, ['bike-vo2-3040', 'run-easy-strides'])], [ride], config.profile)
+    expect(match).toMatchObject({ templateId: 'bike-vo2-3040', evidence: 'exact', variant: 'full' })
+  })
+
+  it('does not take a long ride with a few surges for the 40/20', () => {
+    const ride = activity(1, 'Ride', {
+      load: 110,
+      movingTimeSec: 120 * 60,
+      zoneSeconds: { Z1: 1500, Z2: 5200, Z5: 400 },
+    })
+    expect(matchedCompletions([proposal(1, ['bike-vo2-3040'])], [ride], config.profile)).toEqual([])
+  })
+
+  it('credits base riding that went on for longer', () => {
+    const ride = activity(1, 'Ride', { load: 92, movingTimeSec: 120 * 60, zoneSeconds: { Z1: 1800, Z2: 5400 } })
+    const [match] = matchedCompletions([proposal(1, ['bike-endurance-75'])], [ride], config.profile)
+    expect(match).toMatchObject({ templateId: 'bike-endurance-75', variant: 'full' })
+  })
+
+  it('does not stretch a recovery spin into two hours', () => {
+    const ride = activity(1, 'Ride', { load: 80, movingTimeSec: 120 * 60, zoneSeconds: { Z1: 6000, Z2: 1200 } })
+    expect(matchedCompletions([proposal(1, ['bike-recovery-40'])], [ride], config.profile)).toEqual([])
   })
 
   it('stays within the sport', () => {
@@ -166,8 +196,89 @@ describe('recognising a proposal without the calendar', () => {
     const merged = mergeCompletions(
       completionsFrom([event], [ride]),
       matchedCompletions([proposal(2, ['bike-thr-short-3x8'])], [ride], config.profile),
+      [ride],
+      config.profile,
     )
     expect(merged).toHaveLength(1)
     expect(merged[0]).toMatchObject({ evidence: 'calendar', compliance: 88 })
+  })
+
+  describe('with an easy and a hard session on the calendar', () => {
+    const date = addDays(TODAY, -2)
+    const easyEvent = plannedEvent(2, 'Grundlage 75min', { externalId: `coach:${date}:bike-endurance-75:75` })
+    const hardEvent = plannedEvent(2, 'Schwelle kompakt 3x8min', { externalId: `coach:${date}:bike-thr-short-3x8:49` })
+    const offered = [proposal(2, ['bike-endurance-75', 'bike-thr-short-3x8'])]
+
+    const merge = (ride: Activity) =>
+      mergeCompletions(
+        completionsFrom([easyEvent, hardEvent], [ride]),
+        matchedCompletions(offered, [ride], config.profile),
+        [ride],
+        config.profile,
+      )
+
+    it('credits the hard session ridden, though intervals.icu paired the ride with the easy one', () => {
+      const merged = merge(thresholdRide(2, { pairedEventId: easyEvent.id, compliance: 41 }))
+      expect(merged).toHaveLength(1)
+      expect(merged[0]).toMatchObject({ templateId: 'bike-thr-short-3x8', evidence: 'exact', compliance: null })
+    })
+
+    it('credits the easy session ridden, though intervals.icu paired the ride with the hard one', () => {
+      const ride = activity(2, 'Ride', { load: 50, zoneSeconds: easy, pairedEventId: hardEvent.id, compliance: 30 })
+      const [merged] = merge(ride)
+      expect(merged).toMatchObject({ templateId: 'bike-endurance-75', compliance: null })
+    })
+
+    it('credits a short threshold run whose few minutes in Z4 leave the rest of it easy', () => {
+      const runEvent = plannedEvent(2, 'Locker 40min + Steigerungen', {
+        sport: 'Run',
+        externalId: `coach:${date}:run-easy-strides:46`,
+      })
+      const run = activity(2, 'Run', {
+        load: 50,
+        movingTimeSec: 40 * 60,
+        zoneSeconds: { Z1: 600, Z2: 1200, Z3: 300, Z4: 480, Z5: 120 },
+        pairedEventId: runEvent.id,
+        compliance: 40,
+      })
+      const [merged] = mergeCompletions(
+        completionsFrom([runEvent], [run]),
+        matchedCompletions([proposal(2, ['run-easy-strides', 'run-thr-short-3x1k'])], [run], config.profile),
+        [run],
+        config.profile,
+      )
+      expect(merged).toMatchObject({ templateId: 'run-thr-short-3x1k', evidence: 'exact', compliance: null })
+    })
+
+    it('credits the hard session sent to the calendar on a rest day that offered nothing', () => {
+      const runEasy = plannedEvent(2, 'Locker 40min + Steigerungen', {
+        sport: 'Run',
+        externalId: `coach:${date}:run-easy-strides:46`,
+      })
+      const runHard = plannedEvent(2, 'Schwelle kompakt 3x1km', {
+        sport: 'Run',
+        externalId: `coach:${date}:run-thr-short-3x1k:33`,
+      })
+      const run = activity(2, 'Run', {
+        load: 43,
+        movingTimeSec: 33 * 60,
+        zoneSeconds: { Z2: 1200, Z3: 80, Z4: 720 },
+        pairedEventId: runEasy.id,
+        compliance: 91,
+      })
+      const events = [runEasy, runHard]
+      const [merged] = mergeCompletions(
+        completionsFrom(events, [run]),
+        matchedCompletions(withScheduled([proposal(2, [])], scheduledFrom(events)), [run], config.profile),
+        [run],
+        config.profile,
+      )
+      expect(merged).toMatchObject({ templateId: 'run-thr-short-3x1k', compliance: null })
+    })
+
+    it('keeps the pairing when the ride was the paired session', () => {
+      const [merged] = merge(thresholdRide(2, { pairedEventId: hardEvent.id, compliance: 92 }))
+      expect(merged).toMatchObject({ templateId: 'bike-thr-short-3x8', evidence: 'calendar', compliance: 92 })
+    })
   })
 })

@@ -1,13 +1,14 @@
 import type { Forecast, ForecastOption, Goal } from '../../coach/types.ts'
 import { showRange } from '../../coach/forecast.ts'
+import { perLang, t } from '../../coach/lang.ts'
 import type { Assessment } from '../planning.ts'
 import { SeasonBand } from './SeasonBand.tsx'
 
-const VERDICT_LABEL: Record<Forecast['verdict'], string> = {
-  likely: 'wahrscheinlich',
-  possible: 'möglich',
-  unlikely: 'unwahrscheinlich',
-}
+const VERDICT_LABEL: Record<Forecast['verdict'], string> = perLang(() => ({
+  likely: t('wahrscheinlich'),
+  possible: t('möglich'),
+  unlikely: t('unwahrscheinlich'),
+}))
 
 type Props = {
   readonly goals: readonly Goal[]
@@ -21,7 +22,7 @@ const GoalAssessment = ({ goal, entry, onOption }: { goal: Goal; entry: Forecast
       <strong>{goal.label}</strong>
       <span className={`badge badge--${entry.verdict}`}>{VERDICT_LABEL[entry.verdict]}</span>
     </div>
-    {entry.range !== null && <p className="goal__value">Schätzung: {showRange(goal, entry.range)}</p>}
+    {entry.range !== null && <p className="goal__value">{t`Schätzung: ${showRange(goal, entry.range)}`}</p>}
     <p className="goal__message">{entry.message}</p>
     {entry.options.length > 0 && (
       <div className="planning__options">
@@ -43,11 +44,10 @@ const GoalAssessment = ({ goal, entry, onOption }: { goal: Goal; entry: Forecast
 
 export const PlanningAssessment = ({ goals, assessment, onOption }: Props) => (
   <fieldset>
-    <legend>Einschätzung</legend>
+    <legend>{t('Einschätzung')}</legend>
     {goals.length === 0 && (
       <p className="hint">
-        Ohne Ziel wechselt der Plan Grundlage und Aufbau in Vier-Wochen-Blöcken und setzt ab und zu eine
-        Standortbestimmung.
+        {t('Ohne Ziel wechselt der Plan Grundlage und Aufbau in Vier-Wochen-Blöcken und setzt ab und zu eine Standortbestimmung.')}
       </p>
     )}
     {goals.map((goal) => {
@@ -55,6 +55,6 @@ export const PlanningAssessment = ({ goals, assessment, onOption }: Props) => (
       return entry ? <GoalAssessment key={goal.id} goal={goal} entry={entry} onOption={onOption} /> : null
     })}
     <SeasonBand season={assessment.season} note={assessment.note} />
-    {assessment.firstTest && <p className="hint">Erste Woche: Test. Danach wird die Einschätzung genauer.</p>}
+    {assessment.firstTest && <p className="hint">{t('Erste Woche: Test. Danach wird die Einschätzung genauer.')}</p>}
   </fieldset>
 )

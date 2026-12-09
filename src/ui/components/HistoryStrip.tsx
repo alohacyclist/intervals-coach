@@ -1,15 +1,16 @@
 import type { AdherenceDay, AdherenceStatus } from '../../coach/types.ts'
 import { SPORT_LABELS } from '../../coach/types.ts'
 import { ExecutionCard, comparable } from './ExecutionCard.tsx'
+import { t } from '../../coach/lang.ts'
 
 const STATUS_LABEL: Readonly<Record<AdherenceStatus, string>> = {
-  done: 'geplant und absolviert',
-  race: 'Rennen',
-  switched: 'anders trainiert als geplant',
-  missed: 'geplant, nicht absolviert',
-  open: 'heute, noch offen',
-  unplanned: 'spontan trainiert',
-  rest: 'Ruhetag',
+  done: t('geplant und absolviert'),
+  race: t('Rennen'),
+  switched: t('anders trainiert als geplant'),
+  missed: t('geplant, nicht absolviert'),
+  open: t('heute, noch offen'),
+  unplanned: t('spontan trainiert'),
+  rest: t('Ruhetag'),
 }
 
 /** The status as a shape, so it reads without colour, on touch and aloud. */
@@ -23,13 +24,17 @@ export const STATUS_MARK: Readonly<Record<AdherenceStatus, string>> = {
   rest: '·',
 }
 
+/** Every status a day can carry, so no mark in the strip goes unexplained. */
+const LEGEND = Object.keys(STATUS_MARK) as readonly AdherenceStatus[]
+
 const sportOf = (day: AdherenceDay): string =>
   day.completedSport && day.completedSport !== 'Other' ? SPORT_LABELS[day.completedSport] : 'Training'
 
 const detail = (day: AdherenceDay): string => {
   const date = `${day.date.slice(8, 10)}.${day.date.slice(5, 7)}.`
-  const planned = day.planned.length > 0 ? `geplant: ${day.planned.join(' oder ')}` : 'nichts geplant'
-  const done = day.completed ? `${sportOf(day)}: ${day.completed} (${day.load} TSS)` : 'kein Training'
+  const planned = day.planned.length > 0 ? t`geplant: ${day.planned.join(t(' oder '))}` : t('nichts geplant')
+  const load = day.estimated ? t`~${day.load} TSS, aus Tempo geschätzt` : `${day.load} TSS`
+  const done = day.completed ? `${sportOf(day)}: ${day.completed} (${load})` : t('kein Training')
   return `${date} — ${planned} · ${done}`
 }
 
@@ -50,15 +55,15 @@ export const HistoryStrip = ({ history }: { readonly history: readonly Adherence
   return (
     <section className="history">
       <div className="history__head">
-        <h2>Letzte 7 Tage</h2>
-        <span className="history__summary">{trained} Tage trainiert</span>
+        <h2>{t('Letzte 7 Tage')}</h2>
+        <span className="history__summary">{trained}{t(' Tage trainiert')}</span>
       </div>
 
       <ol className="history__strip">
         {history.map((day) => (
           <li key={day.date} className={`history__day history__day--${day.status}`} title={detail(day)}>
             <span className="history__weekday">{day.weekday}</span>
-            <span className="history__load">{day.load > 0 ? day.load : '–'}</span>
+            <span className="history__load">{day.load > 0 ? `${day.estimated ? '~' : ''}${day.load}` : '–'}</span>
             <span className="history__mark" aria-hidden="true">
               {STATUS_MARK[day.status]}
             </span>
@@ -69,34 +74,12 @@ export const HistoryStrip = ({ history }: { readonly history: readonly Adherence
         ))}
       </ol>
 
-      {last && (
-        <p className="history__last">
-          Zuletzt geplant: <strong>{last.planned.join(' oder ')}</strong> am{' '}
-          {last.date.slice(8, 10)}.{last.date.slice(5, 7)}. —{' '}
-          {last.status === 'done' ? (
-            <span className="history__ok">
-              absolviert
-              {last.compliance !== null && ` (${Math.round(last.compliance)} % Übereinstimmung)`}
-            </span>
-          ) : last.status === 'switched' || last.status === 'race' ? (
-            <span className="history__alt">
-              stattdessen {sportOf(last)}: {last.completed}
-            </span>
-          ) : (
-            <span className="history__miss">nicht absolviert</span>
-          )}
-        </p>
-      )}
-
-      {compare && (
-        <ExecutionCard activityId={compare.activityId} templateId={compare.templateId} date={compare.date} />
-      )}
-
       {/* A legend is understood once; after that it is only chrome above the data. */}
       <details className="disclose history__key">
-        <summary>Legende</summary>
+        <summary>{t('Legende')}</summary>
         <p className="history__legend">
-          {(['done', 'race', 'switched', 'unplanned', 'missed', 'rest'] as const).map((status) => (
+          <span>{t('Zahl: Belastung (TSS), ~ geschätzt')}</span>
+          {LEGEND.map((status) => (
             <span key={status}>
               <i className={`history__dot history__day--${status}`} aria-hidden="true">
                 {STATUS_MARK[status]}
@@ -106,6 +89,29 @@ export const HistoryStrip = ({ history }: { readonly history: readonly Adherence
           ))}
         </p>
       </details>
+
+      {last && (
+        <p className="history__last">
+          {t('Zuletzt geplant: ')}<strong>{last.planned.join(t(' oder '))}</strong>{t(' am')}{' '}
+          {last.date.slice(8, 10)}.{last.date.slice(5, 7)}. —{' '}
+          {last.status === 'done' ? (
+            <span className="history__ok">
+              {t('absolviert')}
+              {last.compliance !== null && t` (${Math.round(last.compliance)} % Übereinstimmung)`}
+            </span>
+          ) : last.status === 'switched' || last.status === 'race' ? (
+            <span className="history__alt">
+              {t('stattdessen ')}{sportOf(last)}: {last.completed}
+            </span>
+          ) : (
+            <span className="history__miss">{t('nicht absolviert')}</span>
+          )}
+        </p>
+      )}
+
+      {compare && (
+        <ExecutionCard activityId={compare.activityId} templateId={compare.templateId} date={compare.date} />
+      )}
     </section>
   )
 }

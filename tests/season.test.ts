@@ -227,7 +227,6 @@ describe('when a block measures', () => {
     daysSinceAnySession: 2,
     runsLast6Weeks: 12,
     goals: cfg.goals,
-    planStart: cfg.planStart,
     ...overrides,
   })
 
@@ -254,9 +253,8 @@ describe('when a block measures', () => {
     expect(due?.templateId).toBe(BIKE_TEST)
   })
 
-  it('takes the reference session in the block between two tests', () => {
-    const due = measurementDue('Ride', context(noGoal, BLOCK_START, tested(BLOCK_START, 28)), null)
-    expect(due?.templateId).toBe('bench-bike-4x4')
+  it('measures nothing in the block between two tests', () => {
+    expect(measurementDue('Ride', context(noGoal, BLOCK_START, tested(BLOCK_START, 28)), null)).toBeNull()
   })
 
   it('pulls the test forward once the top level was held twice', () => {

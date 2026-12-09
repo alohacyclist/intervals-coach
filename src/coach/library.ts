@@ -2,15 +2,25 @@ import type { Block, IntensityClass, Sport, Step, Stimulus, WorkoutTemplate } fr
 import { BIKE } from './library-bike.ts'
 import { RUN } from './library-run.ts'
 import { SWIM } from './library-swim.ts'
-import { BENCHMARKS } from './library-benchmarks.ts'
+import { TESTS } from './library-benchmarks.ts'
+import { LANGS, inLang, perLang } from './lang.ts'
 
-export const LIBRARY: readonly WorkoutTemplate[] = [...BIKE, ...RUN, ...SWIM, ...BENCHMARKS]
+export const LIBRARY: readonly WorkoutTemplate[] = perLang(() => [...BIKE, ...RUN, ...SWIM, ...TESTS])
 
 export const templatesFor = (sport: Sport): readonly WorkoutTemplate[] =>
   LIBRARY.filter((template) => template.sport === sport)
 
 export const findTemplate = (id: string): WorkoutTemplate | undefined =>
   LIBRARY.find((template) => template.id === id)
+
+/**
+ * The names a session goes by, one per language. What is on the calendar, the watch
+ * and in old activities carries the name of the language it was sent in, so whoever
+ * recognises a session by its name has to know all of them.
+ */
+export const namesOf = (id: string): readonly string[] => [
+  ...new Set(LANGS.flatMap((language) => inLang(language, () => findTemplate(id)?.name ?? []))),
+]
 
 /** The sustained maximal effort that settles a sport's threshold, where one exists. */
 export const thresholdTestFor = (sport: Sport): WorkoutTemplate | undefined =>

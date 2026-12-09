@@ -11,8 +11,9 @@ import type {
 } from './types.ts'
 import { flattenBlocks } from './library.ts'
 import { percentages } from './format.ts'
-import { estimateSeconds, shorten, totalSeconds } from './variant.ts'
+import { estimateSeconds, renameShortened, shorten, totalSeconds } from './variant.ts'
 import { intensityOfPercent } from './profile.ts'
+import { t } from './lang.ts'
 
 /**
  * Planned against done, interval by interval. The comparison is made by order,
@@ -330,13 +331,13 @@ export const compareExecution = (input: ExecutionInput): Execution => {
     planned.length === 0
       ? null
       : detected.length === 0
-        ? 'intervals.icu hat in dieser Aktivität keine Intervalle erkannt.'
+        ? t('intervals.icu hat in dieser Aktivität keine Intervalle erkannt.')
         : !measurable
           ? threshold.metric === 'power'
-            ? 'Keine Leistungsdaten — die Einheit lief ohne Wattmessung.'
-            : 'Keine Tempodaten für die Intervalle.'
+            ? t('Keine Leistungsdaten — die Einheit lief ohne Wattmessung.')
+            : t('Keine Tempodaten für die Intervalle.')
           : shortIntervals
-            ? 'Kurze Intervalle fasst intervals.icu zu Blöcken zusammen — einzeln lassen sie sich nicht vergleichen.'
+            ? t('Kurze Intervalle fasst intervals.icu zu Blöcken zusammen — einzeln lassen sie sich nicht vergleichen.')
             : null
 
   const alignment = alignIntervals(
@@ -408,7 +409,8 @@ export const compareExecution = (input: ExecutionInput): Execution => {
 
   return {
     activityId: input.activityId,
-    templateName: template.name,
+    // Named as it was sent: a long run cut to forty minutes is not shared as the eighty.
+    templateName: renameShortened(template.name, template.blocks, blocks, threshold),
     sport: input.sport,
     metric: threshold.metric,
     steps,

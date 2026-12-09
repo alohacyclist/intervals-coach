@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { analyzeSteady, BLOCK_BATCH } from '../../coach/dashboard.ts'
 import type { BlockReading, DashboardSummary, RideTrace, SteadyAnalysis } from '../../coach/dashboard.ts'
 import { ApiError, EXPIRED_SESSION_URL, getDashboard, getDashboardBlocks, getRideTrace } from '../api.ts'
+import { t } from '../../coach/lang.ts'
 
 export type DashboardState = {
   readonly summary: DashboardSummary | null
@@ -17,7 +18,7 @@ export type DashboardState = {
   readonly retry: () => void
 }
 
-const messageOf = (caught: unknown): string => (caught instanceof Error ? caught.message : 'Unbekannter Fehler')
+const messageOf = (caught: unknown): string => (caught instanceof Error ? caught.message : t('Unbekannter Fehler'))
 
 /** The batches still to read: rides already read for another range are not asked for again. */
 export const pendingBatches = (
@@ -29,6 +30,26 @@ export const pendingBatches = (
     ids.slice(i * BLOCK_BATCH, (i + 1) * BLOCK_BATCH),
   )
 }
+
+/** The API allows 60 requests a minute per athlete; a long range waits for the window instead of stopping. */
+export const RATE_WAIT_MS = 20_000
+const RATE_TRIES = 4
+
+export const retryWhenThrottled = async <T>(
+  call: () => Promise<T>,
+  wait: (ms: number) => Promise<void>,
+  tries = RATE_TRIES,
+): Promise<T> => {
+  try {
+    return await call()
+  } catch (caught) {
+    if (!(caught instanceof ApiError) || caught.status !== 429 || tries <= 1) throw caught
+    await wait(RATE_WAIT_MS)
+    return retryWhenThrottled(call, wait, tries - 1)
+  }
+}
+
+const sleep = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms))
 
 /**
  * Summary first, then the steady blocks batch by batch, newest first. The rules
@@ -42,6 +63,8 @@ export const useDashboard = (weeks: number, onNeedsOnboarding: () => void): Dash
   const [blockError, setBlockError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  // One load per range; a retry asks again for the same range.
+  const request = useMemo(() => ({ weeks, attempt }), [weeks, attempt])
   // The effect reads the latest map without restarting whenever a batch lands.
   const readingsRef = useRef(readings)
   readingsRef.current = readings
@@ -69,12 +92,12 @@ export const useDashboard = (weeks: number, onNeedsOnboarding: () => void): Dash
       setBlockError(null)
       setBusy(true)
       try {
-        const next = await getDashboard(weeks)
+        const next = await getDashboard(request.weeks)
         if (cancelled) return
         setSummary(next)
         loaded = true
         for (const batch of pendingBatches(next, readingsRef.current)) {
-          const answers = await getDashboardBlocks(batch)
+          const answers = await retryWhenThrottled(() => getDashboardBlocks(batch), sleep)
           if (cancelled) return
           setReadings((prev) => new Map([...prev, ...answers.map((r): [string, BlockReading] => [r.id, r])]))
         }
@@ -90,7 +113,7 @@ export const useDashboard = (weeks: number, onNeedsOnboarding: () => void): Dash
     return () => {
       cancelled = true
     }
-  }, [weeks, attempt, fail])
+  }, [request, fail])
 
   const analysis = useMemo(() => (summary ? analyzeSteady(summary, readings) : null), [summary, readings])
   const read = summary ? summary.candidates.filter((c) => readings.has(c.id)).length : 0

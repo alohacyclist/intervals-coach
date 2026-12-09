@@ -44,7 +44,7 @@ export const readPlanningPrefill = async (
   ])
   const calendar = completionsFrom(events, activities)
   const completions = config
-    ? mergeCompletions(calendar, matchedCompletions(config.proposals, activities, config.profile))
+    ? mergeCompletions(calendar, matchedCompletions(config.proposals, activities, config.profile), activities, config.profile)
     : calendar
   return {
     history: { today, weeklyMinutes: weeklyMinutes(activities, today) },

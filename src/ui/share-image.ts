@@ -1,9 +1,9 @@
+import { weekdayLabel } from '../coach/dates.ts'
 import { SPORT_DONE } from '../coach/types.ts'
 import type { Execution, ExecutionTrace } from '../coach/types.ts'
 import {
   areaPath,
   ceilingFor,
-  clock,
   corridorLabel,
   corridorsOf,
   beatLabel,
@@ -16,6 +16,7 @@ import {
   linePath,
   timeTicks,
 } from './trace-geometry.ts'
+import { t } from '../coach/lang.ts'
 
 /**
  * The session as a square picture for the phone's share sheet: Strava takes no
@@ -34,20 +35,19 @@ const HIT = 'rgba(255, 166, 43, 0.45)'
 const RULE = '#1e2526'
 const RULE_LOUD = '#2f3839'
 const SHADE = '#141a1b'
-const FOOTER = 'Geplant und ausgewertet mit Formkurve · formkurve.org'
-const MONO = "'IBM Plex Mono', ui-monospace, monospace"
-const SANS = "'IBM Plex Sans Condensed', 'Helvetica Neue', Arial, sans-serif"
+const FOOTER = t('Geplant und ausgewertet mit Etmal · etmal.coach')
+const MONO = "'Middot', 'Overpass', system-ui, sans-serif"
+const SANS = "'Middot', 'Overpass', system-ui, sans-serif"
 
 const PLOT = { x: MARGIN, y: 450, width: SIZE - 2 * MARGIN, height: 310 }
 const HEART = { x: MARGIN, y: 790, width: SIZE - 2 * MARGIN, height: 100 }
 
-const WEEKDAYS = ['SO', 'MO', 'DI', 'MI', 'DO', 'FR', 'SA'] as const
 
 export type ShareMeta = { readonly sport: string; readonly date: string }
 
 const dateLine = (meta: ShareMeta): string => {
   const [year, month, day] = meta.date.split('-')
-  const weekday = WEEKDAYS[new Date(`${meta.date}T12:00:00Z`).getUTCDay()]
+  const weekday = weekdayLabel(meta.date).toUpperCase()
   return `${meta.sport.toUpperCase()} · ${weekday} ${day}.${month}.${year}`
 }
 
@@ -77,6 +77,22 @@ const fittedTitle = (context: CanvasRenderingContext2D, title: string, start: nu
   )
 }
 
+/** The figures under the title, as label, value and unit. */
+export const figuresOf = (execution: Execution): readonly (readonly [string, string, string])[] => {
+  const { done, hit, planned } = hitCount(execution)
+  // Done and in the target apart: "1/5" alone reads as one of five run.
+  return isCompared(execution)
+    ? [
+        [SPORT_DONE[execution.sport].toUpperCase(), `${done}/${planned}`, ''],
+        [t('IM ZIEL'), `${hit}/${planned}`, ''],
+        [t('BELASTUNG'), String(execution.load.actual), 'TSS'],
+      ]
+    : [
+        [t('DAUER'), String(Math.round(execution.duration.actual / 60)), 'min'],
+        [t('BELASTUNG'), String(execution.load.actual), 'TSS'],
+      ]
+}
+
 const drawHeader = (context: CanvasRenderingContext2D, execution: Execution, meta: ShareMeta) => {
   text(context, dateLine(meta), MARGIN, 96, `500 24px ${MONO}`, FAINT)
   // Garmin's terms: the device stays named in every picture made from its data.
@@ -84,24 +100,12 @@ const drawHeader = (context: CanvasRenderingContext2D, execution: Execution, met
   const size = fittedTitle(context, execution.templateName, 66)
   text(context, execution.templateName, MARGIN, 172, `600 ${size}px ${SANS}`, INK)
 
-  const { done, hit, planned } = hitCount(execution)
-  // Done and in the target apart: "1/5" alone reads as one of five run.
-  const figures = isCompared(execution)
-    ? [
-        [SPORT_DONE[execution.sport].toUpperCase(), `${done}/${planned}`, ''],
-        ['IM ZIEL', `${hit}/${planned}`, ''],
-        ['BELASTUNG', String(execution.load.actual), 'TSS'],
-      ]
-    : [
-        ['DAUER', String(Math.round(execution.duration.actual / 60)), 'min'],
-        ['BELASTUNG', String(execution.load.actual), 'TSS'],
-      ]
-  figures.forEach(([label, value, unit], index) => {
+  figuresOf(execution).forEach(([label, value, unit], index) => {
     const x = MARGIN + index * 330
-    text(context, label!, x, 262, `500 22px ${MONO}`, FAINT)
-    text(context, value!, x, 324, `600 58px ${SANS}`, INK)
-    const width = context.measureText(value!).width
-    text(context, unit!, x + width + 10, 324, `400 28px ${SANS}`, DIM)
+    text(context, label, x, 262, `500 22px ${MONO}`, FAINT)
+    text(context, value, x, 324, `600 58px ${SANS}`, INK)
+    const width = context.measureText(value).width
+    text(context, unit, x + width + 10, 324, `400 28px ${SANS}`, DIM)
   })
 
   context.fillStyle = RULE_LOUD
@@ -198,14 +202,14 @@ export const renderShareImage = async (execution: Execution, trace: ExecutionTra
   canvas.width = SIZE
   canvas.height = SIZE
   const context = canvas.getContext('2d')
-  if (!context) throw new Error('Dieser Browser kann kein Bild zeichnen')
+  if (!context) throw new Error(t('Dieser Browser kann kein Bild zeichnen'))
   context.fillStyle = '#0a0d0e'
   context.fillRect(0, 0, SIZE, SIZE)
   drawHeader(context, execution, meta)
   drawTrace(context, execution, trace)
   drawFooter(context)
   return new Promise((resolve, reject) =>
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Bild konnte nicht erzeugt werden'))), 'image/png'),
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error(t('Bild konnte nicht erzeugt werden')))), 'image/png'),
   )
 }
 

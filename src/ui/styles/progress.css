@@ -14,8 +14,6 @@
   font-family: var(--mono);
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
   color: var(--dim);
 }
 .totals--stale {
@@ -23,11 +21,12 @@
 }
 
 .totals,
+.standing,
 .chart,
 .ladder {
   /* .chart is a figure, which carries a 40px user-agent margin of its own. */
   margin: 0;
-  border: 1px solid var(--rule);
+  border-top: 1px solid var(--rule);
   display: flex;
   flex-direction: column;
 }
@@ -49,15 +48,12 @@
   font-family: var(--mono);
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
   color: var(--ink);
 }
 .totals__span,
 .chart__span,
 .ladder__hint {
   font-size: 12px;
-  letter-spacing: 0.06em;
   color: var(--faint);
 }
 
@@ -70,13 +66,6 @@
   /* The head already draws the line; the grid's own margin left an empty strip. */
   margin: 0;
   border-top: 0;
-}
-.totals__split {
-  padding: 9px 14px;
-  border-top: 1px solid var(--rule);
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  color: var(--faint);
 }
 
 /* ------------------------------------------------------------------- plot */
@@ -100,7 +89,6 @@
   margin-right: 8px;
   transform: translateY(-50%);
   font-size: 12px;
-  letter-spacing: 0.06em;
   color: var(--faint);
   white-space: nowrap;
 }
@@ -111,7 +99,6 @@
   gap: 10px;
   padding: 5px 14px 0 44px;
   font-size: 12px;
-  letter-spacing: 0.08em;
   color: var(--faint);
 }
 
@@ -124,14 +111,30 @@
   border-top: 1px solid var(--rule);
   font-family: var(--mono);
   font-size: 12px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--faint);
 }
 .chart__legend span {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+.ceiling {
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--rule);
+  border-left: 3px solid var(--warn);
+  font-size: 13px;
+  color: var(--dim);
+}
+.ceiling p {
+  margin: 0;
+  max-width: 70ch;
+}
+.ceiling p + p {
+  margin-top: 6px;
+}
+.ceiling__head {
+  font-weight: 700;
+  color: var(--ink);
 }
 .chart__key {
   width: 12px;
@@ -149,6 +152,132 @@
   height: 9px;
   border: 1px solid var(--data);
   background: transparent;
+}
+
+/* --------------------------------------------------------------- standing */
+
+/* What could be done today: the number reads first, the line behind it second. */
+.standing__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+.standing__sport {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 0 12px;
+  border-bottom: 1px solid var(--rule);
+}
+.standing__sport + .standing__sport {
+  border-left: 1px solid var(--rule);
+}
+@media (max-width: 560px) {
+  .standing__sport + .standing__sport {
+    border-left: 0;
+  }
+}
+.standing__label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--dim);
+}
+.standing__value {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0 14px;
+  font-size: 30px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.standing__target {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--faint);
+}
+.standing__change {
+  margin: 0;
+  padding: 0 14px;
+  font-size: 13px;
+  color: var(--dim);
+}
+.standing__plot {
+  height: 110px;
+  margin-top: 10px;
+  touch-action: pan-y;
+}
+.standing__axis span:nth-child(2) {
+  margin-left: auto;
+}
+.standing__goal-tick {
+  color: var(--dim);
+}
+.standing__dot {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--data);
+  box-shadow: 0 0 0 2px var(--bg);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.standing__dot--hover {
+  background: var(--bg);
+  border: 2px solid var(--data);
+}
+.standing__tip {
+  display: flex;
+  gap: 8px;
+  position: absolute;
+  top: -6px;
+  padding: 2px 6px;
+  font-size: 12px;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.standing__verdict {
+  margin: 6px 0 0;
+  padding: 0 14px;
+  font-size: 13px;
+  color: var(--ink);
+}
+.standing__verdict span {
+  display: inline-block;
+  width: 1.2em;
+  font-weight: 700;
+}
+.standing__verdict--reached span,
+.standing__verdict--on-track span {
+  color: var(--good);
+}
+.standing__verdict--late span,
+.standing__verdict--stalled span {
+  color: var(--warn);
+}
+.standing__source {
+  margin: 0;
+  padding: 0 14px;
+  font-size: 12px;
+  color: var(--faint);
+}
+.standing__note {
+  margin: 0;
+  padding: 10px 14px;
+  font-size: 12px;
+  color: var(--faint);
 }
 
 /* ------------------------------------------------------------------ weeks */
@@ -209,7 +338,6 @@
   flex: none;
   padding-bottom: 10px;
   font-size: 12px;
-  letter-spacing: 0.02em;
   color: var(--faint);
   white-space: nowrap;
 }
@@ -231,8 +359,6 @@
   font-family: var(--mono);
   font-size: 12px;
   font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   color: var(--faint);
 }
 .pips {
@@ -260,6 +386,35 @@
   font-size: 12.5px;
   color: var(--dim);
   max-width: 78ch;
+}
+.rung__choose {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.rung__pick {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  padding: 4px 9px;
+  border: 1px solid var(--rule-loud);
+  background: transparent;
+  color: var(--dim);
+  cursor: pointer;
+}
+.rung__pick[aria-pressed='true'] {
+  background: var(--data);
+  border-color: var(--data);
+  color: var(--bg);
+}
+.rung__pick:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+.rung__saving {
+  font-size: 11.5px;
+  color: var(--faint);
 }
 
 @media (max-width: 560px) {
@@ -333,7 +488,6 @@
 }
 .band__label {
   font-size: 8.5px;
-  letter-spacing: 0.02em;
   color: var(--faint);
 }
 .band__now {

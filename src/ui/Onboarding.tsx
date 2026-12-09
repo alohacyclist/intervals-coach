@@ -11,6 +11,7 @@ import type { PlanningDraft } from './planning.ts'
 import { defaultTimeBudget, planningDraftFor, prefilledTime } from './planning.ts'
 import type { ThresholdSources } from './threshold-input.ts'
 import { prefillSports, prefilledThreshold } from './threshold-input.ts'
+import { t } from '../coach/lang.ts'
 
 type Draft = {
   sports: readonly SportSetting[]
@@ -88,11 +89,11 @@ export const Onboarding = ({ onDone }: { readonly onDone: () => void }) => {
 
   const toPlanning = () => {
     if (draft.sports.length === 0) {
-      setError('Wähl mindestens eine Sportart.')
+      setError(t('Wähl mindestens eine Sportart.'))
       return
     }
     if (!thresholdsValid || !(base.profile.weightKg > 0)) {
-      setError('Bitte die markierten Felder prüfen.')
+      setError(t('Bitte die markierten Felder prüfen.'))
       return
     }
     setError(null)
@@ -106,7 +107,7 @@ export const Onboarding = ({ onDone }: { readonly onDone: () => void }) => {
       await putConfig(config)
       onDone()
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Speichern fehlgeschlagen')
+      setError(caught instanceof Error ? caught.message : t('Speichern fehlgeschlagen'))
     } finally {
       setBusy(false)
     }
@@ -114,8 +115,8 @@ export const Onboarding = ({ onDone }: { readonly onDone: () => void }) => {
 
   return (
     <section className="onboarding">
-      <h1>Kurz einrichten</h1>
-      <p className="onboarding__lead">Zwei Minuten. Alles lässt sich später ändern.</p>
+      <h1>{t('Kurz einrichten')}</h1>
+      <p className="onboarding__lead">{t('Zwei Minuten. Alles lässt sich später ändern.')}</p>
 
       {step === 'planning' ? (
         <PlanningFlow
@@ -126,16 +127,15 @@ export const Onboarding = ({ onDone }: { readonly onDone: () => void }) => {
           today={today}
           busy={busy}
           error={error}
-          leave={{ label: 'Zurück', run: () => setStep('sports') }}
+          leave={{ label: t('Zurück'), run: () => setStep('sports') }}
           onSubmit={(config) => void save(config)}
         />
       ) : (
         <>
           <fieldset>
-            <legend>Was trainierst du</legend>
+            <legend>{t('Was trainierst du')}</legend>
             <p className="hint">
-              Der Plan zeigt für jeden Tag zu jeder gewählten Sportart eine Einheit — du nimmst die, für
-              die du Zeit hast. FTP, Laufpace und CSS holt er, wenn möglich, aus deinen intervals.icu-Einstellungen.
+              {t('Der Plan zeigt für jeden Tag zu jeder gewählten Sportart eine Einheit — du nimmst die, für die du Zeit hast. FTP, Laufpace und CSS holt er, wenn möglich, aus deinen intervals.icu-Einstellungen.')}
             </p>
             <SportPicker
               sports={draft.sports}
@@ -146,11 +146,11 @@ export const Onboarding = ({ onDone }: { readonly onDone: () => void }) => {
             />
             <div className="grid">
               <label>
-                Gewicht (kg)
+                {t('Gewicht (kg)')}
                 <input type="number" value={draft.weightKg} onChange={set('weightKg')} />
               </label>
               <label>
-                Krafttraining mit
+                {t('Krafttraining mit')}
                 <select value={draft.equipment} onChange={set('equipment')}>
                   {(Object.keys(EQUIPMENT_LABELS) as Equipment[]).map((option) => (
                     <option key={option} value={option}>
@@ -170,7 +170,7 @@ export const Onboarding = ({ onDone }: { readonly onDone: () => void }) => {
 
           <div className="planning__nav">
             <button type="button" className="cta cta--button" onClick={toPlanning}>
-              Weiter
+              {t('Weiter')}
             </button>
           </div>
         </>
