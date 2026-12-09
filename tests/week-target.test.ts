@@ -109,6 +109,16 @@ describe('the running a week should stay within', () => {
     expect(weekTarget(noGoal, START, steady(180, 0)).runCap).toBe(90)
   })
 
+  it('does not read weeks without any recording as weeks without running', () => {
+    const history = trained([
+      [300, 200],
+      [0, 0],
+      [0, 0],
+      [0, 0],
+    ])
+    expect(weekTarget(noGoal, START, history).runCap).toBe(230)
+  })
+
   it('sets no cap for an athlete who does not run', () => {
     const rider: CoachConfig = {
       ...noGoal,

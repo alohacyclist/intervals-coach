@@ -26,6 +26,10 @@ describe('the time budget from three answers', () => {
     expect(budget.sessionMinutes).toEqual({ min: 45, normal: 60, max: 60 })
   })
 
+  it('holds no more hours than the sessions can take', () => {
+    expect(timeBudgetFrom({ hoursPerWeek: 10, longestMinutes: 90, maxSessions: 3 }).weeklyHours).toBe(4.5)
+  })
+
   it('keeps one session a week one session', () => {
     const budget = timeBudgetFrom({ hoursPerWeek: 1, longestMinutes: 30, maxSessions: 1 })
     expect(budget.weeklySessions).toEqual({ min: 1, max: 1 })
@@ -47,6 +51,10 @@ describe('what was trained lately', () => {
   it('has nothing to say without a trained week', () => {
     expect(recentHours(weeks())).toBeNull()
     expect(recentHours(weeks(0, 0, 0))).toBeNull()
+  })
+
+  it('leaves weeks without any recording out of the recent hours', () => {
+    expect(recentHours(weeks(360, 0, 0))).toBe(6)
   })
 
   it('takes sessions a week and the longest one from the last six weeks', () => {

@@ -46,7 +46,8 @@ export const timeBudgetFrom = ({ hoursPerWeek, longestMinutes, maxSessions }: Ti
   return {
     weeklySessions: { min: Math.max(1, maxSessions - 1), max: maxSessions },
     sessionMinutes: { min: short, normal, max: longest },
-    weeklyHours: hoursPerWeek,
+    // More hours than the sessions can hold are hours nobody trains.
+    weeklyHours: Math.min(hoursPerWeek, (maxSessions * longest) / 60),
   }
 }
 
@@ -56,9 +57,9 @@ export const timeAnswersFrom = (profile: AthleteProfile): TimeAnswers => ({
   maxSessions: profile.weeklySessions.max,
 })
 
-/** Hours a week over the last complete weeks, to one decimal; null without a trained week. */
+/** Hours a week over the last recorded weeks, to one decimal; null without a trained week. */
 export const recentHours = (history: VolumeHistory): number | null => {
-  const weeks = history.weeklyMinutes.slice(-RECENT_WEEKS)
+  const weeks = history.weeklyMinutes.filter((week) => week.minutes > 0).slice(-RECENT_WEEKS)
   const minutes = weeks.reduce((sum, week) => sum + week.minutes, 0)
   return minutes > 0 ? Math.round(minutes / weeks.length / 6) / 10 : null
 }

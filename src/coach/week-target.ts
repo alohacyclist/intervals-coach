@@ -59,14 +59,17 @@ const volumeSteps = (config: CoachConfig, blockStart: string, blockWeek: number)
   return Math.min(VOLUME_STEPS, weeks.filter((start) => grows(config, start)).length)
 }
 
-/** At most 15 % above the strongest of the last three weeks; two short runs without any. */
+/**
+ * At most 15 % above the strongest of the last three weeks; two short runs
+ * without any. A week without a single minute was not recorded, not rested.
+ */
 const runCapFor = (config: CoachConfig, weekStart: string, history: VolumeHistory | undefined): number | null => {
   if (!selectedSports(config.profile).includes('Run')) return null
   const entry = 2 * config.profile.sessionMinutes.min
   if (history === undefined) return entry
   const thisWeek = startOfWeek(history.today)
   const cutoff = weekStart < thisWeek ? weekStart : thisWeek
-  const recent = history.weeklyMinutes.filter((week) => week.start < cutoff).slice(-RUN_WEEKS)
+  const recent = history.weeklyMinutes.filter((week) => week.start < cutoff && week.minutes > 0).slice(-RUN_WEEKS)
   const strongest = Math.max(0, ...recent.map((week) => week.runMinutes))
   return Math.max(entry, Math.round(strongest * RUN_GROWTH))
 }
