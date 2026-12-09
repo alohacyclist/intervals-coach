@@ -31,9 +31,11 @@ export type GoalRacesAround = {
   readonly raceInTwoDays: Goal | null
   /** A race three to five days out whose quality day becomes race pace. */
   readonly raceSoon: { readonly goal: Goal; readonly daysOut: number } | null
+  /** A race run within its recovery span before this day: the day after it is day one. */
+  readonly raceBehind: { readonly goal: Goal; readonly day: number; readonly of: number } | null
 }
 
-const NONE: GoalRacesAround = { race: null, raceTomorrow: null, raceInTwoDays: null, raceSoon: null }
+const NONE: GoalRacesAround = { race: null, raceTomorrow: null, raceInTwoDays: null, raceSoon: null, raceBehind: null }
 
 /** From here on a quality day is race pace only: VO2max would still be in the legs on race day. */
 const SHARPEN_DAYS = [3, 4, 5]
@@ -47,6 +49,41 @@ const raceOn = (config: CoachConfig, sports: readonly Sport[], date: string): Go
   return races.find((goal) => goal.priority === 'A') ?? races[0] ?? null
 }
 
+/**
+ * Days after a race on which nothing is hard, in any sport. A race is not one
+ * more hard session: it is run to the limit, past where any training session
+ * stops, and the muscle damage of a run race outlasts the 72 hours the plan
+ * otherwise leaves between hard runs. The usual rule is an easy day for every
+ * mile or two raced — six days after a 10k, two weeks after a half — capped
+ * there, since past two weeks easy days start to cost fitness. A race on the
+ * bike or in the pool costs the legs little beyond its load: two days.
+ */
+const RUN_RECOVERY_DAYS_PER_KM = 0.6
+const MIN_RUN_RECOVERY_DAYS = 3
+const MAX_RECOVERY_DAYS = 14
+const OTHER_RECOVERY_DAYS = 2
+/** Without a distance, a run race is read by its target time at this pace. */
+const FALLBACK_SEC_PER_KM = 300
+
+export const recoveryDays = (goal: Goal): number => {
+  if (goal.sport !== 'Run') return OTHER_RECOVERY_DAYS
+  const km = goal.distanceKm ?? goal.targetValue / FALLBACK_SEC_PER_KM
+  return Math.min(MAX_RECOVERY_DAYS, Math.max(MIN_RUN_RECOVERY_DAYS, Math.round(km * RUN_RECOVERY_DAYS_PER_KM)))
+}
+
+/** The nearest race behind `date` whose recovery still runs, the longest recovery where two overlap. */
+const raceBehindOn = (config: CoachConfig, sports: readonly Sport[], date: string): GoalRacesAround['raceBehind'] =>
+  Array.from({ length: MAX_RECOVERY_DAYS }, (_unused, index) => index + 1).reduce<GoalRacesAround['raceBehind']>(
+    (found, day) => {
+      const goal = raceOn(config, sports, addDays(date, -day))
+      if (goal === null) return found
+      const of = recoveryDays(goal)
+      if (day > of) return found
+      return found === null || of - day > found.of - found.day ? { goal, day, of } : found
+    },
+    null,
+  )
+
 export const goalRacesAround = (config: CoachConfig, sports: readonly Sport[], date: string): GoalRacesAround => {
   if (breakLimit(config.breaks, date) !== null) return NONE
   const tapered = (goal: Goal | null): Goal | null => (goal !== null && tapers(goal) ? goal : null)
@@ -59,6 +96,7 @@ export const goalRacesAround = (config: CoachConfig, sports: readonly Sport[], d
     raceTomorrow: tapered(raceOn(config, sports, addDays(date, 1))),
     raceInTwoDays: tapered(raceOn(config, sports, addDays(date, 2))),
     raceSoon,
+    raceBehind: raceBehindOn(config, sports, date),
   }
 }
 
@@ -68,9 +106,10 @@ export const goalRacesAround = (config: CoachConfig, sports: readonly Sport[], d
  * race's own; two days before, no sport gets hard work. Without taper only the
  * race day itself is fixed — the athlete races out of full training. Three to
  * five days before a tapered race, a quality day stays one but is race pace.
+ * After a race, taper or not, the days of its recovery are easy in every sport.
  */
 export const aroundGoalRace = <D extends Decision>(decision: D, around: GoalRacesAround): D | Decision => {
-  const { race, raceTomorrow, raceInTwoDays, raceSoon } = around
+  const { race, raceTomorrow, raceInTwoDays, raceSoon, raceBehind } = around
   if (race) {
     return {
       dayType: 'KEY',
@@ -92,6 +131,18 @@ export const aroundGoalRace = <D extends Decision>(decision: D, around: GoalRace
       optional: false,
       easyOnly: true,
       reason: t`In zwei Tagen ${raceInTwoDays.label} — ab jetzt keine harte Einheit mehr, auch nicht in der anderen Sportart`,
+    }
+  }
+  if (raceBehind) {
+    const { goal, day, of } = raceBehind
+    if (decision.dayType === 'REST' || decision.dayType === 'RECOVERY') {
+      return { ...decision, reason: t`${decision.reason} · Erholung nach ${goal.label}, Tag ${day} von ${of}` }
+    }
+    return {
+      dayType: 'EASY',
+      optional: decision.optional,
+      easyOnly: true,
+      reason: t`Erholung nach ${goal.label}, Tag ${day} von ${of} — nur locker, in jeder Sportart. Das Rennen steckt länger in den Muskeln, als Puls und HRV zeigen.`,
     }
   }
   if (raceSoon && decision.dayType === 'KEY') {

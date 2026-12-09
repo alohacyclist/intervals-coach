@@ -1,5 +1,6 @@
 import type { AthleteProfile, CoachConfig, Goal, Phase, SeasonWeek, Sport } from './types.ts'
 import { addDays, diffDays, startOfWeek, weeksBetween } from './dates.ts'
+import { breakLimit } from './breaks.ts'
 import { perLang, pick, t } from './lang.ts'
 
 /** Weeks remaining until a goal date, or null for open-ended goals. */
@@ -71,6 +72,38 @@ const weekIndex = (planStart: string, today: string): number =>
 export const isRecoveryWeek = (planStart: string, today: string): boolean =>
   weekIndex(planStart, today) % 4 === 3
 
+/** The newest main goal race before the week of `today`, tapered for or not; one on a break was not run. */
+const lastMainRace = (config: CoachConfig, today: string): string | undefined =>
+  config.goals
+    .filter(
+      (goal) =>
+        goal.kind === 'raceTime' &&
+        goal.priority === 'A' &&
+        goal.targetDate !== undefined &&
+        goal.targetDate < startOfWeek(today) &&
+        breakLimit(config.breaks, goal.targetDate) === null,
+    )
+    .map((goal) => goal.targetDate!)
+    .sort()
+    .at(-1)
+
+/**
+ * The recovery week of the plan as it stands. The calendar week after a main
+ * race is one in every sport: the taper before it took load off, the race put
+ * more on than any week of training, and building again straight away was what
+ * left the athlete sore and the plan unaware. The three-to-one rhythm starts
+ * over from it, so the next recovery week falls four weeks later instead of
+ * wherever the count from the plan's start happened to be.
+ */
+export const recoveryWeekOn = (config: CoachConfig, today: string): boolean => {
+  const race = lastMainRace(config, today)
+  if (race === undefined || startOfWeek(race) < startOfWeek(config.planStart)) {
+    return isRecoveryWeek(config.planStart, today)
+  }
+  // Three weeks before the week after the race, so that week is the cycle's fourth.
+  return isRecoveryWeek(addDays(startOfWeek(race), 7 - 21), today)
+}
+
 const datedPhase = (weeksLeft: number, taper: boolean): Phase => {
   if (weeksLeft <= TAPER_WEEKS) return taper ? 'TAPER' : 'SPECIFIC'
   if (weeksLeft <= 4) return 'SPECIFIC'
@@ -106,7 +139,7 @@ const basePhaseForSport = (config: CoachConfig, sport: Sport, today: string): Ph
 export const phaseForSport = (config: CoachConfig, sport: Sport, today: string): Phase => {
   const phase = basePhaseForSport(config, sport, today)
   if (phase === 'TAPER') return phase
-  return isRecoveryWeek(config.planStart, today) ? 'RECOVERY' : phase
+  return recoveryWeekOn(config, today) ? 'RECOVERY' : phase
 }
 
 /**
@@ -140,7 +173,7 @@ export const seasonBand = (
       phase,
       // Tapering outranks the recovery week, exactly as it does in phaseForSport —
       // otherwise the goal week would read as a reduced week as well.
-      recovery: phase !== 'TAPER' && isRecoveryWeek(config.planStart, start),
+      recovery: phase !== 'TAPER' && recoveryWeekOn(config, start),
       current: index === 0,
       goalWeek: goal?.targetDate !== undefined && startOfWeek(goal.targetDate) === start,
     }

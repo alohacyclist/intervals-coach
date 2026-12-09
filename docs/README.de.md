@@ -83,7 +83,11 @@ Einstellungen in der App.
    gegenüber der 30-Tage-Baseline.
 2. **Phase** — aus dem nächstliegenden Ziel: >10 Wochen Grundlage, 10–5 Aufbau,
    4–2 spezifisch, letzte Woche Tapering. Jede vierte Woche ab `planStart` ist
-   Erholungswoche. Ziele ohne Datum durchlaufen 4-Wochen-Blöcke Grundlage/Aufbau.
+   Erholungswoche; nach einem Hauptrennen ist es die Kalenderwoche danach, und der
+   3:1-Rhythmus zählt von ihr aus neu. Ziele ohne Datum durchlaufen 4-Wochen-Blöcke
+   Grundlage/Aufbau. Nach jedem Wettkampfziel, Haupt- oder Nebenziel, sind die folgenden
+   Tage in jeder Sportart nur locker: beim Laufen 0,6 Tage je Rennkilometer (mindestens 3,
+   höchstens 14 — sechs nach einem 10er), sonst 2.
 3. **Tagestyp** — Regeln in dieser Reihenfolge: Readiness rot → Regeneration/Ruhe;
    Form < −30 → Regeneration; weniger als 48 h seit der letzten harten Einheit → locker;
    Wochenbudget harter Einheiten erschöpft → locker; sonst Qualitätstag. Nach zwei vollen
@@ -234,6 +238,14 @@ Durchschnittsleistung beim Rad, 5 % langsamer als die Testpace beim Laufen. Der 
 sagt dann „gemessen, nicht geschätzt" und schlägt jeden Schätzwert für dieselbe Sportart.
 Übernehmen schreibt den Wert auch nach intervals.icu zurück. Ist kein durchgehaltener Block
 in der Einheit, wird nichts hineingelesen — dann war es kein Test.
+
+**Rennen als Messung.** Ein Laufrennen zwischen 3 km und Halbmarathon, das als Wettkampfziel
+eingetragen ist, misst die Schwelle ebenso: die App sucht am Renntag den Lauf, der höchstens
+10 % von der Renndistanz abweicht, nimmt dessen Zeit über die offizielle Distanz und rechnet
+über VDOT (Daniels & Gilbert) die Pace einer vollen Stunde aus. Vorgeschlagen wird nur eine
+schnellere Schwelle, bis 21 Tage nach dem Rennen; ein Test geht dem Rennen vor. Der Lauftest
+zählt seine 10 Wochen ab dem Rennen neu, und jeder Test hält zu einem Wettkampfziel dieselben
+sieben Tage Abstand wie zu einem anderen Test.
 
 **Schwellenwerte.** Weichen die in intervals.icu beobachteten Werte von den eingestellten
 ab, schlägt die App eine Korrektur vor — Zuwächse ab 3 %, Rückgänge erst ab 6 %. Eine

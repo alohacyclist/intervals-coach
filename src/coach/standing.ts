@@ -44,15 +44,15 @@ export const raceDistanceFor = (goals: readonly Goal[], today: string): { readon
 // ------------------------------------------------------------------ running
 
 /** Oxygen cost of running at a speed in metres per minute (Daniels & Gilbert). */
-const oxygenCost = (metresPerMinute: number): number =>
+export const oxygenCost = (metresPerMinute: number): number =>
   -4.6 + 0.182258 * metresPerMinute + 0.000104 * metresPerMinute ** 2
 
 /** Share of VO2max that can be held all out for this many minutes (Daniels & Gilbert). */
-const sustainable = (minutes: number): number =>
+export const sustainable = (minutes: number): number =>
   0.8 + 0.1894393 * Math.exp(-0.012778 * minutes) + 0.2989558 * Math.exp(-0.1932605 * minutes)
 
 /** The running fitness a performance proves: VDOT, as Daniels tabulates it. */
-const vdotOfEffort = (metres: number, seconds: number): number =>
+export const vdotOfEffort = (metres: number, seconds: number): number =>
   oxygenCost(metres / (seconds / 60)) / sustainable(seconds / 60)
 
 /** The time over a distance a VDOT predicts, found by halving the interval. */

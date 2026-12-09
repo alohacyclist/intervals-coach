@@ -41,6 +41,7 @@ import { matchedCompletions, mergeCompletions, withScheduled } from '../src/coac
 import { withProposal } from '../src/coach/proposals.ts'
 import type { DayProposal, PlannedDay, Sport } from '../src/coach/types.ts'
 import { readThresholdTests } from './threshold-tests.ts'
+import { raceResults, raceSuggestion } from '../src/coach/race-result.ts'
 import { garminAttribution } from '../src/coach/attribution.ts'
 import { ZWIFT_ROUTES, findRoute } from './zwift-routes.ts'
 import { isZrlRace } from '../src/coach/zrl.ts'
@@ -311,8 +312,9 @@ const buildPlan = async (
   const estimated = thresholdSuggestions(config.profile, observedThresholds(wellness, settings))
   // Optional like the other extras: a failed read must not take the plan down.
   const executed = await executionSuggestions(deps.source, config, completions, activities, today).catch(() => [])
-  // A test outranks what the sessions show, and both outrank an estimate, for the same sport.
-  const ranked = [tests.suggestions, executed, estimated]
+  const raced = raceSuggestion(config, raceResults(config.goals, activities, today))
+  // A test outranks a race, a race what the sessions show, and all of them an estimate, for the same sport.
+  const ranked = [tests.suggestions, raced ? [raced] : [], executed, estimated]
   const suggestions = ranked.flatMap((level, rank) =>
     level.filter((entry) => !ranked.slice(0, rank).some((above) => above.some((hit) => hit.sport === entry.sport))),
   )

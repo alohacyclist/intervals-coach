@@ -34,6 +34,7 @@ import { BASE_LOAD_PER_HOUR, MIN_SAVING_MINUTES } from './variant.ts'
 import { aroundRace, raceSession, racesAround, withRace } from './race-day.ts'
 import { aroundGoalRace, goalRaceDay, goalRacesAround } from './goal-race.ts'
 import { raceSharpener } from './race-pace.ts'
+import { daysSinceGoalRace, daysSinceMeasuringRace } from './race-result.ts'
 import { locale, t } from './lang.ts'
 
 /** The openers the day before a race, in the race's own sport. */
@@ -193,7 +194,8 @@ const initSimulation = (state: TrainingState, config: CoachConfig, completions: 
   ),
   usedTemplateIds: [],
   strengthThisWeek: strengthThisWeekFrom(state, config),
-  daysSinceTest: daysSinceAnyTest(completions, state.today),
+  // A goal race was as maximal as any test, so the next test keeps its distance from it too.
+  daysSinceTest: Math.min(daysSinceAnyTest(completions, state.today), daysSinceGoalRace(config, state.today)),
   testsPlanned: [],
   consecutiveRest: state.consecutiveRestDays,
   weekStart: startOfWeek(state.today),
@@ -738,6 +740,8 @@ const advance = (
   nextDate: string,
   /** The sports measured on this day, done or still planned. */
   tested: readonly Sport[],
+  /** Whether this day is a goal race: maximal, so the next test keeps its distance as from a test. */
+  raced: boolean,
 ): Simulation => {
   const sameWeek = startOfWeek(nextDate) === simulation.weekStart
   const sessions = efforts.filter((effort) => effort.sport !== 'Other')
@@ -782,7 +786,7 @@ const advance = (
       ...offered.map((option) => option.template.id),
     ],
     strengthThisWeek: (sameWeek ? simulation.strengthThisWeek : 0) + (strengthAdded ? 1 : 0),
-    daysSinceTest: tested.length > 0 ? 1 : simulation.daysSinceTest + 1,
+    daysSinceTest: tested.length > 0 || raced ? 1 : simulation.daysSinceTest + 1,
     testsPlanned: [...new Set([...simulation.testsPlanned, ...tested])],
     consecutiveRest: efforts.length > 0 ? 0 : simulation.consecutiveRest + 1,
     weekStart: sameWeek ? simulation.weekStart : startOfWeek(nextDate),
@@ -1042,6 +1046,7 @@ export const planDays = (
               returning,
               budgetMinutes,
               state.daysSinceAnySession,
+              daysSinceMeasuringRace(config, sport, date),
             )
           : null
         if (test) {
@@ -1150,6 +1155,7 @@ export const planDays = (
           strength !== null,
           addDays(state.today, dayIndex + 1),
           tested,
+          goalAround.race !== null,
         ),
         plan: [...plan, day],
       }
