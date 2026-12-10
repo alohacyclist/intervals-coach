@@ -673,6 +673,8 @@ export type ThresholdSuggestion = {
   /** Adopt a proven gain; verify a drop before believing it. */
   readonly action: 'adopt' | 'verify'
   readonly message: string
+  /** The day a test or a race measured it; absent for estimates, which have no single day. */
+  readonly measuredOn?: string
 }
 
 /** What a completed threshold test measured, and whether the targets should follow it. */
