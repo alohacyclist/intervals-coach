@@ -41,6 +41,8 @@ const standingFor = (goal: Goal, overrides: Partial<SportStanding> = {}): SportS
   trendPerWeek: null,
   reachBy: null,
   verdict: 'late',
+  basis: 'trend',
+  race: null,
   source: 'eftp',
   ...overrides,
 })
@@ -68,6 +70,21 @@ describe('ways out for a goal that will not happen as set', () => {
     const [option] = goalOptions([goal], [standingFor(goal, { trendPerWeek: -0.5, verdict: 'stalled' })], [], TODAY)
     expect(option?.basis).toBe('typical')
     expect(option?.perWeek).toBeCloseTo(typicalGainPerWeek(goal, 260), 1)
+  })
+
+  it('tells a trend not yet measured from one that does not rise', () => {
+    const goal = ftpGoal()
+    const [falling] = goalOptions([goal], [standingFor(goal, { trendPerWeek: -0.5, verdict: 'stalled' })], [], TODAY)
+    const [unmeasured] = goalOptions([goal], [standingFor(goal, { trendPerWeek: null, verdict: 'late' })], [], TODAY)
+    expect(falling).toMatchObject({ basis: 'typical', measured: true })
+    expect(unmeasured).toMatchObject({ basis: 'typical', measured: false })
+  })
+
+  it('offers no date within a week of the one set: a day later is rounding, not a way out', () => {
+    // 36:49 to 36:00 at about 4 s a week: 13 whole weeks, the date set a day before them.
+    const goal = tenK({ currentValue: 2209, targetDate: addDays(TODAY, 13 * 7 - 1) })
+    const [option] = goalOptions([goal], [standingFor(goal, { trendPerWeek: null, verdict: 'late' })], [], TODAY)
+    expect(option?.date ?? null).toBeNull()
   })
 
   it('leaves a goal on track alone', () => {

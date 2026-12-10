@@ -1,6 +1,7 @@
 import type { Feasibility, Goal, GoalOption, SportStanding } from './types.ts'
 import { addDays, diffDays, formatClock } from './dates.ts'
 import { typicalGainPerWeek } from './feasibility.ts'
+import { ON_TIME_GRACE_DAYS } from './standing.ts'
 
 /**
  * A goal that is not going to happen as set gets two ways out, both worked out
@@ -71,8 +72,13 @@ const optionFor = (
 
   const weeksToTarget = Math.ceil(missing / perWeek)
   const reachedOn = weeksToTarget <= LONGEST_WEEKS ? addDays(today, weeksToTarget * 7) : null
-  // The date already set is no way out.
-  const date = reachedOn === goal.targetDate ? null : reachedOn
+  // The date already set is no way out, nor one within the forecast's own precision of it: a day later is rounding.
+  const date =
+    reachedOn !== null &&
+    goal.targetDate !== undefined &&
+    Math.abs(diffDays(goal.targetDate, reachedOn)) <= ON_TIME_GRACE_DAYS
+      ? null
+      : reachedOn
 
   const weeksToDate = goal.targetDate === undefined ? null : diffDays(today, goal.targetDate) / 7
   const reachable = weeksToDate === null || weeksToDate <= 0 ? null : roundTarget(goal, current + better * perWeek * weeksToDate)
@@ -86,6 +92,7 @@ const optionFor = (
   return {
     goalId: goal.id,
     basis: fromTrend ? 'trend' : 'typical',
+    measured: trend !== null,
     perWeek: Math.round(perWeek * 10) / 10,
     current: Math.round(current),
     value,

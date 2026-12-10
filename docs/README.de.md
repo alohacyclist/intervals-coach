@@ -275,8 +275,15 @@ geschätzt aus dem Training, und als Schätzung gekennzeichnet:
   besser. Was ein Lauf tatsächlich bewiesen hat (ein Rennen, ein durchgezogener Tempolauf),
   ist die Untergrenze. Hügelige Läufe (über 20 Höhenmeter/km) bleiben draußen, weil die
   Formel den Anstieg nicht kennt. Ohne Puls, Maximal- und Ruhepuls: aus der Schwellenpace.
+  Ein Laufrennen der letzten drei Wochen (das Rennziel, 3 km bis Halbmarathon) ist gemessen
+  statt geschätzt und steht für heute, über eine andere Distanz umgerechnet (Daniels &
+  Gilbert) — aber nur, wenn es schneller ist als die Schätzung: ein langsames Rennen ist der
+  Tag, nicht die Form.
 - **Trend:** eine Gerade durch die letzten acht Wochen sagt, wann das Ziel bei diesem Tempo
-  erreicht wäre — rechtzeitig, zu spät, oder gar nicht, wenn sie nicht zum Ziel zeigt.
+  erreicht wäre — rechtzeitig, zu spät, oder gar nicht, wenn sie nicht zum Ziel zeigt. Bis
+  eine Woche nach dem Zieldatum gilt als rechtzeitig: genauer als die wöchentlichen Punkte
+  ist die Prognose nicht. Zu wenige Punkte für eine Gerade sind kein Trend, auch kein flacher:
+  dann rechnet die Karte mit typischem Fortschritt und sagt das so („Noch kein Trend messbar").
 
 Ziele, die der Leistungsstand schon zeigt, stehen darunter nicht ein zweites Mal.
 

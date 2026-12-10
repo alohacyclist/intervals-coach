@@ -47,7 +47,9 @@ export const GoalAdjust = ({ goal, option, onAdjusted }: Props) => {
       <p className="goal-adjust__basis">
         {option.basis === 'trend'
           ? t`Realistisch mit deinem Trend (${paceText(goal, option)}):`
-          : t`Dein Trend zeigt gerade nicht nach oben. Mit typischem Fortschritt (${paceText(goal, option)}):`}
+          : option.measured
+            ? t`Dein Trend zeigt gerade nicht nach oben. Mit typischem Fortschritt (${paceText(goal, option)}):`
+            : t`Noch kein Trend messbar. Mit typischem Fortschritt (${paceText(goal, option)}):`}
       </p>
       <div className="goal-adjust__choices">
         {option.value && goal.targetDate && (
