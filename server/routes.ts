@@ -192,6 +192,8 @@ const buildProgressView = async (deps: RouteDeps, span: ProgressSpan): Promise<P
     config.profile.sports.map((setting) => setting.sport),
     today,
     span,
+    // A race is the measurement the card's own note asks for: it stands for today, not an estimate.
+    raceResults(config.goals, activities, today),
   )
   const season = seasonBand(config, today)
   const thisWeek = season.find((week) => week.current)
