@@ -116,6 +116,69 @@ export const raceSuggestion = (config: CoachConfig, results: readonly RaceResult
     observed,
     driftPercent: Math.round(driftPercent * 10) / 10,
     action: 'adopt',
+    measuredOn: result.date,
     message: t`Aus deinem Rennen ${race}: Schwelle ${formatSeconds(observed)}/km statt ${formatSeconds(configured)}/km. Ein Rennen ist gemessen, nicht geschätzt — alle Laufvorgaben sollten jetzt darauf stehen.`,
   }
+}
+
+/**
+ * A test drop this far below the threshold a race proved is a bad day, a test
+ * not run to the limit, or legs not yet back from the race — until a second
+ * test says otherwise.
+ */
+const RACE_CONFLICT_PERCENT = 3
+
+const dayMonth = (date: string): string => `${date.slice(8, 10)}.${date.slice(5, 7)}.`
+
+/**
+ * The run test held against the newest race. Both are measurements, so the
+ * newer one speaks for today: a test run before the race has been overtaken by
+ * it, whatever it said. A test after the race that reads well below what the
+ * race proved is not adopted blindly but checked — as a drop from an estimate
+ * or from the sessions already is.
+ */
+export const weighTestsAgainstRace = (
+  tests: readonly ThresholdSuggestion[],
+  results: readonly RaceResult[],
+): readonly ThresholdSuggestion[] => {
+  const race = [...results].sort((left, right) => right.date.localeCompare(left.date))[0]
+  if (!race) return tests
+  const distanceKm = race.goal.distanceKm!
+  const proven = thresholdPaceFromRace(distanceKm * 1000, race.seconds)
+  return tests.flatMap((test): readonly ThresholdSuggestion[] => {
+    if (test.sport !== 'Run' || test.metric !== 'pace') return [test]
+    if (test.measuredOn !== undefined && test.measuredOn < race.date) return []
+    // Pace: slower is a larger number.
+    const below = ((test.observed - proven) / proven) * 100
+    if (below <= RACE_CONFLICT_PERCENT) return [test]
+    const result = `${formatDistance('Run', distanceKm)} in ${formatClock(race.seconds)}`
+    const tested = formatSeconds(test.observed)
+    const raced = `${dayMonth(race.date)} (${result})`
+    const message =
+      test.measuredOn === undefined
+        ? t`Deine Standortbestimmung ergibt ${tested}/km, dein Rennen am ${raced} aber ${formatSeconds(proven)}/km. Ein Test kann an einem schlechten Tag liegen — wiederhole ihn, bevor du die Schwelle senkst.`
+        : t`Deine Standortbestimmung am ${dayMonth(test.measuredOn)} ergibt ${tested}/km, dein Rennen am ${raced} aber ${formatSeconds(proven)}/km. Ein Test kann an einem schlechten Tag liegen — wiederhole ihn, bevor du die Schwelle senkst.`
+    return [{ ...test, action: 'verify', message }]
+  })
+}
+
+/**
+ * One suggestion per sport, from the best evidence there is: a test, then a
+ * race, then what the sessions show, then an estimate. A sport with a fresh
+ * race is held by it even once the race is adopted and suggests nothing more:
+ * no session or estimate speaks over a measurement that recent.
+ */
+export const rankSuggestions = (
+  tests: readonly ThresholdSuggestion[],
+  race: ThresholdSuggestion | null,
+  executed: readonly ThresholdSuggestion[],
+  estimated: readonly ThresholdSuggestion[],
+  racedSports: readonly Sport[],
+): readonly ThresholdSuggestion[] => {
+  const measured = [tests, race ? [race] : []]
+  const inferred = [executed, estimated].map((level) => level.filter((entry) => !racedSports.includes(entry.sport)))
+  const ranked = [...measured, ...inferred]
+  return ranked.flatMap((level, rank) =>
+    level.filter((entry) => !ranked.slice(0, rank).some((above) => above.some((hit) => hit.sport === entry.sport))),
+  )
 }

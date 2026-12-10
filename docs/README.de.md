@@ -243,7 +243,11 @@ in der Einheit, wird nichts hineingelesen — dann war es kein Test.
 eingetragen ist, misst die Schwelle ebenso: die App sucht am Renntag den Lauf, der höchstens
 10 % von der Renndistanz abweicht, nimmt dessen Zeit über die offizielle Distanz und rechnet
 über VDOT (Daniels & Gilbert) die Pace einer vollen Stunde aus. Vorgeschlagen wird nur eine
-schnellere Schwelle, bis 21 Tage nach dem Rennen; ein Test geht dem Rennen vor. Der Lauftest
+schnellere Schwelle, bis 21 Tage nach dem Rennen. Test und Rennen sind beides Messungen, also
+zählt die neuere: ein Test vor dem Rennen ist von ihm überholt. Liegt ein Test nach dem Rennen
+mehr als 3 % unter der Schwelle, die das Rennen bewiesen hat, heißt es „prüfen" statt
+„übernehmen". Solange ein Rennen frisch ist, schlagen auch Einheiten und Schätzungen für das
+Laufen nichts vor, selbst wenn das Rennen schon übernommen ist. Der Lauftest
 zählt seine 10 Wochen ab dem Rennen neu, und jeder Test hält zu einem Wettkampfziel dieselben
 sieben Tage Abstand wie zu einem anderen Test.
 

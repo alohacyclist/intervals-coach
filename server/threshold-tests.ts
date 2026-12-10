@@ -88,13 +88,13 @@ export const readThresholdTests = async (
     .filter((reading) => reading.completion.evidence !== 'calendar' && reading.value === null)
     .map((reading) => reading.completion.activityId)
 
-  const newestPerSport = new Map<Sport, number>()
+  const newestPerSport = new Map<Sport, { readonly value: number; readonly date: string }>()
   for (const reading of [...readings].sort((left, right) =>
     right.completion.date.localeCompare(left.completion.date),
   )) {
     const recent = diffDays(reading.completion.date, today) <= TEST_RESULT_DAYS
     if (reading.value !== null && recent && !newestPerSport.has(reading.sport)) {
-      newestPerSport.set(reading.sport, reading.value)
+      newestPerSport.set(reading.sport, { value: reading.value, date: reading.completion.date })
     }
   }
 
@@ -102,8 +102,9 @@ export const readThresholdTests = async (
     completions: completions.filter(
       (completion) => !(isTest(completion) && discarded.includes(completion.activityId)),
     ),
-    suggestions: [...newestPerSport]
-      .map(([sport, value]) => measuredSuggestion(config.profile, sport, value))
-      .filter((entry): entry is ThresholdSuggestion => entry !== null),
+    suggestions: [...newestPerSport].flatMap(([sport, { value, date }]) => {
+      const suggestion = measuredSuggestion(config.profile, sport, value)
+      return suggestion === null ? [] : [{ ...suggestion, measuredOn: date }]
+    }),
   }
 }
