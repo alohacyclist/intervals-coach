@@ -1,5 +1,7 @@
 import type { Forecast, Goal, GoalOption, SportStanding } from './types.ts'
 import { addDays, diffDays, formatClock } from './dates.ts'
+import { ON_TIME_GRACE_DAYS } from './standing.ts'
+import { typicalGainPerWeek } from './typical-gain.ts'
 
 /**
  * A goal that is not going to happen as set gets two ways out, both worked out
@@ -14,19 +16,6 @@ const LONGEST_WEEKS = 104
 /** Watts are offered in fives and race times in quarter minutes: precise enough to aim at, round enough to remember. */
 const WATT_STEP = 5
 const SECONDS_STEP = 15
-
-/** Realistic FTP gain for a trained athlete on two to three sessions per week. */
-const FTP_PERCENT_PER_MONTH = 2.5
-/** Realistic 10k improvement per month with adequate run frequency. */
-const RACE_PERCENT_PER_MONTH = 0.8
-const WEEKS_PER_MONTH = 4.345
-
-/**
- * What a goal typically moves by in a week, for a trained athlete on two to three
- * sessions: watts for an FTP, seconds for a race time. Always positive.
- */
-export const typicalGainPerWeek = (goal: Goal, current: number): number =>
-  (current * (goal.kind === 'ftp' ? FTP_PERCENT_PER_MONTH : RACE_PERCENT_PER_MONTH)) / 100 / WEEKS_PER_MONTH
 
 /** Better is up for watts and down for a race time. */
 const betterOf = (goal: Goal): 1 | -1 => (goal.kind === 'ftp' ? 1 : -1)
@@ -83,8 +72,13 @@ const optionFor = (
 
   const weeksToTarget = Math.ceil(missing / perWeek)
   const reachedOn = weeksToTarget <= LONGEST_WEEKS ? addDays(today, weeksToTarget * 7) : null
-  // The date already set is no way out.
-  const date = reachedOn === goal.targetDate ? null : reachedOn
+  // The date already set is no way out, nor one within the forecast's own precision of it: a day later is rounding.
+  const date =
+    reachedOn !== null &&
+    goal.targetDate !== undefined &&
+    Math.abs(diffDays(goal.targetDate, reachedOn)) <= ON_TIME_GRACE_DAYS
+      ? null
+      : reachedOn
 
   const weeksToDate = goal.targetDate === undefined ? null : diffDays(today, goal.targetDate) / 7
   const reachable = weeksToDate === null || weeksToDate <= 0 ? null : roundTarget(goal, current + better * perWeek * weeksToDate)
@@ -98,6 +92,7 @@ const optionFor = (
   return {
     goalId: goal.id,
     basis: fromTrend ? 'trend' : 'typical',
+    measured: trend !== null,
     perWeek: Math.round(perWeek * 10) / 10,
     current: Math.round(current),
     value,

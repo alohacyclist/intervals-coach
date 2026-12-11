@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { planDays } from '../src/coach/engine.ts'
 import { buildState } from '../src/coach/state.ts'
-import { daysSinceMeasuringRace, raceResults, raceSuggestion, thresholdPaceFromRace } from '../src/coach/race-result.ts'
+import {
+  daysSinceMeasuringRace,
+  raceResults,
+  raceSuggestion,
+  rankSuggestions,
+  thresholdPaceFromRace,
+  weighTestsAgainstRace,
+} from '../src/coach/race-result.ts'
 import { thresholdTestDue } from '../src/coach/threshold-test.ts'
-import type { CoachConfig, Goal } from '../src/coach/types.ts'
+import type { CoachConfig, Goal, ThresholdSuggestion } from '../src/coach/types.ts'
 import { TODAY, activity, baselineWellness, config, wellness } from './fixtures.ts'
 
 /** Ran on Sunday, three days before TODAY. */
@@ -89,5 +96,70 @@ describe('the test clock after a race', () => {
     const days = planDays(state, withGoal(ride), 5)
     const testDays = days.filter((day) => day.options.some((option) => option.template.measures === 'threshold'))
     expect(testDays.map((day) => day.date).filter((date) => date < '2026-09-07')).toEqual([])
+  })
+})
+
+describe('a run test held against a race', () => {
+  // 10 km in 36:46 on 30.08., proving a threshold of 3:47/km.
+  const race = { goal: tenK(), activityId: 'race', date: '2026-08-30', seconds: 2206 }
+  const test = (observed: number, measuredOn?: string): ThresholdSuggestion => ({
+    sport: 'Run',
+    metric: 'pace',
+    configured: 227,
+    observed,
+    driftPercent: -5.3,
+    action: 'adopt',
+    message: 'Aus deiner Standortbestimmung',
+    ...(measuredOn ? { measuredOn } : {}),
+  })
+
+  it('is overtaken by a race run after it: the newer measurement speaks for today', () => {
+    expect(weighTestsAgainstRace([test(239, '2026-08-20')], [race])).toEqual([])
+  })
+
+  it('is checked, not adopted, where it reads well below a race run before it', () => {
+    const [weighed] = weighTestsAgainstRace([test(239, '2026-09-01')], [race])
+    expect(weighed?.action).toBe('verify')
+    expect(weighed?.message).toContain('3:59/km')
+    expect(weighed?.message).toContain('30.08.')
+    expect(weighed?.message).toContain('3:47/km')
+  })
+
+  it('stands where it agrees with the race, or proves more', () => {
+    expect(weighTestsAgainstRace([test(230, '2026-09-01')], [race])[0]?.action).toBe('adopt')
+    expect(weighTestsAgainstRace([test(220, '2026-09-01')], [race])[0]?.action).toBe('adopt')
+  })
+
+  it('stands as it is without a race, and for other sports', () => {
+    expect(weighTestsAgainstRace([test(239, '2026-08-20')], [])).toEqual([test(239, '2026-08-20')])
+    const ride: ThresholdSuggestion = { ...test(250, '2026-08-20'), sport: 'Ride', metric: 'power' }
+    expect(weighTestsAgainstRace([ride], [race])).toEqual([ride])
+  })
+
+  it('dates the race suggestion, so the two can be compared', () => {
+    const suggestion = raceSuggestion(withGoal(tenK()), [race])
+    expect(suggestion?.measuredOn).toBe('2026-08-30')
+  })
+})
+
+describe('which threshold suggestion speaks for a sport', () => {
+  const of = (sport: ThresholdSuggestion['sport'], message: string): ThresholdSuggestion => ({
+    sport,
+    metric: sport === 'Ride' ? 'power' : 'pace',
+    configured: 230,
+    observed: 225,
+    driftPercent: 2,
+    action: 'adopt',
+    message,
+  })
+
+  it('takes a test over a race, a race over the sessions, and those over an estimate', () => {
+    const ranked = rankSuggestions([of('Run', 'test')], of('Run', 'race'), [of('Run', 'sessions')], [of('Ride', 'estimate')], [])
+    expect(ranked.map((entry) => entry.message)).toEqual(['test', 'estimate'])
+  })
+
+  it('lets a fresh race hold its sport even once adopted', () => {
+    const ranked = rankSuggestions([], null, [of('Run', 'sessions')], [of('Run', 'estimate'), of('Ride', 'estimate')], ['Run'])
+    expect(ranked.map((entry) => `${entry.sport} ${entry.message}`)).toEqual(['Ride estimate'])
   })
 })

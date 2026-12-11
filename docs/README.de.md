@@ -265,7 +265,11 @@ in der Einheit, wird nichts hineingelesen — dann war es kein Test.
 eingetragen ist, misst die Schwelle ebenso: die App sucht am Renntag den Lauf, der höchstens
 10 % von der Renndistanz abweicht, nimmt dessen Zeit über die offizielle Distanz und rechnet
 über VDOT (Daniels & Gilbert) die Pace einer vollen Stunde aus. Vorgeschlagen wird nur eine
-schnellere Schwelle, bis 21 Tage nach dem Rennen; ein Test geht dem Rennen vor. Der Lauftest
+schnellere Schwelle, bis 21 Tage nach dem Rennen. Test und Rennen sind beides Messungen, also
+zählt die neuere: ein Test vor dem Rennen ist von ihm überholt. Liegt ein Test nach dem Rennen
+mehr als 3 % unter der Schwelle, die das Rennen bewiesen hat, heißt es „prüfen" statt
+„übernehmen". Solange ein Rennen frisch ist, schlagen auch Einheiten und Schätzungen für das
+Laufen nichts vor, selbst wenn das Rennen schon übernommen ist. Der Lauftest
 zählt seine 8 Wochen ab dem Rennen neu, und jeder Test hält zu einem Wettkampfziel dieselben
 sieben Tage Abstand wie zu einem anderen Test.
 
@@ -316,8 +320,15 @@ geschätzt aus dem Training, und als Schätzung gekennzeichnet:
   besser. Was ein Lauf tatsächlich bewiesen hat (ein Rennen, ein durchgezogener Tempolauf),
   ist die Untergrenze. Hügelige Läufe (über 20 Höhenmeter/km) bleiben draußen, weil die
   Formel den Anstieg nicht kennt. Ohne Puls, Maximal- und Ruhepuls: aus der Schwellenpace.
+  Ein Laufrennen der letzten drei Wochen (das Rennziel, 3 km bis Halbmarathon) ist gemessen
+  statt geschätzt und steht für heute, über eine andere Distanz umgerechnet (Daniels &
+  Gilbert) — aber nur, wenn es schneller ist als die Schätzung: ein langsames Rennen ist der
+  Tag, nicht die Form.
 - **Trend:** eine Gerade durch die letzten acht Wochen sagt, wann das Ziel bei diesem Tempo
-  erreicht wäre — rechtzeitig, zu spät, oder gar nicht, wenn sie nicht zum Ziel zeigt.
+  erreicht wäre — rechtzeitig, zu spät, oder gar nicht, wenn sie nicht zum Ziel zeigt. Bis
+  eine Woche nach dem Zieldatum gilt als rechtzeitig: genauer als die wöchentlichen Punkte
+  ist die Prognose nicht. Zu wenige Punkte für eine Gerade sind kein Trend, auch kein flacher:
+  dann rechnet die Karte mit typischem Fortschritt und sagt das so („Noch kein Trend messbar").
 
 Ziele, die der Leistungsstand schon zeigt, stehen darunter nicht ein zweites Mal.
 

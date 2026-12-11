@@ -43,7 +43,7 @@ import { withProposal } from '../src/coach/proposals.ts'
 import type { DayProposal, PlannedDay, Sport } from '../src/coach/types.ts'
 import { readMeasurements, readThresholdTests } from './threshold-tests.ts'
 import { readPlanningPrefill, readReplan } from './planning.ts'
-import { raceResults, raceSuggestion } from '../src/coach/race-result.ts'
+import { raceResults, raceSuggestion, rankSuggestions, weighTestsAgainstRace } from '../src/coach/race-result.ts'
 import { garminAttribution } from '../src/coach/attribution.ts'
 import { ZWIFT_ROUTES, findRoute } from './zwift-routes.ts'
 import { isZrlRace } from '../src/coach/zrl.ts'
@@ -193,6 +193,8 @@ const buildProgressView = async (deps: RouteDeps, span: ProgressSpan): Promise<P
     config.profile.sports.map((setting) => setting.sport),
     today,
     span,
+    // A race is the measurement the card's own note asks for: it stands for today, not an estimate.
+    raceResults(config.goals, activities, today),
   )
   const history = { today, weeklyMinutes: weeklyMinutes(activities, today) }
   // Two tests far enough apart say how fast this athlete improves; without them the forecast assumes.
@@ -321,11 +323,14 @@ const buildPlan = async (
   const estimated = thresholdSuggestions(config.profile, observedThresholds(wellness, settings))
   // Optional like the other extras: a failed read must not take the plan down.
   const executed = await executionSuggestions(deps.source, config, completions, activities, today).catch(() => [])
-  const raced = raceSuggestion(config, raceResults(config.goals, activities, today))
-  // A test outranks a race, a race what the sessions show, and all of them an estimate, for the same sport.
-  const ranked = [tests.suggestions, raced ? [raced] : [], executed, estimated]
-  const suggestions = ranked.flatMap((level, rank) =>
-    level.filter((entry) => !ranked.slice(0, rank).some((above) => above.some((hit) => hit.sport === entry.sport))),
+  const races = raceResults(config.goals, activities, today)
+  const raced = raceSuggestion(config, races)
+  const suggestions = rankSuggestions(
+    weighTestsAgainstRace(tests.suggestions, races),
+    raced,
+    executed,
+    estimated,
+    races.map((race) => race.goal.sport),
   )
 
   const planned = planFromMorning(

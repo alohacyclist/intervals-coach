@@ -1,5 +1,7 @@
 import type { Activity, AthleteProfile, Goal, Sport, SportStanding, StandingPoint, Wellness } from './types.ts'
+import type { RaceResult } from './race-result.ts'
 import { addDays, diffDays } from './dates.ts'
+import { typicalGainPerWeek } from './typical-gain.ts'
 import { goalForSport } from './phase.ts'
 import { ftpOf, thresholdFor } from './thresholds.ts'
 
@@ -30,6 +32,11 @@ const READING_QUANTILE = 0.75
 const LONGEST_FORECAST_DAYS = 730
 /** Without a race goal a runner still wants a number; ten kilometres is the common one. */
 const DEFAULT_RACE_KM = 10
+/**
+ * A forecast within a week of the goal date is on time: the readings are a week
+ * apart, and a forecast is no more precise than they are. A day late is rounding.
+ */
+export const ON_TIME_GRACE_DAYS = 7
 
 /** Running is planned against a race; with no goal, against this distance. */
 export const raceDistanceFor = (goals: readonly Goal[], today: string): { readonly km: number; readonly goal: Goal | null } => {
@@ -182,7 +189,9 @@ const changeOver = (points: readonly StandingPoint[], today: string, current: nu
 
 /**
  * Where the line through the last weeks meets the goal. Higher is better for
- * watts, lower for a race time; `better` says which.
+ * watts, lower for a race time; `better` says which. Too few readings for a
+ * line is no trend at all, and never a flat one: then what training typically
+ * brings stands in, and the card says so.
  */
 const forecast = (
   current: number,
@@ -190,19 +199,18 @@ const forecast = (
   goal: Goal | null,
   today: string,
   better: 1 | -1,
-): Pick<SportStanding, 'reachBy' | 'verdict'> => {
-  if (goal === null) return { reachBy: null, verdict: null }
+): Pick<SportStanding, 'reachBy' | 'verdict' | 'basis'> => {
+  if (goal === null) return { reachBy: null, verdict: null, basis: null }
   const missing = better * (goal.targetValue - current)
-  if (missing <= 0) return { reachBy: null, verdict: 'reached' }
-  const gaining = slope === null ? 0 : better * slope
-  if (gaining <= 0) return { reachBy: null, verdict: 'stalled' }
+  if (missing <= 0) return { reachBy: null, verdict: 'reached', basis: null }
+  const basis = slope === null ? 'typical' : 'trend'
+  const gaining = slope === null ? typicalGainPerWeek(goal, current) / 7 : better * slope
+  if (gaining <= 0) return { reachBy: null, verdict: 'stalled', basis }
   const days = Math.ceil(missing / gaining)
-  if (days > LONGEST_FORECAST_DAYS) return { reachBy: null, verdict: 'stalled' }
+  if (days > LONGEST_FORECAST_DAYS) return { reachBy: null, verdict: 'stalled', basis }
   const reachBy = addDays(today, days)
-  return {
-    reachBy,
-    verdict: goal.targetDate === undefined || reachBy <= goal.targetDate ? 'on-track' : 'late',
-  }
+  const onTime = goal.targetDate === undefined || reachBy <= addDays(goal.targetDate, ON_TIME_GRACE_DAYS)
+  return { reachBy, verdict: onTime ? 'on-track' : 'late', basis }
 }
 
 const goalOf = (goal: Goal | null): SportStanding['goal'] =>
@@ -240,9 +248,32 @@ const rideStanding = (
     series,
     goal: goalOf(goal),
     source: series.length > 0 ? 'eftp' : 'setting',
+    race: null,
     trendPerWeek: slope === null ? null : slope * 7,
     ...forecast(current, slope, goal, today, 1),
   }
+}
+
+/** Two distances this close are the same race. */
+const SAME_DISTANCE_METRES = 50
+
+/**
+ * The newest recent run race, over the distance the standing is read at: the
+ * time itself where the race was that distance, otherwise what the fitness it
+ * proved runs there (Daniels & Gilbert).
+ */
+const raceReading = (
+  races: readonly RaceResult[],
+  metres: number,
+): { readonly value: number; readonly race: NonNullable<SportStanding['race']> } | null => {
+  const race = [...races].sort((left, right) => right.date.localeCompare(left.date))[0]
+  if (!race?.goal.distanceKm) return null
+  const raceMetres = race.goal.distanceKm * 1000
+  const value =
+    Math.abs(raceMetres - metres) <= SAME_DISTANCE_METRES
+      ? race.seconds
+      : raceSeconds(vdotOfEffort(raceMetres, race.seconds), metres)
+  return { value, race: { date: race.date, distanceKm: race.goal.distanceKm, seconds: race.seconds } }
 }
 
 const runStanding = (
@@ -252,6 +283,7 @@ const runStanding = (
   goals: readonly Goal[],
   today: string,
   span: number,
+  races: readonly RaceResult[],
 ): SportStanding | null => {
   const { km, goal } = raceDistanceFor(goals, today)
   const metres = km * 1000
@@ -265,7 +297,12 @@ const runStanding = (
     return vdot === null ? [] : [{ date, value: raceSeconds(vdot, metres) }]
   })
   const fallback = vdotFromThreshold(profile)
-  const current = series.at(-1)?.value ?? (fallback === null ? null : raceSeconds(fallback, metres))
+  const estimate = series.at(-1)?.value ?? (fallback === null ? null : raceSeconds(fallback, metres))
+  // A race is measured, and outranks any estimate — but only upwards, as the
+  // threshold reads it: heat, hills or a crowded start make a race slow, not the runner.
+  const raced = raceReading(races, metres)
+  const fromRace = raced !== null && (estimate === null || raced.value <= estimate)
+  const current = fromRace ? raced.value : estimate
   if (current === null) return null
   const slope = slopePerDay(series, today)
   return {
@@ -276,7 +313,8 @@ const runStanding = (
     change: changeOver(series, today, current),
     series,
     goal: goalOf(goal),
-    source: series.length > 0 ? 'runs' : 'setting',
+    source: fromRace ? 'race' : series.length > 0 ? 'runs' : 'setting',
+    race: fromRace ? raced.race : null,
     trendPerWeek: slope === null ? null : slope * 7,
     ...forecast(current, slope, goal, today, -1),
   }
@@ -290,8 +328,10 @@ export const buildStanding = (
   sports: readonly Sport[],
   today: string,
   span: number,
+  /** Recent run races, measured: the newest stands for today where it beats the estimate. */
+  races: readonly RaceResult[] = [],
 ): readonly SportStanding[] =>
   [
     sports.includes('Ride') ? rideStanding(wellness, profile, goals, today, span) : null,
-    sports.includes('Run') ? runStanding(activities, wellness, profile, goals, today, span) : null,
+    sports.includes('Run') ? runStanding(activities, wellness, profile, goals, today, span, races) : null,
   ].filter((entry): entry is SportStanding => entry !== null)

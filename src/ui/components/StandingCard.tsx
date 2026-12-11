@@ -41,10 +41,26 @@ const VERDICT_MARK: Readonly<Record<StandingVerdict, string>> = {
   stalled: '→',
 }
 
-const verdictText = (standing: SportStanding): string | null => {
+/** Without readings enough for a line there is no trend to speak of — typical progress stands in, said as such. */
+const typicalText = (standing: SportStanding): string | null => {
   switch (standing.verdict) {
-    case 'reached':
-      return t('Ziel erreicht')
+    case 'on-track':
+      return standing.reachBy ? t`Noch kein Trend messbar. Mit typischem Fortschritt ungefähr am ${fullDate(standing.reachBy)}` : null
+    case 'late':
+      return standing.reachBy
+        ? t`Noch kein Trend messbar. Mit typischem Fortschritt erst ungefähr am ${fullDate(standing.reachBy)}`
+        : null
+    case 'stalled':
+      return t('Noch kein Trend messbar. Mit typischem Fortschritt nicht in den nächsten zwei Jahren')
+    default:
+      return null
+  }
+}
+
+const verdictText = (standing: SportStanding): string | null => {
+  if (standing.verdict === 'reached') return t('Ziel erreicht')
+  if (standing.basis === 'typical') return typicalText(standing)
+  switch (standing.verdict) {
     case 'on-track':
       return standing.reachBy ? t`Bei diesem Trend ungefähr am ${fullDate(standing.reachBy)}` : null
     case 'late':
@@ -56,9 +72,20 @@ const verdictText = (standing: SportStanding): string | null => {
   }
 }
 
+/** A race over the distance shown is the number itself; any other distance is worked out from it. */
+const sameDistance = (standing: SportStanding): boolean =>
+  standing.race !== null && Math.abs(standing.race.distanceKm - (standing.distanceKm ?? 0)) < 0.05
+
 const sourceText = (standing: SportStanding): string => {
   if (standing.source === 'eftp') return t('Geschätzte FTP (eFTP) von intervals.icu')
   if (standing.source === 'runs') return t('Aus Tempo und Puls deiner Läufe der letzten sechs Wochen')
+  if (standing.source === 'race' && standing.race) {
+    const race = standing.race
+    const result = `${formatDistance(standing.sport, race.distanceKm)} in ${formatClock(race.seconds)}`
+    return sameDistance(standing)
+      ? t`Gemessen in deinem Rennen am ${fullDate(race.date)}`
+      : t`Umgerechnet aus deinem Rennen am ${fullDate(race.date)} (${result})`
+  }
   return standing.measure === 'ftp'
     ? t('Deine eingetragene FTP — für eine Schätzung fehlt die eFTP')
     : t('Aus deiner eingetragenen Schwellenpace — für eine Schätzung fehlen Läufe mit Puls')
@@ -248,7 +275,7 @@ const SportPanel = ({ standing, goal, option, onAdjusted }: PanelProps) => {
         <span>{measure}</span>
       </div>
       <p className="standing__value readout">
-        {standing.source === 'setting' ? '' : '≈ '}
+        {standing.source === 'setting' || (standing.source === 'race' && sameDistance(standing)) ? '' : '≈ '}
         {valueText(standing, standing.current)}
         {standing.goal && (
           <span className="standing__target">
@@ -277,13 +304,22 @@ type Props = {
   readonly onAdjusted: () => void
 }
 
+/** What the numbers rest on: a race measured, an estimate, or both side by side. */
+const spanText = (standing: readonly SportStanding[]): string => {
+  const raced = standing.filter((entry) => entry.source === 'race').length
+  if (raced === 0) return t('geschätzt, nicht getestet')
+  return raced === standing.length ? t('im Rennen gemessen') : t('teils gemessen, teils geschätzt')
+}
+
 export const StandingCard = ({ standing, goals, options, onAdjusted }: Props) => {
   if (standing.length === 0) return null
+  // The hint to race is for the numbers still estimated: next to a race it would only say what the card already does.
+  const estimated = standing.some((entry) => entry.source !== 'race')
   return (
     <section className="standing">
       <div className="totals__head">
         <h2>{t('Leistungsstand')}</h2>
-        <span className="totals__span readout">{t('geschätzt, nicht getestet')}</span>
+        <span className="totals__span readout">{spanText(standing)}</span>
       </div>
       <div className="standing__grid">
         {standing.map((entry) => (
@@ -296,9 +332,9 @@ export const StandingCard = ({ standing, goals, options, onAdjusted }: Props) =>
           />
         ))}
       </div>
-      <p className="standing__note">
-        {t('Ein Test oder ein Rennen misst genauer als jede Schätzung.')}
-      </p>
+      {estimated && (
+        <p className="standing__note">{t('Ein Test oder ein Rennen misst genauer als jede Schätzung.')}</p>
+      )}
     </section>
   )
 }

@@ -212,6 +212,8 @@ export type ThresholdSuggestion = {
   /** Adopt a proven gain; verify a drop before believing it. */
   readonly action: 'adopt' | 'verify'
   readonly message: string
+  /** The day a test or a race measured it; absent for estimates, which have no single day. */
+  readonly measuredOn?: string
 }
 
 /** What a completed threshold test measured, and whether the targets should follow it. */
@@ -442,11 +444,22 @@ export type SportStanding = {
   readonly goal: { readonly id: string; readonly value: number; readonly date: string | null } | null
   /** The line through the last eight weeks, per week in the measure's unit; null with too few readings. */
   readonly trendPerWeek: number | null
-  /** When the trend of the last eight weeks reaches the goal. */
+  /** When the trend of the last eight weeks reaches the goal — or, without one, typical progress. */
   readonly reachBy: string | null
   readonly verdict: StandingVerdict | null
-  /** eftp: intervals.icu's estimate; runs: pace and heart rate of the runs; setting: the athlete's own value. */
-  readonly source: 'eftp' | 'runs' | 'setting'
+  /**
+   * What the forecast leans on: trend, the line through the athlete's own readings;
+   * typical, what training usually brings, where there are too few readings to draw
+   * a line. Too few readings is no trend, and never a flat one. Null without a forecast.
+   */
+  readonly basis: 'trend' | 'typical' | null
+  /** The recent run race that stands for today, where there is one. */
+  readonly race: { readonly date: string; readonly distanceKm: number; readonly seconds: number } | null
+  /**
+   * eftp: intervals.icu's estimate; runs: pace and heart rate of the runs;
+   * race: a recent run race, measured; setting: the athlete's own value.
+   */
+  readonly source: 'eftp' | 'runs' | 'race' | 'setting'
 }
 
 /**
@@ -458,6 +471,8 @@ export type GoalOption = {
   readonly goalId: string
   /** trend: the athlete's last eight weeks; typical: what training usually brings, where the trend does not rise. */
   readonly basis: 'trend' | 'typical'
+  /** Whether there were readings enough for a trend at all; without, typical stands in for a trend not yet measured, not a falling one. */
+  readonly measured: boolean
   /** The gain per week the options assume, in the goal's unit (watts, or seconds faster). */
   readonly perWeek: number
   /** Where the options start from. */
