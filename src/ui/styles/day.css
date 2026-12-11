@@ -36,15 +36,17 @@
 }
 .badge--easy,
 .badge--done,
-.badge--on-track {
+.badge--on-track,
+.badge--likely {
   color: var(--good);
   border-color: var(--good);
 }
-.badge--ambitious {
+.badge--ambitious,
+.badge--possible {
   color: var(--warn);
   border-color: var(--warn);
 }
-.badge--unrealistic {
+.badge--unlikely {
   color: var(--bad);
   border-color: var(--bad);
 }

@@ -168,10 +168,11 @@ describe('the league switch', () => {
 
 describe('when racing is not the plan', () => {
   it('offers the race only voluntarily in a recovery week, after an easy alternative', () => {
-    // Four weeks after this plan start, the week containing TODAY is the recovery week.
+    // Without a goal the blocks count from the plan start: four weeks on, the week
+    // containing TODAY is the recovery week.
     const [today] = planDays(
       stateFrom(rested),
-      withRaces([raceIn(0)], { planStart: '2026-08-10' }),
+      withRaces([raceIn(0)], { planStart: '2026-08-10', goals: [] }),
       1,
     )
     expect(today?.dayType).toBe('EASY')

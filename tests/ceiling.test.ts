@@ -34,7 +34,7 @@ const steady = (
 
 const ceilingOf = (activities: readonly Activity[], setup: Context = context) => {
   const progress = buildProgress(activities, [], TODAY, 90, 13, {
-    feasibility: [],
+    forecast: [],
     sports: [],
     ceiling: setup,
   })
@@ -121,7 +121,7 @@ describe('where fitness levels off', () => {
   })
 
   it('reads the same four weeks whatever span the page shows', () => {
-    const short = buildProgress(flat, [], TODAY, 30, 4, { feasibility: [], sports: [], ceiling: context })
+    const short = buildProgress(flat, [], TODAY, 30, 4, { forecast: [], sports: [], ceiling: context })
     expect(short.ceiling).toEqual(ceilingOf(flat).ceiling)
   })
 

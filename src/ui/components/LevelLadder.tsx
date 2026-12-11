@@ -102,7 +102,7 @@ export const LevelLadder = ({ levels, onChoose, saving = null }: Props) => {
 
       {/* The rule once for all rungs, instead of once in every one. */}
       <p className="ladder__rule">
-        {t('Die nächste Stufe wird frei, sobald du in einer Einheit jedes Intervall voll und mindestens im Zielbereich fährst. Zu hart gefahren hebt die Schwelle, nicht die Stufe. Auf der obersten steigern sich die Einheiten über die Schwellenwerte. Du kannst die Stufe auch selbst wählen — nach oben wie nach unten; mit „Auto“ entscheiden wieder die Intervalle.')}
+        {t('Die nächste Stufe wird frei, sobald du in einer Einheit jedes Intervall voll und mindestens im Zielbereich fährst. Zu hart gefahren hebt die Schwelle, nicht die Stufe. Hältst du die oberste zweimal, kommt der nächste Test früher. Danach beginnen die Stufen zwei tiefer, mit den neuen Werten. Du kannst die Stufe auch selbst wählen — nach oben wie nach unten; mit „Auto“ entscheiden wieder die Intervalle.')}
       </p>
     </section>
   )

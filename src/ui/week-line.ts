@@ -27,7 +27,7 @@ const label = (weekday: string, date: string): string => `${weekday} ${date.slic
 /** The version shown first, mirroring the preference SessionCard applies. */
 export const usualVariant = (session: PlannedSession) =>
   session.variants.find((variant) => variant.tier === 'extra') ??
-  session.variants.find((variant) => variant.tier === 'normal') ??
+  session.variants.find((variant) => variant.tier === session.suggestedTier) ??
   session.variants[session.variants.length - 1]
 
 /** Race day of a paced run: warm-up and race plan are run one after the other, not chosen between. */

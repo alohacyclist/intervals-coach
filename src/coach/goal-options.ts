@@ -1,7 +1,7 @@
-import type { Feasibility, Goal, GoalOption, SportStanding } from './types.ts'
+import type { Forecast, Goal, GoalOption, SportStanding } from './types.ts'
 import { addDays, diffDays, formatClock } from './dates.ts'
-import { typicalGainPerWeek } from './feasibility.ts'
 import { ON_TIME_GRACE_DAYS } from './standing.ts'
+import { typicalGainPerWeek } from './typical-gain.ts'
 
 /**
  * A goal that is not going to happen as set gets two ways out, both worked out
@@ -21,12 +21,12 @@ const SECONDS_STEP = 15
 const betterOf = (goal: Goal): 1 | -1 => (goal.kind === 'ftp' ? 1 : -1)
 
 /** Whether the goal as set needs another look: the trend misses it, or no trend says it and the maths does. */
-const needsAnotherLook = (goal: Goal, standing: SportStanding | undefined, feasibility: Feasibility | undefined): boolean => {
+const needsAnotherLook = (goal: Goal, standing: SportStanding | undefined, forecast: Forecast | undefined): boolean => {
   if (goal.targetDate === undefined) return true
   if (standing?.goal?.id === goal.id && standing.verdict !== null) {
     return standing.verdict === 'late' || standing.verdict === 'stalled'
   }
-  return feasibility !== undefined && feasibility.verdict !== 'on-track'
+  return forecast !== undefined && forecast.verdict !== 'likely'
 }
 
 /** Rounded towards what is still reachable: watts down, times up. */
@@ -55,12 +55,12 @@ export const relabel = (goal: Goal, targetValue: number): string => {
 const optionFor = (
   goal: Goal,
   standing: SportStanding | undefined,
-  feasibility: Feasibility | undefined,
+  forecast: Forecast | undefined,
   today: string,
 ): GoalOption | null => {
-  if (!needsAnotherLook(goal, standing, feasibility)) return null
+  if (!needsAnotherLook(goal, standing, forecast)) return null
   const own = standing?.goal?.id === goal.id ? standing : undefined
-  const current = own?.current ?? feasibility?.currentValue ?? goal.currentValue
+  const current = own?.current ?? forecast?.currentValue ?? goal.currentValue
   const better = betterOf(goal)
   const missing = better * (goal.targetValue - current)
   if (missing <= 0) return null
@@ -103,14 +103,14 @@ const optionFor = (
 export const goalOptions = (
   goals: readonly Goal[],
   standing: readonly SportStanding[],
-  feasibility: readonly Feasibility[],
+  forecast: readonly Forecast[],
   today: string,
 ): readonly GoalOption[] =>
   goals.flatMap((goal) => {
     const option = optionFor(
       goal,
       standing.find((entry) => entry.goal?.id === goal.id),
-      feasibility.find((entry) => entry.goalId === goal.id),
+      forecast.find((entry) => entry.goalId === goal.id),
       today,
     )
     return option === null ? [] : [option]

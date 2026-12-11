@@ -147,6 +147,10 @@ export const personalNote = (note: string, config: CoachConfig, date: string): s
   return note.replaceAll(FTP_GOAL, goal ? `FTP ${Math.round(goal.targetValue)}` : t('die Schwelle'))
 }
 
+/** The usual day is what the athlete sees first; the others are one tap away. */
+const usualTier = (variants: readonly SessionVariant[]): SessionTier =>
+  variants.find((variant) => variant.tier === 'normal')?.tier ?? variants.at(-1)?.tier ?? 'max'
+
 export const buildSession = (
   generic: WorkoutTemplate,
   config: CoachConfig,
@@ -159,12 +163,14 @@ export const buildSession = (
 ): PlannedSession => {
   const template = { ...generic, coachNote: personalNote(generic.coachNote, config, date) }
   const threshold = thresholdFor(config.profile, template.sport) ?? defaultThreshold(template.sport)
+  const variants = buildVariants(template, threshold, reason, config.profile.sessionMinutes, stretchTo, coreAt)
   return {
     sport: template.sport,
     template,
     reason,
     description: describeWorkout(template, reason),
     humanSteps: toHumanSteps(template.blocks, threshold),
-    variants: buildVariants(template, threshold, reason, config.profile.sessionMinutes, stretchTo, coreAt),
+    variants,
+    suggestedTier: usualTier(variants),
   }
 }

@@ -47,6 +47,8 @@
   min-width: 0;
 }
 .grid--goal {
+  /* Wide enough for a label that carries the current value, so the fields of a row stay level. */
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
   border-top: 1px solid var(--rule);
   padding-top: 12px;
 }
@@ -78,6 +80,12 @@
 }
 .goal__message {
   margin-top: 6px;
+  font-size: 13px;
+  color: var(--dim);
+}
+.goal__options {
+  margin: 6px 0 0;
+  padding-left: 16px;
   font-size: 13px;
   color: var(--dim);
 }

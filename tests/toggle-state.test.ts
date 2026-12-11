@@ -21,6 +21,7 @@ describe('toggle state for assistive technology', () => {
         done: false,
         scheduledMinutes: [],
         destinations: [],
+        onPlanChanged: () => undefined,
       }),
     )
     expect(html.match(/aria-pressed="true"/g)).toHaveLength(1)

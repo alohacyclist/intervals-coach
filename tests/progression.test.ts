@@ -51,8 +51,8 @@ describe('earning the next level', () => {
   })
 
   it('never goes past the hardest level that exists', () => {
-    const { events, activities } = done('bike-thr-2x20', 95)
-    expect(levelFor('bike-threshold', completionsFrom(events, activities))).toBe(3)
+    const { events, activities } = done('bike-thr-2x25', 95)
+    expect(levelFor('bike-threshold', completionsFrom(events, activities))).toBe(5)
   })
 
   it('keeps families apart', () => {

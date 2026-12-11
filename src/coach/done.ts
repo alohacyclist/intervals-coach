@@ -8,6 +8,7 @@ import { ZRL_TEMPLATE_ID, isZrlRace } from './zrl.ts'
 export type Effort = {
   readonly sport: Sport | 'Other'
   readonly load: number
+  readonly minutes: number
   readonly hard: boolean
   readonly stimuli: readonly Stimulus[]
 }
@@ -20,6 +21,7 @@ export const effortsFrom = (activities: readonly Activity[]): readonly Effort[] 
   trained(activities).map((activity) => ({
     sport: activity.sport,
     load: activity.load,
+    minutes: Math.round(activity.movingTimeSec / 60),
     hard: isHardActivity(activity),
     stimuli: activity.sport === 'Other' ? [] : deliveredStimuli(activity),
   }))

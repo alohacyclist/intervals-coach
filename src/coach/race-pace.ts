@@ -10,7 +10,7 @@ import type {
   WorkoutTemplate,
 } from './types.ts'
 import { formatClock, formatSeconds } from './dates.ts'
-import { projectedRaceTime } from './feasibility.ts'
+import { projectedRaceTime } from './forecast.ts'
 import { thresholdFor } from './thresholds.ts'
 import { buildSession } from './session.ts'
 import { t } from './lang.ts'

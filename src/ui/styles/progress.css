@@ -490,6 +490,17 @@
   font-size: 8.5px;
   color: var(--faint);
 }
+.band__now {
+  margin: 0;
+  padding: 0 14px 12px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--faint);
+}
+.band__now strong {
+  color: var(--ink);
+  font-weight: 600;
+}
 /* Auf dem Telefon passt kein Datum mehr in eine Zelle: die Legende trägt den
    Zeitraum, das Band nur noch die Form der Saison. */
 @media (max-width: 560px) {

@@ -43,16 +43,37 @@ describe('planner on demo data', () => {
       expect(types[index - 1] === 'KEY' && types[index] === 'KEY').toBe(false)
     }
     expect(plan['state'].readiness.score).not.toBe('red')
+    // The tests of this block are five weeks old: a training week, not a test week.
+    const offered = plan['days'].flatMap((day: { options: { template: { measures?: string } }[] }) => day.options)
+    expect(offered.every((option: { template: { measures?: string } }) => option.template.measures !== 'threshold')).toBe(true)
   })
 
-  it('recommends today what the missed day was meant to give, once the week has room', async () => {
-    // Friday: Thursday's threshold run did not happen; today offers it again.
+  it.each(WEEK)('asks on %s what comes next after the B race that passed without a result', async (today) => {
+    const { get } = routesOn(today)
+    const plan = await get('/api/plan')
+    expect(plan['replan']).toEqual({
+      goalId: 'demo-10k',
+      label: '10 km unter 44:00',
+      reason: 'passed',
+      result: null,
+    })
+    // The race that is over is not forecast any more; the goals ahead are.
+    const progress = await get('/api/progress')
+    const forecast = progress['forecast'].map((entry: { goalId: string }) => entry.goalId)
+    expect(forecast).toEqual(['demo-ftp', 'demo-halbmarathon'])
+  })
+
+  it('recommends a quality run today after the missed one, once the week has room', async () => {
+    // Friday: Thursday's threshold run did not happen. The run follows the A goal's
+    // build block, which works on the threshold, so today's quality run makes up for it.
     const { get } = routesOn('2026-10-23')
     const plan = await get('/api/plan')
     const missed = plan['history'].find((day: { status: string }) => day.status === 'missed')
     const today = plan['days'][0]
+    expect(missed.planned[0]).toBe('Schwelle 5x1km')
+    expect(today).toMatchObject({ dayType: 'KEY', phase: 'BUILD', recommended: 'Run' })
     const recommended = today.options.find((option: { sport: string }) => option.sport === today.recommended)
-    expect(recommended.template.name).toBe(missed.planned[0])
+    expect(recommended.template.stimulus).toBe('THRESHOLD')
   })
 
   it('shows weeks of history with a recovery week and levels', async () => {

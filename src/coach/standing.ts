@@ -1,7 +1,7 @@
 import type { Activity, AthleteProfile, Goal, Sport, SportStanding, StandingPoint, Wellness } from './types.ts'
 import type { RaceResult } from './race-result.ts'
 import { addDays, diffDays } from './dates.ts'
-import { typicalGainPerWeek } from './feasibility.ts'
+import { typicalGainPerWeek } from './typical-gain.ts'
 import { goalForSport } from './phase.ts'
 import { ftpOf, thresholdFor } from './thresholds.ts'
 

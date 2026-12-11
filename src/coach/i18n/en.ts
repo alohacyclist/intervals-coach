@@ -188,27 +188,8 @@ export const EN: Readonly<Record<string, string>> = {
     "intervals.icu merges short intervals into blocks — they cannot be compared one by one.",
   "Ziel erreicht: jetzt {0} W, angepeilt waren {1} W.":
     "Goal reached: now {0} W, the target was {1} W.",
-  "Jetzt {0} W → {1} W, kein Zieldatum. Bei realistischen {2} %/Monat sind das rund {3} Monate.":
-    "Now {0} W → {1} W, no target date. At a realistic {2} %/month that is about {3} months.",
-  "Machbar mit zwei Qualitätseinheiten pro Woche.": "Doable with two quality sessions a week.",
-  "Möglich, wenn du drei Wochen am Stück belastest und die vierte reduzierst — Regeneration ist hier der Engpass.":
-    "Possible if you load three weeks in a row and reduce the fourth — recovery is the bottleneck here.",
-  "Zeitfenster verlängern oder Ziel senken; schneller geht es nur mit deutlich mehr Umfang.":
-    "Extend the time frame or lower the goal; faster only works with clearly more volume.",
-  "Jetzt {0} W → {1} W in {2} Wochen = +{3} W/Woche nötig (realistisch ~{4} W/Woche). {5}":
-    "Now {0} W → {1} W in {2} weeks = +{3} W/week needed (realistic ~{4} W/week). {5}",
   "aus deiner CSS hochgerechnet": "projected from your CSS",
   "aus deiner Schwellenpace hochgerechnet": "projected from your threshold pace",
-  "({0}, ohne Distanz keine Hochrechnung)": "({0}, no projection without a distance)",
-  "auf {0} ({1}{2} → {3}{4}, {5})": "over {0} ({1}{2} → {3}{4}, {5})",
-  "Jetzt {0} → {1}{2}": "Now {0} → {1}{2}",
-  "Der Engpass ist die Laufhäufigkeit: in den letzten drei Monaten vor dem Ziel brauchst du {0}+ Läufe/Woche statt der aktuell geplanten {1} Einheiten insgesamt.":
-    "The bottleneck is how often you run: in the last three months before the goal you need {0}+ runs/week instead of the {1} sessions currently planned in total.",
-  "{0} — die Zielzeit liegt bereits im Bereich deiner aktuellen Form.{1}":
-    "{0} — the target time is already within reach of your current form.{1}",
-  "{0}, kein Zieldatum.{1}": "{0}, no target date.{1}",
-  "{0} in {1} Wochen = {2} s/Woche nötig (realistisch ~{3} s/Woche).{4}":
-    "{0} in {1} weeks = {2} s/week needed (realistic ~{3} s/week).{4}",
   "(Rampe)": "(ramp)",
   "{0} @ Pause am Rand": "{0} @ rest at the wall",
   "{0}\n\n{1}\n\nWarum heute: {2}\n\n(automatisch erstellt von Etmal)":
@@ -730,13 +711,6 @@ export const EN: Readonly<Record<string, string>> = {
   "Der Plan wechselt Grundlage und Aufbau in Vier-Wochen-Blöcken und setzt ab und zu eine Standortbestimmung. Ein Ziel kannst du jederzeit in den Einstellungen anlegen.":
     "The plan alternates base and build in four-week blocks and schedules a threshold test now and then. You can add a goal in the settings at any time.",
   "Wie viel Zeit hast du": "How much time do you have",
-  "Das Minimum ist dein Vorsatz — der Plan sagt dir, wenn du drunter liegst. Das Maximum steuert, wie viele harte Einheiten pro Woche eingeplant werden.":
-    "The minimum is your resolution — the plan tells you when you fall below it. The maximum controls how many hard sessions are scheduled per week.",
-  "Einheiten / Woche mindestens": "Sessions / week at least",
-  "Einheiten / Woche höchstens": "Sessions / week at most",
-  "Minuten — schaffe ich immer": "Minutes — I always manage",
-  "Minuten — normalerweise": "Minutes — normally",
-  "Minuten — wenn viel Zeit ist": "Minutes — when there is plenty of time",
   "Plan erstellen": "Create plan",
   "Anmeldung fehlgeschlagen": "Sign-in failed",
   "Ein Trainingsplaner, der die nächsten drei Tage aus dem plant, was wirklich trainiert wurde. Die Demo zeigt ihn an einer erfundenen Athletin mit einem Jahr Beispieldaten. Was du änderst, siehst nur du, und nach zwei Stunden ist es wieder vergessen.":
@@ -917,7 +891,6 @@ export const EN: Readonly<Record<string, string>> = {
   "A – Hauptziel": "A – main goal",
   "B – Nebenziel": "B – secondary goal",
   "Ziel entfernen": "Remove goal",
-  "nicht realistisch": "not realistic",
   "ohne Zieldatum": "no target date",
   "Ziele": "Goals",
   "Kein konkretes Ziel – fit bleiben. Der Plan wechselt Grundlage und Aufbau in Vier-Wochen-Blöcken; ein Ziel legst du in den Einstellungen an.":
@@ -968,8 +941,6 @@ export const EN: Readonly<Record<string, string>> = {
   "Auto": "Auto",
   "Stufe": "Level",
   "speichert…": "saving…",
-  "Die nächste Stufe wird frei, sobald du in einer Einheit jedes Intervall voll und mindestens im Zielbereich fährst. Zu hart gefahren hebt die Schwelle, nicht die Stufe. Auf der obersten steigern sich die Einheiten über die Schwellenwerte. Du kannst die Stufe auch selbst wählen — nach oben wie nach unten; mit „Auto“ entscheiden wieder die Intervalle.":
-    "The next level opens as soon as you ride every interval of a session in full and at least in the target range. Riding too hard raises the threshold, not the level. On the top level the sessions grow through the thresholds. You can also choose the level yourself — up as well as down; with “Auto” the intervals decide again.",
   "(heute)": "(today)",
   "(gestern)": "(yesterday)",
   "(vor {0} Tagen)": "({0} days ago)",
@@ -989,7 +960,6 @@ export const EN: Readonly<Record<string, string>> = {
   "Saison": "Season",
   "{0} Wochen bis zum Ziel": "{0} weeks to the goal",
   "{0} Wochen voraus": "{0} weeks ahead",
-  "Phasen der kommenden Wochen": "Phases of the coming weeks",
   "Woche ab {0} — {1}{2}": "Week from {0} — {1}{2}",
   ", Zielwoche": ", goal week",
   "aktuelle Woche": "current week",
@@ -1250,7 +1220,6 @@ export const EN: Readonly<Record<string, string>> = {
   "Schreibt…": "Writing…",
   "Trennt…": "Disconnecting…",
   "Zeichnet…": "Drawing…",
-  "realistisch": "realistic",
   "ambitioniert": "ambitious",
   "{0} — Wettkampftag. Heute zählt nur das Rennen.": "{0} — race day. Today only the race counts.",
   "{0} — Wettkampftag.": "{0} — race day.",
@@ -1487,4 +1456,131 @@ export const EN: Readonly<Record<string, string>> = {
   "Deine Standortbestimmung am {0} ergibt {1}/km, dein Rennen am {2} aber {3}/km. Ein Test kann an einem schlechten Tag liegen — wiederhole ihn, bevor du die Schwelle senkst.": "Your threshold test on {0} gives {1}/km, but your race on {2} {3}/km. A test can be a bad day — repeat it before you lower the threshold.",
   "Aus deinem Rennen {0}: Schwelle {1}/km statt {2}/km. Ein Rennen ist gemessen, nicht geschätzt — alle Laufvorgaben sollten jetzt darauf stehen.":
     "From your race {0}: threshold {1}/km instead of {2}/km. A race is measured, not estimated — every running target should now be set from it.",
+  "1 Monat": "1 month",
+  "{0} Monaten": "{0} months",
+  "1 Woche": "1 week",
+  "{0} Wochen": "{0} weeks",
+  "eingetragen": "entered",
+  "Stand heute {0} ({1}, ohne Distanz keine Hochrechnung).": "Today {0} ({1}, no projection without a distance).",
+  "Stand heute {0} auf {1} ({2}{3}, {4}).": "Today {0} over {1} ({2}{3}, {4}).",
+  "Mehr Zeit: ab {0} h pro Woche": "More time: from {0} h per week",
+  "{0} frühestens in {1}.": "{0} in {1} at the earliest.",
+  "{0} sind bis zu {1} drin.": "{0} up to {1} is within reach.",
+  "Ziel anpassen: {0}{1} wäre wahrscheinlich, {2} möglich.": "Adjust the goal: {0}{1} would be likely, {2} possible.",
+  "Später: frühestens in {0}.": "Later: in {0} at the earliest.",
+  "Später: erreichbar in {0}.": "Later: reachable in {0}.",
+  "Aus deinen Tests geschätzt": "Estimated from your tests",
+  "Schätzung": "Estimate",
+  "{0} bis zum Termin: {1}.": "{0} by the target date: {1}.",
+  "Mit dem jetzigen Training außer Reichweite": "Out of reach with the current training",
+  "Frühestens in {0} erreichbar": "Reachable in {0} at the earliest",
+  "Erreichbar in rund {0}": "Reachable in about {0}",
+  "in einem Jahr": "in a year",
+  "Kein Termin. {0} ({1}).": "No date. {0} ({1}).",
+  "aus deinen Tests geschätzt": "estimated from your tests",
+  "{0}Die Zielzeit liegt bereits im Bereich deiner aktuellen Form.":
+    "{0}The target time is already within reach of your current form.",
+  "Erste Schätzung, bis dein Test da ist.": "A first estimate until your test is in.",
+  "Ein Intervall mehr bei gleicher Leistung. Die Pausen bleiben locker, sonst fehlt am Ende die Kraft.":
+    "One more interval at the same power. Keep the recoveries easy, or the strength is missing at the end.",
+  "Fünf Minuten sind lang bei dieser Leistung. Lieber am unteren Rand beginnen und alle fünf zu Ende fahren.":
+    "Five minutes are long at this power. Better to start at the lower edge and finish all five.",
+  "Schwelle 3x15min": "Threshold 3x15min",
+  "Fünf Minuten mehr an der Schwelle als bei 2x20. Das dritte Intervall soll aussehen wie das erste.":
+    "Five minutes more at threshold than in 2x20. The third interval should look like the first.",
+  "Schwelle 2x25min": "Threshold 2x25min",
+  "Die oberste Stufe: 50 Minuten an der Schwelle. Wer sie zweimal hält, ist reif für einen neuen Test.":
+    "The top level: 50 minutes at threshold. Hold it twice and you are ready for a new test.",
+  "Lange Ausfahrt 3h mit Schlussteil": "Long ride 3h with a hard finish",
+  "Eine halbe Stunde mehr als die Stufe davor. Essen und Trinken gehören ab hier zur Einheit.":
+    "Half an hour more than the level before. From here on eating and drinking are part of the session.",
+  "Lange Ausfahrt 3,5h mit Schlussteil": "Long ride 3.5h with a hard finish",
+  "Die längste Ausfahrt im Plan. Gleichmäßig bleiben: Die letzte Stunde entscheidet, nicht die erste.":
+    "The longest ride in the plan. Stay even: the last hour decides, not the first.",
+  "Zwei lange Stücke statt vieler kurzer. Das Tempo ist einen Hauch ruhiger, dafür gibt es kaum Pause.":
+    "Two long reps instead of many short ones. The pace is a touch easier, but there is hardly any rest.",
+  "Die oberste Stufe: 45 Minuten an der Schwelle. Wer sie zweimal hält, ist reif für einen neuen Test.":
+    "The top level: 45 minutes at threshold. Hold it twice and you are ready for a new test.",
+  "Längere Stücke, einen Hauch ruhiger als die 800er. Die Pause reicht, um jedes voll zu laufen.":
+    "Longer reps, a touch easier than the 800s. The rest is enough to run each one in full.",
+  "Langer Lauf 2h20": "Long run 2h20",
+  "Zwanzig Minuten mehr, ohne schnelles Ende. Ab hier zählt, was du unterwegs isst und trinkst.":
+    "Twenty minutes more, without a fast finish. From here on what you eat and drink on the way counts.",
+  "Renntempo 2x4km": "Race pace 2x4km",
+  "Zwei lange Stücke im Renntempo. So fühlt sich die zweite Hälfte des Rennens an.":
+    "Two long reps at race pace. This is what the second half of the race feels like.",
+  "Standortbestimmung: Du hast die oberste Stufe zweimal gehalten. Der Test zeigt, wo deine Schwelle jetzt liegt. Danach beginnen die Stufen zwei tiefer, mit den neuen Werten.":
+    "Threshold test: you have held the top level twice. The test shows where your threshold is now. After it the levels start two lower, with the new values.",
+  "Statt mehr Umfang folgt ein Aufbau-Block: Dein Wochenbudget ist schon ausgeschöpft.":
+    "Instead of more volume a build block follows: your weekly budget is already used up.",
+  "Für einen Grundlagenblock reicht die Zeit nicht.": "There is not enough time for a base block.",
+  "· Stufe {0} — hältst du sie zweimal, kommt der nächste Test früher":
+    "· level {0} — hold it twice and the next test comes sooner",
+  "Zielwoche: Dieser Test zeigt, ob du dein Ziel erreicht hast.":
+    "Goal week: this test shows whether you reached your goal.",
+  "Du trainierst mehr als eingestellt.": "You train more than you set.",
+  "Zurück": "Back",
+  "Weiter": "Next",
+  "Einschätzung": "Assessment",
+  "Trotzdem versuchen": "Try anyway",
+  "Neue Planung": "New plan",
+  "{0} ist erreicht. Was kommt als Nächstes?": "{0} is reached. What comes next?",
+  "{0} ist vorbei. Was kommt als Nächstes?": "{0} is over. What comes next?",
+  "Schon mal besser gewesen?": "Been better before?",
+  "Bester FTP (W)": "Best FTP (W)",
+  "z. B. 310": "e.g. 310",
+  "Bestzeit auf dieser Distanz": "Best time over this distance",
+  "35:40 oder 1:38:00": "35:40 or 1:38:00",
+  "Jahr": "Year",
+  "z. B. 2023": "e.g. 2023",
+  "wahrscheinlich": "likely",
+  "möglich": "possible",
+  "unwahrscheinlich": "unlikely",
+  "Ergebnis {0}{1} · {2}": "Result {0}{1} · {2}",
+  "Ziel {0} W": "Goal {0} W",
+  "Ziel {0}{1}": "Goal {0}{1}",
+  "{0} · war am {1}": "{0} · was on {1}",
+  "abgeschlossen": "finished",
+  "vorbei": "over",
+  "Ergebnis noch offen.": "Result still open.",
+  "Die nächste Stufe wird frei, sobald du in einer Einheit jedes Intervall voll und mindestens im Zielbereich fährst. Zu hart gefahren hebt die Schwelle, nicht die Stufe. Hältst du die oberste zweimal, kommt der nächste Test früher. Danach beginnen die Stufen zwei tiefer, mit den neuen Werten. Du kannst die Stufe auch selbst wählen — nach oben wie nach unten; mit „Auto“ entscheiden wieder die Intervalle.":
+    "The next level opens as soon as you ride every interval of a session in full and at least in the target range. Riding too hard raises the threshold, not the level. Hold the top one twice and the next test comes sooner. After it the levels start two lower, with the new values. You can also choose the level yourself — up as well as down; with “Auto” the intervals decide again.",
+  "Schätzung: {0}": "Estimate: {0}",
+  "Ohne Ziel wechselt der Plan Grundlage und Aufbau in Vier-Wochen-Blöcken und setzt ab und zu eine Standortbestimmung.":
+    "Without a goal the plan alternates base and build in four-week blocks and schedules a threshold test now and then.",
+  "Erste Woche: Test. Danach wird die Einschätzung genauer.":
+    "First week: test. After that the assessment gets more precise.",
+  "Zweites Ziel entfernen": "Remove second goal",
+  "Was ist wichtiger": "What matters more",
+  "Erstes Ziel": "First goal",
+  "Zweites Ziel": "Second goal",
+  "Das wichtigere Ziel steuert Aufbau und harte Tage. Das andere läuft mit.":
+    "The more important goal steers the build and the hard days. The other one runs alongside.",
+  "Zweites Ziel dazu": "Add a second goal",
+  "Stunden pro Woche": "Hours per week",
+  "Längste Einheit (Minuten)": "Longest session (minutes)",
+  "Einheiten pro Woche höchstens": "Sessions per week at most",
+  "Der Plan startet bei dem, was du zuletzt trainiert hast, und wächst höchstens bis hierhin.":
+    "The plan starts from what you trained recently and grows up to here at most.",
+  "· zuletzt {0} h": "· recently {0} h",
+  "FTP in Watt, z. B. 285": "FTP in watts, e.g. 285",
+  "erreicht": "reached",
+  "Ergebnis (optional)": "Result (optional)",
+  "Ergebnis: FTP in Watt (optional)": "Result: FTP in watts (optional)",
+  "Ergebnis aus deinen Daten erkannt. Du kannst es ändern.": "Result detected from your data. You can change it.",
+  "Umfang": "Volume",
+  "Wettkampf": "Race",
+  "Aufbau · Schwelle": "Build · threshold",
+  "Aufbau · VO₂max": "Build · VO₂max",
+  "{0}, Erholungswoche": "{0}, recovery week",
+  "{0}, Tapering": "{0}, taper",
+  "Blöcke der kommenden Wochen": "Blocks of the coming weeks",
+  "Jetzt: {0}": "Now: {0}",
+  "Umfang {0} von {1} h": "Volume {0} of {1} h",
+  "Bester FTP in Watt, z. B. 310": "Best FTP in watts, e.g. 310",
+  "Bestzeit, z. B. 38:30": "Best time, e.g. 38:30",
+  "Jahr, z. B. 2023": "Year, e.g. 2023",
+  "Stunden pro Woche, z. B. 4,5": "Hours per week, e.g. 4.5",
+  "Mindestens {0} Minuten": "At least {0} minutes",
+  "Eine Zahl von 1 bis {0}": "A number from 1 to {0}",
 }

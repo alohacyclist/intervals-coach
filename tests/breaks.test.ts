@@ -119,7 +119,7 @@ describe('when the plan measures instead of estimating', () => {
     expect(due?.reason).toContain('nie gemessen')
   })
 
-  it('waits ten weeks before asking again', () => {
+  it('waits eight weeks before asking again', () => {
     const done = (daysAgo: number) => [
       {
         templateId: 'test-bike-ftp20',
@@ -130,8 +130,8 @@ describe('when the plan measures instead of estimating', () => {
         evidence: 'calendar' as const,
       },
     ]
-    expect(thresholdTestDue('Ride', done(40), TODAY, fit, 'BUILD', false, 90, 2)).toBeNull()
-    expect(thresholdTestDue('Ride', done(80), TODAY, fit, 'BUILD', false, 90, 2)).not.toBeNull()
+    expect(thresholdTestDue('Ride', done(50), TODAY, fit, 'BUILD', false, 90, 2)).toBeNull()
+    expect(thresholdTestDue('Ride', done(60), TODAY, fit, 'BUILD', false, 90, 2)).not.toBeNull()
   })
 
   it('refuses to measure what fatigue would distort', () => {

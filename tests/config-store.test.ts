@@ -15,6 +15,48 @@ describe('config validation', () => {
     expect(validateConfig(stored).zrl).toEqual({ enabled: true, taper: false })
   })
 
+  it('keeps the weekly hours through saving and loading', () => {
+    const stored = { ...defaultConfig(), profile: { ...defaultConfig().profile, weeklyHours: 5.5 } }
+    const loaded = validateConfig(JSON.parse(JSON.stringify(validateConfig(stored))))
+    expect(loaded.profile.weeklyHours).toBe(5.5)
+    expect('weeklyHours' in validateConfig(defaultConfig()).profile).toBe(false)
+  })
+
+  it('rejects weekly hours that are not a positive number', () => {
+    const withHours = (weeklyHours: unknown) => ({
+      ...defaultConfig(),
+      profile: { ...defaultConfig().profile, weeklyHours },
+    })
+    expect(() => validateConfig(withHours(0))).toThrow(/weeklyHours/)
+    expect(() => validateConfig(withHours('viel'))).toThrow(/weeklyHours/)
+  })
+
+  it('keeps a former best through saving and loading', () => {
+    const goal = { ...config.goals[0]!, formerBest: { value: 310, year: 2024 } }
+    const loaded = validateConfig(JSON.parse(JSON.stringify(validateConfig({ ...config, goals: [goal] }))))
+    expect(loaded.goals[0]?.formerBest).toEqual({ value: 310, year: 2024 })
+    expect('formerBest' in validateConfig(config).goals[0]!).toBe(false)
+  })
+
+  it('rejects a former best without a value or a year', () => {
+    const withBest = (formerBest: unknown) => ({ ...config, goals: [{ ...config.goals[0]!, formerBest }] })
+    expect(() => validateConfig(withBest({ value: 310 }))).toThrow(/formerBest/)
+    expect(() => validateConfig(withBest({ value: 0, year: 2024 }))).toThrow(/formerBest/)
+  })
+
+  it('keeps how a goal ended through saving and loading', () => {
+    const goal = { ...config.goals[1]!, outcome: { date: '2026-12-06', value: 2292 } }
+    const loaded = validateConfig(JSON.parse(JSON.stringify(validateConfig({ ...config, goals: [goal] }))))
+    expect(loaded.goals[0]?.outcome).toEqual({ date: '2026-12-06', value: 2292 })
+    expect('outcome' in validateConfig(config).goals[0]!).toBe(false)
+  })
+
+  it('rejects an outcome without a date or a value', () => {
+    const withOutcome = (outcome: unknown) => ({ ...config, goals: [{ ...config.goals[0]!, outcome }] })
+    expect(() => validateConfig(withOutcome({ value: 2292 }))).toThrow(/outcome/)
+    expect(() => validateConfig(withOutcome({ date: '2026-12-06', value: 0 }))).toThrow(/outcome/)
+  })
+
   it('accepts the default configuration', () => {
     expect(validateConfig(defaultConfig()).profile.sports).toHaveLength(2)
   })

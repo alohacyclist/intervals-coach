@@ -2,8 +2,8 @@ import type {
   Activity,
   AthleteProfile,
   FamilyLevel,
-  Feasibility,
   FitnessPoint,
+  Forecast,
   GoalOption,
   Progress,
   SeasonWeek,
@@ -102,6 +102,7 @@ const weeklyLoads = (
 const familyLevels = (
   completions: readonly Completion[],
   sports: readonly Sport[],
+  longestMinutes: number,
   choices: Readonly<Record<string, number>> | undefined,
 ): readonly FamilyLevel[] => {
   const families = [...new Set(LIBRARY.map((template) => template.family).filter(Boolean))]
@@ -113,36 +114,46 @@ const familyLevels = (
         ? true
         : LIBRARY.some((template) => template.family === family && sports.includes(template.sport)),
     )
-    .map((family) => {
-      const members = LIBRARY.filter((template) => template.family === family)
+    .flatMap((family) => {
+      // A level longer than the longest session is never offered, so it is not a step of this ladder.
+      const members = LIBRARY.filter(
+        (template) => template.family === family && template.minutes <= longestMinutes,
+      )
+      if (members.length === 0) return []
       const levels = [...new Set(members.map((template) => template.level ?? 1))].sort(
         (left, right) => left - right,
       )
-      const earned = levelFor(family, completions)
+      const top = levels[levels.length - 1] ?? 1
+      const earned = Math.min(levelFor(family, completions), top)
       const chosen = chosenLevel(family, choices)
-      const level = chosen ?? earned
+      const level = Math.min(chosen ?? earned, top)
       const next = members.find((template) => (template.level ?? 1) === level + 1)
       const here = members.find((template) => (template.level ?? 1) === level)
-      return {
-        family,
-        sport: members[0]?.sport ?? ('Ride' as Sport),
-        label: STIMULUS_LABELS[members[0]?.stimulus ?? 'ENDURANCE'],
-        level,
-        earned,
-        chosen,
-        top: levels[levels.length - 1] ?? 1,
-        current: here?.name ?? null,
-        next: next?.name ?? null,
-      }
+      return [
+        {
+          family,
+          sport: members[0]?.sport ?? ('Ride' as Sport),
+          label: STIMULUS_LABELS[members[0]?.stimulus ?? 'ENDURANCE'],
+          level,
+          earned,
+          chosen,
+          top,
+          current: here?.name ?? null,
+          next: next?.name ?? null,
+        },
+      ]
     })
     .sort((left, right) => left.sport.localeCompare(right.sport) || left.label.localeCompare(right.label))
 }
 
 type Achievements = {
-  readonly feasibility: readonly Feasibility[]
+  readonly forecast: readonly Forecast[]
   /** The athlete's own sports; empty means every family in the library. */
   readonly sports: readonly Sport[]
+  /** The athlete's longest session; without it every level of the library counts. */
+  readonly longestMinutes?: number
   readonly season?: readonly SeasonWeek[]
+  readonly seasonNote?: string | null
   /** Needs wellness and the profile, which only the route holds. */
   readonly standing?: readonly SportStanding[]
   /** Worked out from the goals and the standing, which only the route holds. */
@@ -163,7 +174,7 @@ export const buildProgress = (
   today: string,
   historyDays = 180,
   weeks = 12,
-  achieved: Achievements = { feasibility: [], sports: [] },
+  achieved: Achievements = { forecast: [], sports: [] },
 ): Progress => {
   const from = addDays(today, -historyDays)
   const inRange = activities.filter((entry) => entry.date >= from && entry.date <= today)
@@ -182,12 +193,13 @@ export const buildProgress = (
       ? fitnessCeiling(activities, today, computeFitness(activities, today).ctl, achieved.ceiling)
       : null,
     weeks: weeklyLoads(activities, today, weeks),
-    levels: familyLevels(completions, achieved.sports, achieved.levelChoices),
-    feasibility: achieved.feasibility,
+    levels: familyLevels(completions, achieved.sports, achieved.longestMinutes ?? Infinity, achieved.levelChoices),
+    forecast: achieved.forecast,
     standing: achieved.standing ?? [],
     goalOptions: achieved.goalOptions ?? [],
     // The band comes from the calendar, not from activities; the route fills it.
     season: achieved.season ?? [],
+    seasonNote: achieved.seasonNote ?? null,
     totals: {
       sessions: trained.length,
       load: Math.round(trained.reduce((sum, entry) => sum + entry.load, 0)),

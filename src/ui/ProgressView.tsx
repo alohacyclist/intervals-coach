@@ -10,6 +10,7 @@ import { StandingCard } from './components/StandingCard.tsx'
 import { SPORT_LABELS } from '../coach/types.ts'
 import { DEFAULT_PROGRESS_SPAN, EARLY_DAYS, isProgressSpan, PROGRESS_SPANS, trackedDays } from '../coach/progress.ts'
 import type { ProgressSpan } from '../coach/progress.ts'
+import { goalAhead } from '../coach/phase.ts'
 import { GarminAttribution } from './components/GarminAttribution.tsx'
 import { SportIcon } from './components/SportIcon.tsx'
 import { t } from '../coach/lang.ts'
@@ -124,6 +125,8 @@ export const ProgressView = ({ onNeedsOnboarding }: Props) => {
   const openGoals = (config?.goals ?? []).filter(
     (goal) => !progress.standing.some((entry) => entry.goal?.id === goal.id),
   )
+  // No goal ahead any more: the panel says what the plan does until a new one is set.
+  const idle = !(config?.goals ?? []).some((goal) => goalAhead(goal, progress.today))
 
   return (
     <>
@@ -213,17 +216,19 @@ export const ProgressView = ({ onNeedsOnboarding }: Props) => {
 
       {!early && <FitnessCurve points={progress.fitness} ceiling={progress.ceiling} />}
 
-      <SeasonBand season={progress.season} />
+      <SeasonBand season={progress.season} note={progress.seasonNote} />
 
       {!early && <WeekBars weeks={progress.weeks} />}
 
       <LevelLadder levels={progress.levels} onChoose={(family, level) => void pickLevel(family, level)} saving={savingLevel} />
 
       {/* Goals the standing already shows with their trend are not told a second time, from older numbers. */}
-      {config && (config.goals.length === 0 || openGoals.length > 0) && (
+      {config && (idle || openGoals.length > 0) && (
         <GoalsPanel
           goals={openGoals}
-          feasibility={progress.feasibility}
+          forecast={progress.forecast}
+          today={progress.today}
+          idle={idle}
           options={progress.goalOptions}
           onAdjusted={() => void load()}
         />
