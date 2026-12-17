@@ -1,3 +1,4 @@
+import { comparableIntervals } from './run-intervals.ts'
 import type { IntervalsSource } from './source.ts'
 import type { Completion, IntervalVerdict } from '../src/coach/progression.ts'
 import { judgeIntervals } from '../src/coach/progression.ts'
@@ -25,8 +26,7 @@ const EXECUTION_DRIFT_DAYS = 28
 
 /**
  * One recognised session, interval by interval, against the full template it
- * fulfilled. One call to intervals.icu — the intervals only, no streams: the
- * drawing is for the card, the reading needs none of it.
+ * fulfilled. No trace: the drawing is for the card, the reading needs none of it.
  */
 const executionAgainst = (
   template: WorkoutTemplate,
@@ -51,6 +51,24 @@ const executionAgainst = (
   })
 }
 
+/**
+ * The intervals of one session, null when they could not be read. One call to
+ * intervals.icu — and a second, for the streams, only for a run reported in one piece.
+ */
+const readIntervals = async (
+  source: IntervalsSource,
+  profile: AthleteProfile,
+  template: WorkoutTemplate,
+  activityId: string,
+): Promise<readonly ActualInterval[] | null> => {
+  const reported = await source.intervals(activityId).catch(() => null)
+  if (!reported) return null
+  const threshold = thresholdFor(profile, template.sport) ?? defaultThreshold(template.sport)
+  return comparableIntervals(template, plannedBlocks(template, threshold, null), threshold, reported, () =>
+    source.streams(activityId, template.sport).catch(() => null),
+  )
+}
+
 const readExecution = async (
   source: IntervalsSource,
   profile: AthleteProfile,
@@ -59,7 +77,7 @@ const readExecution = async (
 ): Promise<Execution | null> => {
   const template = findTemplate(completion.templateId)
   if (!template || template.occasion !== undefined) return null
-  const intervals = await source.intervals(completion.activityId).catch(() => null)
+  const intervals = await readIntervals(source, profile, template, completion.activityId)
   if (!intervals) return null
   return executionAgainst(template, profile, completion.activityId, intervals, activity)
 }
@@ -77,7 +95,7 @@ const readWork = async (
 
 /**
  * Whether each session held every interval, by activity id, for the levels, and
- * the highest rung of its family it held. One call to intervals.icu per session;
+ * the highest rung of its family it held. Read once per session;
  * the rungs above are judged on the same intervals. The ones that could not be
  * read are left out and keep the coarser rule.
  */
@@ -91,7 +109,7 @@ export const readHeld = async (
     completions.map(async (completion) => {
       const template = findTemplate(completion.templateId)
       if (!template || template.occasion !== undefined) return [completion.activityId, null] as const
-      const intervals = await source.intervals(completion.activityId).catch(() => null)
+      const intervals = await readIntervals(source, profile, template, completion.activityId)
       if (!intervals) return [completion.activityId, null] as const
       const activity = activities.find((entry) => entry.id === completion.activityId)
       const verdict = judgeIntervals(template, (candidate) =>
