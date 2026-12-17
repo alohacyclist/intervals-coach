@@ -1,5 +1,6 @@
 import type { ActualInterval } from '../src/coach/execution.ts'
 import type { ActivityStreams } from '../src/coach/trace.ts'
+import { withTrustedSpeed } from '../src/coach/run-speed.ts'
 import type {
   Activity,
   DestinationState,
@@ -538,13 +539,14 @@ export const fetchStreams = async (
     const data = list.find((entry) => entry['type'] === type)?.['data']
     return Array.isArray(data) ? data.map(nullableNum) : null
   }
-  return {
+  const streams: ActivityStreams = {
     time: stream('time') ?? [],
     watts: stream('watts'),
     speed: stream('velocity_smooth'),
     heartRate: stream('heartrate'),
     ...(hills ? { altitude: stream('altitude'), distance: stream('distance') } : {}),
   }
+  return sport === 'Run' ? withTrustedSpeed(streams) : streams
 }
 
 /**
