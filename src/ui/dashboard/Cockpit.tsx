@@ -9,7 +9,7 @@ import { EfficiencyFocus } from './CockpitProgress.tsx'
 import { RideFocus } from './CockpitRide.tsx'
 import { TileGrid } from './CockpitTiles.tsx'
 import { byRide, checkedLabel, driftPoints, findingItems, rideRows, TILES, warnedWeeks, warningsLabel } from './model.ts'
-import type { FindingItem, TileKey } from './model.ts'
+import type { FindingItem, RideRow, TileKey } from './model.ts'
 import { useRideTrace } from './useDashboard.ts'
 import type { DashboardState } from './useDashboard.ts'
 
@@ -82,23 +82,63 @@ type Focus = { readonly tile: TileKey; readonly origin: DOMRect | null }
 const stepFrom = (tile: TileKey, direction: 1 | -1): TileKey =>
   TILES[(TILES.indexOf(tile) + direction + TILES.length) % TILES.length] ?? tile
 
-export const Cockpit = ({ state, weeks, onWeeks, calm, onCalm, still }: Props) => {
-  const { summary, analysis, readings } = state
-  const items = useMemo(() => findingItems(summary, analysis), [summary, analysis])
-  const rows = useMemo(() => rideRows(summary, analysis, readings), [summary, analysis, readings])
-  const marked = useMemo(() => warnedWeeks(summary, analysis.findings), [summary, analysis])
-  const points = useMemo(() => driftPoints(summary, readings, analysis.findings), [summary, readings, analysis])
-  const sel = useSelection(state, items)
+/** Which tile is in front, and the moves between tiles. */
+const useFocus = (pickRide: (rideId: string) => void) => {
   const [focus, setFocus] = useState<Focus | null>(null)
   const close = useCallback(() => setFocus(null), [])
   const step = useCallback((direction: 1 | -1) => setFocus((now) => now && { tile: stepFrom(now.tile, direction), origin: null }), [])
   // A ride picked in the findings or the table opens in the ride view, where verdict and trace sit together.
   const pick = (rideId: string) => {
-    sel.pick(rideId)
+    pickRide(rideId)
     setFocus({ tile: 'ride', origin: null })
   }
-  const quiet = calm || still
+  const open = (tile: TileKey, origin: DOMRect) => setFocus({ tile, origin })
+  return { focus, close, step, pick, open }
+}
+
+type Selection = ReturnType<typeof useSelection>
+
+type BodyProps = {
+  readonly tile: TileKey | undefined
+  readonly state: Ready
+  readonly sel: Selection
+  readonly items: readonly FindingItem[]
+  readonly rows: readonly RideRow[]
+  readonly marked: readonly boolean[]
+  readonly onPick: (rideId: string) => void
+}
+
+/** The large view of the tile in front. */
+const FocusBody = ({ tile, state, sel, items, rows, marked, onPick }: BodyProps) => {
+  const { summary, analysis, readings } = state
+  const points = useMemo(() => driftPoints(summary, readings, analysis.findings), [summary, readings, analysis])
   const status = sel.selectedId ? analysis.status[sel.selectedId] : undefined
+  switch (tile) {
+    case 'findings':
+      return <FindingsFocus items={items} points={points} summary={summary} thresholds={summary.thresholds} selectedId={sel.selectedId} onPick={onPick} />
+    case 'ride':
+      return <RideFocus ride={sel.ride} trace={sel.trace.trace} error={sel.trace.error} status={status} findings={sel.findings} block={sel.block} thresholds={summary.thresholds} />
+    case 'load':
+      return <LoadFocus summary={summary} warnedWeeks={marked} />
+    case 'efficiency':
+      return <EfficiencyFocus summary={summary} warnedWeeks={marked} />
+    case 'coverage':
+      return <CoverageFocus analysis={analysis} read={state.read} total={state.total} stravaStubs={summary.stravaStubs} baselineDays={summary.thresholds.baselineDays} />
+    case 'rides':
+      return <RidesFocus rows={rows} selectedId={sel.selectedId} onPick={onPick} />
+    default:
+      return null
+  }
+}
+
+export const Cockpit = ({ state, weeks, onWeeks, calm, onCalm, still }: Props) => {
+  const { summary, analysis, readings } = state
+  const items = useMemo(() => findingItems(summary, analysis), [summary, analysis])
+  const rows = useMemo(() => rideRows(summary, analysis, readings), [summary, analysis, readings])
+  const marked = useMemo(() => warnedWeeks(summary, analysis.findings), [summary, analysis])
+  const sel = useSelection(state, items)
+  const { focus, close, step, pick, open } = useFocus(sel.pick)
+  const quiet = calm || still
 
   return (
     <div className={`hud${quiet ? ' hud--calm' : ''}${focus ? ' hud--focus' : ''}`}>
@@ -116,20 +156,11 @@ export const Cockpit = ({ state, weeks, onWeeks, calm, onCalm, still }: Props) =
           ride={sel.ride}
           trace={sel.trace.trace}
           rideWarned={sel.findings.length > 0}
-          onOpen={(tile, origin) => setFocus({ tile, origin })}
+          onOpen={open}
         />
       </div>
       <CockpitFocus tile={focus?.tile ?? null} origin={focus?.origin ?? null} quiet={quiet} onClose={close} onStep={step}>
-        {focus?.tile === 'findings' && <FindingsFocus items={items} points={points} summary={summary} thresholds={summary.thresholds} selectedId={sel.selectedId} onPick={pick} />}
-        {focus?.tile === 'ride' && (
-          <RideFocus ride={sel.ride} trace={sel.trace.trace} error={sel.trace.error} status={status} findings={sel.findings} block={sel.block} thresholds={summary.thresholds} />
-        )}
-        {focus?.tile === 'load' && <LoadFocus summary={summary} warnedWeeks={marked} />}
-        {focus?.tile === 'efficiency' && <EfficiencyFocus summary={summary} warnedWeeks={marked} />}
-        {focus?.tile === 'coverage' && (
-          <CoverageFocus analysis={analysis} read={state.read} total={state.total} stravaStubs={summary.stravaStubs} baselineDays={summary.thresholds.baselineDays} />
-        )}
-        {focus?.tile === 'rides' && <RidesFocus rows={rows} selectedId={sel.selectedId} onPick={pick} />}
+        <FocusBody tile={focus?.tile} state={state} sel={sel} items={items} rows={rows} marked={marked} onPick={pick} />
       </CockpitFocus>
     </div>
   )

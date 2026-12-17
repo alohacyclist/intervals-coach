@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef } from 'react'
-import type { ReactNode } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { t } from '../../coach/lang.ts'
 import { TILES, tileTitle } from './model.ts'
 import type { TileKey } from './model.ts'
@@ -31,18 +31,12 @@ type Props = {
   readonly children: ReactNode
 }
 
-/**
- * One tile, large and in front. A native modal dialog: it traps the keyboard,
- * closes on Escape and sits in the top layer, clear of the receding deck.
- */
-export const CockpitFocus = ({ tile, origin, quiet, onClose, onStep, children }: Props) => {
+/** Opens and shuts the native dialog with the tile; the flight starts from the click that opened it. */
+const useModal = (open: boolean, origin: DOMRect | null, quiet: boolean) => {
   const ref = useRef<HTMLDialogElement>(null)
-  const titleId = useId()
-  const open = tile !== null
-  // The flight reads the origin of the click that opened the dialog, not of later steps.
+  // Read at opening time only, so a later step does not fly again.
   const flight = useRef({ origin, quiet })
   flight.current = { origin, quiet }
-
   useEffect(() => {
     const dialog = ref.current
     if (!dialog) return
@@ -52,7 +46,11 @@ export const CockpitFocus = ({ tile, origin, quiet, onClose, onStep, children }:
     }
     if (!open && dialog.open) dialog.close()
   }, [open])
+  return ref
+}
 
+/** A click on the veil closes; Left and Right step through the tiles. */
+const useDialogInput = (ref: RefObject<HTMLDialogElement | null>, onClose: () => void, onStep: (direction: 1 | -1) => void) => {
   useEffect(() => {
     const dialog = ref.current
     if (!dialog) return
@@ -74,7 +72,17 @@ export const CockpitFocus = ({ tile, origin, quiet, onClose, onStep, children }:
       dialog.removeEventListener('click', onClick)
       dialog.removeEventListener('keydown', onKey)
     }
-  }, [onClose, onStep])
+  }, [ref, onClose, onStep])
+}
+
+/**
+ * One tile, large and in front. A native modal dialog: it traps the keyboard,
+ * closes on Escape and sits in the top layer, clear of the receding deck.
+ */
+export const CockpitFocus = ({ tile, origin, quiet, onClose, onStep, children }: Props) => {
+  const ref = useModal(tile !== null, origin, quiet)
+  useDialogInput(ref, onClose, onStep)
+  const titleId = useId()
 
   return (
     <dialog ref={ref} className="hud-focus" aria-labelledby={titleId} onClose={onClose}>
