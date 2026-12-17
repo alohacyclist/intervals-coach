@@ -21,7 +21,16 @@ import { assessGoals } from '../src/coach/feasibility.ts'
 import { weekOutlook } from '../src/coach/week.ts'
 import { seasonBand } from '../src/coach/phase.ts'
 import { buildHistory } from '../src/coach/adherence.ts'
-import { chosenLevel, completionsFrom, familyLevels, pushedOf, scheduledFrom, toJudge, withHeld } from '../src/coach/progression.ts'
+import {
+  chosenLevel,
+  completionsFrom,
+  familyLevels,
+  pushedOf,
+  scheduledFrom,
+  toJudge,
+  withHeld,
+  withProvenWork,
+} from '../src/coach/progression.ts'
 import { isRacePlan } from '../src/coach/race-pace.ts'
 import type { IntervalVerdict } from '../src/coach/progression.ts'
 import { executionSuggestions, readHeld } from './work-readings.ts'
@@ -266,7 +275,6 @@ const buildPlan = async (
           () => [],
         )
   const raceActivities = [...olderRaces, ...activities]
-  const state = buildState(activities, wellness, today, raceActivities)
   const calendar = completionsFrom(events, activities)
   const scheduled = scheduledFrom(events)
   // Levels are earned by the intervals: read once, for the newest sessions of every family and level.
@@ -294,9 +302,13 @@ const buildPlan = async (
       held,
     )
 
+  // What counts as hard spaces the days: a session that held its intervals does, whatever its zones add up to.
+  const judged = withProvenWork(activities, recognised(config.proposals))
+  const state = buildState(judged, wellness, today, raceActivities)
+
   // Today has to be on record before training done today can be recognised against it.
   const [morning] = planFromMorning(
-    activities,
+    judged,
     wellness,
     recognised(config.proposals),
     config,
@@ -325,7 +337,7 @@ const buildPlan = async (
   )
 
   const planned = planFromMorning(
-    activities,
+    judged,
     wellness,
     completions,
     config,
