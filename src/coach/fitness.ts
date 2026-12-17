@@ -123,7 +123,7 @@ const fromIntensity = (activity: Activity): Stimulus => {
 }
 
 export const inferStimulus = (activity: Activity): Stimulus =>
-  fromZones(activity) ?? fromIntensity(activity)
+  activity.proven ?? fromZones(activity) ?? fromIntensity(activity)
 
 /**
  * Every stimulus the session actually delivered, not only the dominant one.
@@ -174,8 +174,12 @@ const hasZones = (activity: Activity): boolean => Object.keys(activity.zoneSecon
  * hours, and training load says little about it. Where it is missing, only the
  * average intensity remains, and that systematically flatters interval work — so
  * there a minimum load has to stand in for evidence.
+ *
+ * Intervals held from the first to the last outrank both: five kilometres at
+ * threshold split between two zones can miss the minutes asked of either.
  */
 export const isHardActivity = (activity: Activity): boolean =>
+  (activity.proven !== undefined && HARD_STIMULI.includes(activity.proven)) ||
   activity.load >= HARD_ON_LOAD_ALONE ||
   (!hasZones(activity) && activity.load >= UNZONED_HARD_LOAD) ||
   (HARD_STIMULI.includes(inferStimulus(activity)) &&

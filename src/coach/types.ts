@@ -278,6 +278,11 @@ export type Activity = {
    * speed and the climb, because the ride was recorded without power and heart rate.
    */
   readonly estimate?: EstimateSummary
+  /**
+   * Set when the intervals proved a hard session that time in zone missed: the
+   * stimulus of the session that was held, start to finish.
+   */
+  readonly proven?: Stimulus
   /** Power and heart rate summary intervals.icu computes per ride; absent without a power meter. */
   readonly rideStats?: RideStats | null
 }
