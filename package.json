@@ -21,7 +21,8 @@
     "cf": "npm run build && wrangler dev",
     "cf:demo": "npm run build && wrangler dev --env demo",
     "deploy:demo": "vitest run tests/wrangler-config.test.ts && npm run build && wrangler deploy --env demo",
-    "demo:preview": "tsx scripts/demo-preview.ts"
+    "demo:preview": "tsx scripts/demo-preview.ts",
+    "demo:server": "tsx scripts/demo-server.ts"
   },
   "dependencies": {
     "@fontsource/overpass": "^5.3.0",

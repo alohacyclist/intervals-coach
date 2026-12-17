@@ -1,0 +1,91 @@
+/* The planning questions: three steps, one at a time, and the card that asks for them again. */
+.planning {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.planning__steps {
+  display: flex;
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: planning-step;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.planning__steps li {
+  counter-increment: planning-step;
+  padding-bottom: 4px;
+  border-bottom: 2px solid transparent;
+}
+.planning__steps li::before {
+  content: counter(planning-step) ' ';
+}
+.planning__steps li[aria-current='step'] {
+  color: var(--data);
+  border-bottom-color: var(--data);
+}
+.planning__nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.planning__nav > :only-child {
+  margin-left: auto;
+}
+.planning__link {
+  align-self: flex-start;
+}
+.planning__options {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 8px;
+}
+.planning__options button {
+  text-align: left;
+  white-space: normal;
+  font-family: inherit;
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.goal__former {
+  grid-column: 1 / -1;
+  font-size: 13px;
+}
+.goal__former summary {
+  cursor: pointer;
+  color: var(--dim);
+}
+.goal__former .grid {
+  margin-top: 10px;
+}
+
+.replan {
+  border: 1px solid var(--data);
+  padding: 14px;
+  margin: 12px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.replan__title {
+  font-size: 16px;
+}
+.replan__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.replan__row label {
+  flex: 1;
+  min-width: 180px;
+}

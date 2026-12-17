@@ -6,6 +6,8 @@ import { t } from '../../coach/lang.ts'
 const ticks = (done: number, total: number): readonly boolean[] =>
   Array.from({ length: Math.max(done, total) }, (_unused, index) => index < done)
 
+const clock = (minutes: number): string => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`
+
 const Meter = ({ done, total, caption }: { readonly done: number; readonly total: number; readonly caption: string }) => (
   <div>
     <div className="meter" aria-hidden="true">
@@ -38,6 +40,10 @@ export const WeekHead = ({ week, today }: { readonly week: WeekOutlook; readonly
           week.sessions.max > week.sessions.planned ? t`, bis ${week.sessions.max}` : ''
         }`}
       />
+      <div className="meters__volume">
+        {t`Umfang ${clock(week.minutes.done)} von ${clock(week.minutes.target)} h`}
+        {week.note ? ` · ${week.note}` : ''}
+      </div>
     </div>
   </>
 )

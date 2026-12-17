@@ -80,8 +80,8 @@ describe('the test clock after a race', () => {
     expect(daysSinceMeasuringRace(withGoal(tenK()), 'Run', TODAY)).toBe(3)
     expect(daysSinceMeasuringRace(withGoal(tenK()), 'Ride', TODAY)).toBeNull()
     expect(daysSinceMeasuringRace(withGoal(tenK({ distanceKm: 42.195 })), 'Run', TODAY)).toBeNull()
-    expect(thresholdTestDue('Run', [], TODAY, fit, 'BUILD', false, 90, 2, 3)).toBeNull()
-    expect(thresholdTestDue('Run', [], TODAY, fit, 'BUILD', false, 90, 2, 75)).not.toBeNull()
+    expect(thresholdTestDue('Run', [], TODAY, fit, 'BUILD', false, 90, 2, { measuredDaysAgo: 3 })).toBeNull()
+    expect(thresholdTestDue('Run', [], TODAY, fit, 'BUILD', false, 90, 2, { measuredDaysAgo: 75 })).not.toBeNull()
     expect(thresholdTestDue('Run', [], TODAY, fit, 'BUILD', false, 90, 2)).not.toBeNull()
   })
 

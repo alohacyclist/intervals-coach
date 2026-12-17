@@ -201,7 +201,9 @@ describe('a day with more time', () => {
   })
 
   it('says so when the day is a test, which stays as it is', () => {
-    const [today] = planDays(stateFrom(withLongOnes), config, 1, [], undefined, [], 120)
+    // Six runs in six weeks: fewer, and the run would not be tested yet (coach/measurement.ts).
+    const moreRuns = [13, 15, 17, 24].map((daysAgo) => activity(daysAgo, 'Run', { load: 30, intensity: 65 }))
+    const [today] = planDays(stateFrom([...withLongOnes, ...moreRuns]), config, 1, [], undefined, [], 120)
     expect(today?.options.every((option) => stretched(option) === undefined)).toBe(true)
     expect(today?.notes.some((note) => note.includes('ein Test bleibt, wie er ist'))).toBe(true)
   })

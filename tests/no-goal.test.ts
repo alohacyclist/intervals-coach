@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { planDays } from '../src/coach/engine.ts'
 import { buildState } from '../src/coach/state.ts'
-import { phaseForSport, seasonBand, weeklyHardBudget } from '../src/coach/phase.ts'
+import { weeklyHardBudget } from '../src/coach/phase.ts'
+import { phaseAt, seasonBand } from '../src/coach/season.ts'
 import { validateConfig } from '../src/coach/config-schema.ts'
 import { addDays } from '../src/coach/dates.ts'
 import type { CoachConfig } from '../src/coach/types.ts'
@@ -30,7 +31,7 @@ describe('training without a goal', () => {
 
   it('cycles through base and build blocks like an undated goal', () => {
     const phases = new Set(
-      Array.from({ length: 16 }, (_, week) => phaseForSport(fit, 'Ride', addDays('2026-08-31', week * 7))),
+      Array.from({ length: 16 }, (_, week) => phaseAt(fit, addDays('2026-08-31', week * 7))),
     )
     expect([...phases].sort()).toEqual(['BASE', 'BUILD', 'RECOVERY'])
     const band = seasonBand(fit, TODAY)
@@ -56,13 +57,13 @@ describe('training without a goal', () => {
     // so the budget came out as NaN and every rested day turned hard.
     const busy = { ...runner, profile: { ...runner.profile, weeklySessions: { min: 5, max: 7 } } }
     const days = planDays(state, busy, 5)
-    const budget = weeklyHardBudget(phaseForSport(busy, 'Run', TODAY), busy.profile)
+    const budget = weeklyHardBudget(phaseAt(busy, TODAY), busy.profile)
     expect(days.filter((day) => day.dayType === 'KEY').length).toBeLessThanOrEqual(budget)
   })
 
   it('keeps a sensible hard session budget', () => {
     for (let week = 0; week < 8; week += 1) {
-      const phase = phaseForSport(runner, 'Run', addDays(TODAY, week * 7))
+      const phase = phaseAt(runner, addDays(TODAY, week * 7))
       expect(weeklyHardBudget(phase, runner.profile)).toBeGreaterThan(0)
     }
   })

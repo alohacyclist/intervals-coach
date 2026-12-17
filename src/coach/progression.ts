@@ -1,10 +1,14 @@
-import type { Activity, PlannedEvent, ScheduledWorkout, WorkoutTemplate } from './types.ts'
-import { LIBRARY, findTemplate } from './library.ts'
+import type { Activity, PlannedEvent, ScheduledWorkout, Sport, WorkoutTemplate } from './types.ts'
+import { LIBRARY, findTemplate, intensityClass, thresholdTestFor } from './library.ts'
 
 /** Without readable intervals: below this the session was not executed closely enough to earn the next level. */
 const GOOD_COMPLIANCE = 75
 /** Sessions per family and level whose intervals are read; older ones keep the coarser rule. */
 const READS_PER_LEVEL = 2
+/** Levels a ladder steps back after a threshold test: the same session is harder at the new numbers. */
+const RESET_LEVELS = 2
+/** Clean sessions on the top level before only a new threshold moves the work on. */
+const TOP_HOLDS = 2
 const EXTERNAL_ID_PREFIX = 'coach:'
 
 export type Completion = {
@@ -106,21 +110,62 @@ const cleared = (completion: Completion): boolean =>
         : completion.evidence === 'exact')
 
 /**
+ * The threshold test that restarts a ladder: the one of its sport, for the
+ * families whose targets hang on the threshold. Long sessions grow by time
+ * alone and keep their level.
+ */
+export const ladderTest = (family: string): WorkoutTemplate | undefined => {
+  const member = LIBRARY.find((template) => template.family === family)
+  return member && intensityClass(member.stimulus) === 'hard' ? thresholdTestFor(member.sport) : undefined
+}
+
+/**
  * The level an athlete has earned in one progression family: one above the
  * highest level they have completed cleanly, capped by what exists. Doing half
  * the intervals proves the athlete can hold the pace, not that they can hold it
  * for the whole session.
+ *
+ * A threshold test sets the ladder two levels back: the numbers are new, so the
+ * work starts shorter again and climbs from there.
  */
 export const levelFor = (family: string, completions: readonly Completion[]): number => {
   const levels = levelsIn(family)
+  const lowest = levels[0] ?? 1
   const top = levels[levels.length - 1] ?? 1
-  const clearedLevels = completions
-    .filter(cleared)
-    .map((completion) => LIBRARY.find((template) => template.id === completion.templateId))
-    .filter((template) => template?.family === family)
-    .map((template) => template?.level ?? 1)
+  const test = ladderTest(family)
+  const oldestFirst = [...completions].sort((left, right) => left.date.localeCompare(right.date))
+  return oldestFirst.reduce((level, completion) => {
+    if (test !== undefined && completion.templateId === test.id) return Math.max(lowest, level - RESET_LEVELS)
+    const template = findTemplate(completion.templateId)
+    if (template?.family !== family || !cleared(completion)) return level
+    return Math.max(level, Math.min((template.level ?? 1) + 1, top))
+  }, lowest)
+}
 
-  return clearedLevels.length === 0 ? (levels[0] ?? 1) : Math.min(Math.max(...clearedLevels) + 1, top)
+/**
+ * Whether a ladder of this sport is climbed out: its highest level that fits
+ * the athlete's longest session was held twice since the last test. From there
+ * the same session only repeats, until a new threshold raises it.
+ */
+export const ladderDone = (sport: Sport, completions: readonly Completion[], budgetMinutes: number): boolean => {
+  const test = thresholdTestFor(sport)
+  const lastTest = completions
+    .filter((completion) => completion.templateId === test?.id)
+    .map((completion) => completion.date)
+    .sort()
+    .reverse()[0]
+  const held = completions
+    .filter((completion) => cleared(completion) && (lastTest === undefined || completion.date > lastTest))
+    .flatMap((completion) => findTemplate(completion.templateId) ?? [])
+  const families = new Set(LIBRARY.filter((template) => template.sport === sport).map((template) => template.family))
+  return [...families].some((family) => {
+    if (family === undefined || ladderTest(family) === undefined) return false
+    const reachable = LIBRARY.filter((template) => template.family === family && template.minutes <= budgetMinutes)
+    if (reachable.length === 0) return false
+    const top = Math.max(...reachable.map((template) => template.level ?? 1))
+    const holds = held.filter((template) => template.family === family && (template.level ?? 1) >= top)
+    return holds.length >= TOP_HOLDS
+  })
 }
 
 /**

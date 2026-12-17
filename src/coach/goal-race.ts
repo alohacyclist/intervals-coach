@@ -2,9 +2,9 @@ import type { CoachConfig, DayType, Goal, PlannedSession, Sport, Step, WorkoutTe
 import { addDays, formatClock } from './dates.ts'
 import { pacedRaceDay, raceSharpener } from './race-pace.ts'
 import { breakLimit } from './breaks.ts'
-import { projectedRaceTime } from './feasibility.ts'
+import { projectedRaceTime } from './forecast.ts'
 import { formatDistance } from './format.ts'
-import { tapers } from './phase.ts'
+import { primaryGoal, tapers } from './phase.ts'
 import { buildSession } from './session.ts'
 import { t } from './lang.ts'
 
@@ -86,9 +86,17 @@ const raceBehindOn = (config: CoachConfig, sports: readonly Sport[], date: strin
 
 export const goalRacesAround = (config: CoachConfig, sports: readonly Sport[], date: string): GoalRacesAround => {
   if (breakLimit(config.breaks, date) !== null) return NONE
-  const tapered = (goal: Goal | null): Goal | null => (goal !== null && tapers(goal) ? goal : null)
+  // A race ahead that already has its result is finished: nothing is kept fresh for it.
+  const tapered = (goal: Goal | null): Goal | null =>
+    goal !== null && tapers(goal) && goal.outcome === undefined ? goal : null
+  // A B race on the way to an A goal is run out of training: two easy days, no sharpening.
+  const onTheWay = (goal: Goal): boolean => goal.priority === 'B' && primaryGoal(config.goals, date)?.priority === 'A'
+  const sharpened = (goal: Goal | null): Goal | null => (goal !== null && !onTheWay(goal) ? goal : null)
   const raceSoon =
-    SHARPEN_DAYS.map((daysOut) => ({ goal: tapered(raceOn(config, sports, addDays(date, daysOut))), daysOut })).find(
+    SHARPEN_DAYS.map((daysOut) => ({
+      goal: sharpened(tapered(raceOn(config, sports, addDays(date, daysOut)))),
+      daysOut,
+    })).find(
       (soon): soon is { goal: Goal; daysOut: number } => soon.goal !== null && raceSharpener(soon.goal, config) !== null,
     ) ?? null
   return {

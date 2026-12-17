@@ -203,6 +203,11 @@ const validateProfile = (raw: unknown, issues: string[]): AthleteProfile => {
     if (!positive(value)) issues.push(`profile.sessionMinutes.${tier} muss > 0 sein`)
   }
 
+  const weeklyHours = profile['weeklyHours']
+  if (weeklyHours !== undefined && weeklyHours !== null && !positive(weeklyHours)) {
+    issues.push('profile.weeklyHours muss > 0 sein')
+  }
+
   const equipment = profile['equipment']
   const validEquipment: Equipment =
     equipment === 'gym' || equipment === 'dumbbells' || equipment === 'bodyweight'
@@ -218,6 +223,7 @@ const validateProfile = (raw: unknown, issues: string[]): AthleteProfile => {
     lthr: positive(profile['lthr']) ? Number(profile['lthr']) : null,
     weeklySessions: { min: Number(sessions['min']), max: Number(sessions['max']) },
     sessionMinutes,
+    ...(positive(weeklyHours) ? { weeklyHours } : {}),
   }
 }
 
@@ -233,6 +239,19 @@ const legacyDistance = (goal: Record<string, unknown>): Record<string, unknown> 
     ? { ...goal, distanceKm: LEGACY_RACE_DISTANCE_KM }
     : goal
 
+const outcomeOf = (raw: unknown): Goal['outcome'] | null => {
+  const outcome = (raw ?? {}) as Record<string, unknown>
+  const date = outcome['date']
+  return isIsoDate(date) && positive(outcome['value']) ? { date, value: outcome['value'] } : null
+}
+
+const formerBestOf = (raw: unknown): Goal['formerBest'] | null => {
+  const best = (raw ?? {}) as Record<string, unknown>
+  const year = best['year']
+  const plausible = typeof year === 'number' && Number.isInteger(year) && year >= 1950 && year <= 2100
+  return positive(best['value']) && plausible ? { value: best['value'], year } : null
+}
+
 const validateGoal = (raw: unknown, index: number, issues: string[]): Goal => {
   const goal = legacyDistance((raw ?? {}) as Record<string, unknown>)
   const where = `goals[${index}]`
@@ -247,6 +266,14 @@ const validateGoal = (raw: unknown, index: number, issues: string[]): Goal => {
   if (goal['targetDate'] !== undefined && !isIsoDate(goal['targetDate'])) {
     issues.push(`${where}.targetDate muss YYYY-MM-DD sein`)
   }
+  const formerBest = goal['formerBest'] === undefined ? null : formerBestOf(goal['formerBest'])
+  if (goal['formerBest'] !== undefined && formerBest === null) {
+    issues.push(`${where}.formerBest braucht einen Wert > 0 und ein Jahr`)
+  }
+  const outcome = goal['outcome'] === undefined ? null : outcomeOf(goal['outcome'])
+  if (goal['outcome'] !== undefined && outcome === null) {
+    issues.push(`${where}.outcome braucht ein Datum und einen Wert > 0`)
+  }
 
   return {
     id: String(goal['id'] ?? `goal-${index}`),
@@ -258,6 +285,9 @@ const validateGoal = (raw: unknown, index: number, issues: string[]): Goal => {
     ...(positive(goal['distanceKm']) ? { distanceKm: Number(goal['distanceKm']) } : {}),
     ...(isIsoDate(goal['targetDate']) ? { targetDate: goal['targetDate'] } : {}),
     priority: goal['priority'] === 'B' ? 'B' : 'A',
+    ...(formerBest ? { formerBest } : {}),
+    ...(outcome ? { outcome } : {}),
+    // Only a race has a race day; anything else is a stale field, dropped rather than refused.
     ...(goal['taper'] === false ? { taper: false } : {}),
     ...(goal['kind'] === 'raceTime' && positive(goal['raceDayTargetSec'])
       ? { raceDayTargetSec: Math.round(Number(goal['raceDayTargetSec'])) }

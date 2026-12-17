@@ -2,7 +2,7 @@ import type { AthleteProfile, Goal, GoalKind, Sport } from '../coach/types.ts'
 import { SPORT_LABELS } from '../coach/types.ts'
 import { isIsoDate } from '../coach/config-schema.ts'
 import { formatDistance } from '../coach/format.ts'
-import { projectedRaceTime } from '../coach/feasibility.ts'
+import { projectedRaceTime } from '../coach/forecast.ts'
 import { ftpOf } from '../coach/thresholds.ts'
 import { formatClock, parseTime, timeError } from './format-input.ts'
 import { t } from '../coach/lang.ts'
@@ -21,11 +21,14 @@ export type GoalDraft = {
   readonly target: string
   readonly targetDate: string
   readonly priority: 'A' | 'B'
+  /** A best from earlier years, watts or a time; empty for none. Only with its year. */
+  readonly formerBest: string
+  readonly formerYear: string
   /** Whether the days before the goal are kept fresh, in every sport. */
   readonly taper: boolean
 }
 
-export type GoalField = 'distance' | 'current' | 'target' | 'targetDate'
+export type GoalField = 'distance' | 'current' | 'target' | 'targetDate' | 'formerBest' | 'formerYear'
 
 export type GoalErrors = Partial<Readonly<Record<GoalField, string>>>
 
@@ -45,6 +48,8 @@ export const emptyGoalDraft = (id: string, kind: GoalKind, sport: Sport): GoalDr
   target: '',
   targetDate: '',
   priority: 'A',
+  formerBest: '',
+  formerYear: '',
   taper: true,
 })
 
@@ -53,16 +58,20 @@ const distanceText = (sport: Sport, distanceKm: number | undefined): string => {
   return sport === 'Swim' ? String(Math.round(distanceKm * 1000)) : String(distanceKm)
 }
 
+const valueText = (kind: GoalKind, value: number): string => (kind === 'ftp' ? String(value) : formatClock(value))
+
 export const draftFromGoal = (goal: Goal): GoalDraft => ({
   id: goal.id,
   kind: goal.kind,
   sport: goal.sport,
   label: goal.label,
   distance: distanceText(goal.sport, goal.distanceKm),
-  current: goal.kind === 'ftp' ? String(goal.currentValue) : formatClock(goal.currentValue),
-  target: goal.kind === 'ftp' ? String(goal.targetValue) : formatClock(goal.targetValue),
+  current: valueText(goal.kind, goal.currentValue),
+  target: valueText(goal.kind, goal.targetValue),
   targetDate: goal.targetDate ?? '',
   priority: goal.priority,
+  formerBest: goal.formerBest === undefined ? '' : valueText(goal.kind, goal.formerBest.value),
+  formerYear: goal.formerBest === undefined ? '' : String(goal.formerBest.year),
   taper: goal.taper !== false,
 })
 
@@ -105,6 +114,24 @@ const raceErrors = (draft: GoalDraft, profile: AthleteProfile): GoalErrors => {
   ) as GoalErrors
 }
 
+const formerValue = (draft: GoalDraft): number | null =>
+  draft.kind === 'ftp' ? positiveNumber(draft.formerBest) : parseTime(draft.formerBest)
+
+const formerYear = (draft: GoalDraft): number | null => {
+  const year = Number(draft.formerYear.trim())
+  return Number.isInteger(year) && year >= 1950 && year <= 2100 ? year : null
+}
+
+/** A former best counts only whole: the forecast needs to know how long ago it was. */
+const formerErrors = (draft: GoalDraft): GoalErrors => {
+  if (draft.formerBest.trim() === '' && draft.formerYear.trim() === '') return {}
+  const best = draft.kind === 'ftp' ? t('Bester FTP in Watt, z. B. 310') : t('Bestzeit, z. B. 38:30')
+  return {
+    ...(formerValue(draft) === null ? { formerBest: best } : {}),
+    ...(formerYear(draft) === null ? { formerYear: t('Jahr, z. B. 2023') } : {}),
+  }
+}
+
 /**
  * What is wrong with the draft, field by field. `earliest` is the first date a
  * goal may be set for; null lets a stored goal keep a date that has since passed,
@@ -113,7 +140,7 @@ const raceErrors = (draft: GoalDraft, profile: AthleteProfile): GoalErrors => {
 export const goalErrors = (draft: GoalDraft, profile: AthleteProfile, earliest: string | null): GoalErrors => {
   const date = dateError(draft.targetDate, earliest)
   const own = draft.kind === 'ftp' ? ftpErrors(draft, profile) : raceErrors(draft, profile)
-  return date === null ? own : { ...own, targetDate: date }
+  return { ...own, ...formerErrors(draft), ...(date === null ? {} : { targetDate: date }) }
 }
 
 export const hasErrors = (errors: GoalErrors): boolean => Object.keys(errors).length > 0
@@ -127,9 +154,12 @@ const autoLabel = (draft: GoalDraft, distanceKm: number, target: number): string
 export const goalFromDraft = (draft: GoalDraft, profile: AthleteProfile, earliest: string | null): Goal | null => {
   if (hasErrors(goalErrors(draft, profile, earliest))) return null
   const dated = draft.targetDate === '' ? {} : { targetDate: draft.targetDate }
+  const best = formerValue(draft)
+  const year = formerYear(draft)
+  const former = best === null || year === null ? {} : { formerBest: { value: Math.round(best), year } }
   // Stored only when switched off, so a goal without the field keeps meaning "taper".
   const taper = draft.taper ? {} : { taper: false }
-  const common = { id: draft.id, sport: draft.sport, kind: draft.kind, priority: draft.priority, ...dated, ...taper }
+  const common = { id: draft.id, sport: draft.sport, kind: draft.kind, priority: draft.priority, ...dated, ...former, ...taper }
 
   if (draft.kind === 'ftp') {
     const target = Math.round(positiveNumber(draft.target) ?? 0)

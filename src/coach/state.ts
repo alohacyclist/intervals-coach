@@ -13,6 +13,7 @@ import { addDays, diffDays, startOfWeek } from './dates.ts'
 import { computeFitness, ctlGain, deliveredStimuli, isHardActivity, rampRate } from './fitness.ts'
 import { computeReadiness } from './readiness.ts'
 import { raceSamples } from './zrl.ts'
+import { minutesOf, sessionsLast6Weeks, weeklyMinutes } from './volume.ts'
 
 const NEVER = 99
 
@@ -207,6 +208,8 @@ export const buildState = (
     hardSessionsLast7: last7.filter(isHardActivity).length,
     hardSessionsThisWeek: thisWeek.filter(isHardActivity).length,
     sessionsThisWeek: thisWeek.filter((activity) => activity.sport !== 'Other').length,
+    minutesThisWeek: minutesOf(thisWeek.filter((activity) => activity.sport !== 'Other')),
+    runMinutesThisWeek: minutesOf(thisWeek.filter((activity) => activity.sport === 'Run')),
     hardThisWeekBySport: Object.fromEntries(
       ALL_SPORTS.map((sport) => [
         sport,
@@ -231,5 +234,7 @@ export const buildState = (
     daysSinceAnySession: daysSinceAny(activities, today),
     consecutiveRestDays: consecutiveRestDays(activities, today),
     strengthSessionsThisWeek: thisWeek.filter((activity) => activity.isStrength).length,
+    weeklyMinutes: weeklyMinutes(activities, today),
+    sessionsLast6Weeks: sessionsLast6Weeks(activities, today),
   }
 }

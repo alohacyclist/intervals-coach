@@ -1,0 +1,13 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "demo-api", "runtimeExecutable": "npx", "runtimeArgs": ["tsx", "scripts/demo-server.ts"], "port": 8787 },
+    {
+      "name": "demo-api-fresh",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["tsx", "scripts/demo-server.ts", "fresh"],
+      "port": 8787
+    },
+    { "name": "web", "runtimeExecutable": "npx", "runtimeArgs": ["vite"], "port": 5173 }
+  ]
+}

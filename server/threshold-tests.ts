@@ -2,7 +2,9 @@ import type { IntervalsSource } from './source.ts'
 import type { Completion } from '../src/coach/progression.ts'
 import type { CoachConfig, Sport, ThresholdSuggestion } from '../src/coach/types.ts'
 import { diffDays } from '../src/coach/dates.ts'
+import { RESULT_TEST_DAYS } from '../src/coach/replan.ts'
 import { findTemplate } from '../src/coach/library.ts'
+import type { Measurement } from '../src/coach/forecast.ts'
 import { TEST_INTERVAL_WEEKS } from '../src/coach/threshold-test.ts'
 import { HELD_PERCENT, thresholdFromStreams, thresholdFromTest } from '../src/coach/test-result.ts'
 import { thresholdFor } from '../src/coach/thresholds.ts'
@@ -32,7 +34,7 @@ type Reading = {
   readonly value: number | null
 }
 
-const isTest = (completion: Completion): boolean =>
+export const isTest = (completion: Completion): boolean =>
   findTemplate(completion.templateId)?.measures === 'threshold'
 
 /** Older recognised tests no longer hold the test clock back, so they are not worth a call. */
@@ -107,4 +109,50 @@ export const readThresholdTests = async (
       return suggestion === null ? [] : [{ ...suggestion, measuredOn: date }]
     }),
   }
+}
+
+const measure = async (source: IntervalsSource, completion: Completion): Promise<Measurement | null> => {
+  const sport = findTemplate(completion.templateId)?.sport
+  if (!sport) return null
+  const efforts = await source.workIntervals(completion.activityId).catch(() => [])
+  const result = thresholdFromTest(sport, efforts)
+  return result ? { sport, date: completion.date, value: result.value } : null
+}
+
+/** The last test of a sport around a date with what it measured: how an FTP goal ended. */
+export const readTestNear = async (
+  source: IntervalsSource,
+  completions: readonly Completion[],
+  sport: Sport,
+  date: string,
+): Promise<Measurement | null> => {
+  const last = completions
+    .filter((completion) => isTest(completion) && findTemplate(completion.templateId)?.sport === sport)
+    .filter((completion) => Math.abs(diffDays(date, completion.date)) <= RESULT_TEST_DAYS)
+    .sort((left, right) => left.date.localeCompare(right.date))
+    .at(-1)
+  return last ? measure(source, last) : null
+}
+
+/**
+ * The first and the last test of each sport with what they measured, for the
+ * forecast: how fast this athlete really improves. Only tests sent as a
+ * structured workout count, and only the two ends are read, so a history full
+ * of tests costs two calls per sport and a single test none.
+ */
+export const readMeasurements = async (
+  source: IntervalsSource,
+  completions: readonly Completion[],
+): Promise<readonly Measurement[]> => {
+  const tests = completions
+    .filter((completion) => isTest(completion) && completion.evidence === 'calendar')
+    .filter((completion) => (completion.compliance ?? 0) >= MIN_TEST_COMPLIANCE)
+    .sort((left, right) => left.date.localeCompare(right.date))
+  const sportOf = (completion: Completion) => findTemplate(completion.templateId)?.sport
+  const ends = [...new Set(tests.map(sportOf))].flatMap((sport) => {
+    const own = tests.filter((test) => sportOf(test) === sport)
+    return own.length > 1 ? [own[0]!, own[own.length - 1]!] : []
+  })
+  const readings = await Promise.all(ends.map((completion) => measure(source, completion)))
+  return readings.filter((reading): reading is Measurement => reading !== null)
 }
