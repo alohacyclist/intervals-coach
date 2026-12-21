@@ -85,6 +85,19 @@ export const projectFitness = (fitness: Fitness, load: number): Fitness => {
 
 const MINUTE = 60
 
+/**
+ * How long a session has to last to have been a long one. The shortest long run
+ * this app proposes is 80 minutes: a run a few minutes short of it, or one that
+ * lost some moving time at traffic lights, still delivered it. Long rides start
+ * at 90 minutes, and so does everything else.
+ */
+const LONG_MINUTES: Readonly<Partial<Record<Sport, number>>> = { Run: 75 }
+const DEFAULT_LONG_MINUTES = 90
+
+const isLongEnough = (activity: Activity): boolean =>
+  activity.sport !== 'Other' &&
+  activity.movingTimeSec >= (LONG_MINUTES[activity.sport] ?? DEFAULT_LONG_MINUTES) * MINUTE
+
 const secondsIn = (activity: Activity, ...zones: readonly string[]): number =>
   zones.reduce((sum, zone) => sum + (activity.zoneSeconds[zone] ?? 0), 0)
 
@@ -106,18 +119,18 @@ const fromZones = (activity: Activity): Stimulus | null => {
   if (threshold >= 10 * MINUTE) return 'THRESHOLD'
   if (sweetSpot >= 15 * MINUTE) return 'SWEETSPOT'
   if (tempo >= 15 * MINUTE) return 'TEMPO'
-  if (activity.movingTimeSec >= 5400) return 'LONG'
+  if (isLongEnough(activity)) return 'LONG'
   return secondsIn(activity, 'Z1') > activity.movingTimeSec * 0.8 ? 'RECOVERY' : 'ENDURANCE'
 }
 
 /** Fallback for activities that arrive without zone data. */
 const fromIntensity = (activity: Activity): Stimulus => {
-  const { intensity, movingTimeSec } = activity
+  const { intensity } = activity
   if (intensity >= 100) return 'VO2'
   if (intensity >= 92) return 'THRESHOLD'
   if (intensity >= 84) return 'SWEETSPOT'
   if (intensity >= 76) return 'TEMPO'
-  if (movingTimeSec >= 5400) return 'LONG'
+  if (isLongEnough(activity)) return 'LONG'
   if (intensity > 0 && intensity < 62) return 'RECOVERY'
   return 'ENDURANCE'
 }
@@ -134,9 +147,12 @@ export const inferStimulus = (activity: Activity): Stimulus =>
  */
 export const deliveredStimuli = (activity: Activity): readonly Stimulus[] => {
   const dominant = inferStimulus(activity)
-  if (Object.keys(activity.zoneSeconds).length === 0) return [dominant]
+  // A long run with a stretch of tempo in it is filed as tempo, but it was long
+  // all the same: forgetting that is how the plan proposes the next long run the
+  // day after.
+  const also: Stimulus[] = isLongEnough(activity) ? ['LONG'] : []
+  if (Object.keys(activity.zoneSeconds).length === 0) return [...new Set([dominant, ...also])]
 
-  const also: Stimulus[] = []
   if (secondsIn(activity, 'Z4') >= 5 * MINUTE) also.push('THRESHOLD')
   if (secondsIn(activity, 'SS') >= 8 * MINUTE) also.push('SWEETSPOT')
   if (secondsIn(activity, 'Z3') >= 10 * MINUTE) also.push('TEMPO')
@@ -164,6 +180,36 @@ const UNZONED_HARD_LOAD = 90
  */
 export const HARD_ON_LOAD_ALONE = 150
 
+/**
+ * Below that, load still decides once it stands out from what the athlete
+ * normally carries: a day of one and a half times the fitness (CTL) costs a hard
+ * day's recovery, whatever its zones say. It never decides below the load of the
+ * shortest long session this app plans as a quality day (80 minutes carry 78) —
+ * planned, that run counts as hard, so done it must not count as easy.
+ */
+export const HARD_LOAD_CTL_MULTIPLE = 1.5
+export const HARD_LOAD_FLOOR = 75
+
+const standsOut = (activity: Activity, ctlBefore: number | undefined): boolean =>
+  ctlBefore !== undefined && activity.load >= Math.max(HARD_LOAD_FLOOR, HARD_LOAD_CTL_MULTIPLE * ctlBefore)
+
+/**
+ * The fitness (CTL) the athlete carried into each day, so a session is measured
+ * against the athlete as they were then, not as its own load made them.
+ */
+export const ctlBefore = (
+  activities: readonly Activity[],
+  today: string,
+  historyDays = 180,
+): ((date: string) => number | undefined) => {
+  const from = addDays(today, -historyDays)
+  const series = ewmaSeries(dailyLoads(activities, from, today), CTL_DAYS)
+  return (date) => {
+    const index = diffDays(from, date) - 1
+    return index < 0 || index >= series.length ? undefined : series[index]
+  }
+}
+
 const hasZones = (activity: Activity): boolean => Object.keys(activity.zoneSeconds).length > 0
 
 /**
@@ -177,10 +223,14 @@ const hasZones = (activity: Activity): boolean => Object.keys(activity.zoneSecon
  *
  * Intervals held from the first to the last outrank both: five kilometres at
  * threshold split between two zones can miss the minutes asked of either.
+ *
+ * A day far bigger than the athlete's usual one is hard too, whatever it was
+ * made of: given the fitness carried into the day, load alone decides there.
  */
-export const isHardActivity = (activity: Activity): boolean =>
+export const isHardActivity = (activity: Activity, ctlBeforeDay?: number): boolean =>
   (activity.proven !== undefined && HARD_STIMULI.includes(activity.proven)) ||
   activity.load >= HARD_ON_LOAD_ALONE ||
+  standsOut(activity, ctlBeforeDay) ||
   (!hasZones(activity) && activity.load >= UNZONED_HARD_LOAD) ||
   (HARD_STIMULI.includes(inferStimulus(activity)) &&
     (hasZones(activity) || activity.load >= MIN_QUALITY_LOAD))
