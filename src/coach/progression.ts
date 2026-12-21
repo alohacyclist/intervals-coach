@@ -1,4 +1,5 @@
 import type { Activity, PlannedEvent, ScheduledWorkout, Sport, WorkoutTemplate } from './types.ts'
+import { HARD_STIMULI, isHardActivity } from './fitness.ts'
 import { LIBRARY, findTemplate, intensityClass, thresholdTestFor } from './library.ts'
 
 /** Without readable intervals: below this the session was not executed closely enough to earn the next level. */
@@ -222,6 +223,23 @@ export const withHeld = (
   completions.map((completion) => {
     const verdict = verdicts.get(completion.activityId)
     return verdict ? { ...completion, held: verdict.held, templateId: verdict.templateId } : completion
+  })
+
+/**
+ * The activities, with the hard sessions their zones missed marked as such. Only
+ * a session that held every interval is, and only where it did not count as hard
+ * already: what the zones do show is left as they show it.
+ */
+export const withProvenWork = (
+  activities: readonly Activity[],
+  completions: readonly Completion[],
+): readonly Activity[] =>
+  activities.map((activity) => {
+    const completion = completions.find((entry) => entry.activityId === activity.id)
+    const stimulus = completion?.held ? findTemplate(completion.templateId)?.stimulus : undefined
+    return stimulus !== undefined && HARD_STIMULI.includes(stimulus) && !isHardActivity(activity)
+      ? { ...activity, proven: stimulus }
+      : activity
   })
 
 /** Every progression family, with the levels it has. */

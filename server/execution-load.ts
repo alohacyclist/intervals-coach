@@ -7,6 +7,7 @@ import { checkHeart, correctedHeartRate, withHeartCheck } from '../src/coach/hea
 import { garminDevice } from '../src/coach/attribution.ts'
 import { testOutcome } from '../src/coach/test-outcome.ts'
 import { sessionFeedback } from '../src/coach/session-outcome.ts'
+import { comparableIntervals } from './run-intervals.ts'
 import type { IntervalsSource } from './source.ts'
 
 export type LoadedExecution = {
@@ -37,14 +38,15 @@ export const loadExecution = async (
     source.streams(activityId, template.sport).catch(() => null),
   ])
   const pushed = scheduledFrom(events).find((entry) => entry.templateId === template.id)?.minutes ?? null
+  const blocks = plannedBlocks(template, threshold, pushed)
   const execution: Execution = {
     ...compareExecution({
       activityId,
       sport: template.sport,
       template,
-      blocks: plannedBlocks(template, threshold, pushed),
+      blocks,
       threshold,
-      intervals,
+      intervals: await comparableIntervals(template, blocks, threshold, intervals, async () => streams),
       load: activity.load,
       movingSeconds: activity.movingTimeSec,
       compliance: activity.compliance,

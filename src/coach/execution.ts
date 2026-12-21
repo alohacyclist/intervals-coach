@@ -134,6 +134,25 @@ const planOf = (blocks: readonly Block[], threshold: SportThreshold, compareBloc
     })
     .filter((step) => step.seconds > 0)
 
+/**
+ * The pace that tells work from everything else in this session, in percent of
+ * threshold: halfway between the slowest work target and the fastest easy one.
+ * Null where pace alone cannot split it — nothing to hold, or two work blocks
+ * back to back, which would read as one.
+ */
+export const paceFloor = (
+  template: WorkoutTemplate,
+  blocks: readonly Block[],
+  threshold: SportThreshold,
+): number | null => {
+  const plan = planOf(blocks, threshold, comparesBlocks(template))
+  const work = plan.filter((step) => step.work)
+  if (work.length === 0 || plan.some((step, index) => step.work && plan[index + 1]?.work)) return null
+  const slowest = Math.min(...work.map((step) => step.range?.low ?? step.percent))
+  const easy = Math.max(0, ...plan.filter((step) => !step.work).map((step) => step.range?.high ?? step.percent))
+  return easy < slowest ? (slowest + easy) / 2 : null
+}
+
 export type ExecutionInput = {
   readonly activityId: string
   readonly sport: Sport
