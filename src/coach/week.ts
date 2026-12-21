@@ -1,9 +1,11 @@
 import type { CoachConfig, Sport, Stimulus, StimulusRecency, TrainingState, WeekOutlook } from './types.ts'
 import { diffDays, startOfWeek } from './dates.ts'
-import { effectiveWeeklyMin } from './engine.ts'
+import { effectiveWeeklyMin } from './day-decision.ts'
 import { LIBRARY } from './library.ts'
-import { phaseForSport, recoveryWeekOn, primaryGoal, weeklyHardBudget } from './phase.ts'
+import { weeklyHardBudget } from './phase.ts'
+import { phaseAt } from './season.ts'
 import { selectedSports } from './thresholds.ts'
+import { targetNote, weekTarget } from './week-target.ts'
 
 /**
  * Stimuli worth watching over a week. Endurance and recovery take care of
@@ -40,9 +42,9 @@ export const weekOutlook = (state: TrainingState, config: CoachConfig): WeekOutl
   const today = state.today
   const weekStart = startOfWeek(today)
   const sports = selectedSports(config.profile)
-  const primarySport = primaryGoal(config.goals, today)?.sport ?? sports[0] ?? 'Ride'
-  const phase = phaseForSport(config, primarySport, today)
+  const phase = phaseAt(config, today, state)
   const elapsed = diffDays(weekStart, today)
+  const target = weekTarget(config, today, state)
 
   const openStimuli = sports
     .flatMap((sport) =>
@@ -68,8 +70,10 @@ export const weekOutlook = (state: TrainingState, config: CoachConfig): WeekOutl
       done: state.hardSessionsThisWeek,
       budget: weeklyHardBudget(phase, config.profile),
     },
+    minutes: { done: state.minutesThisWeek, target: target.minutes },
+    note: targetNote(target),
     phase,
-    recoveryWeek: recoveryWeekOn(config, today),
+    recoveryWeek: phase === 'RECOVERY',
     // Within this week, not within the last seven days: the week is the unit.
     longDone: sports.some((sport) => ageOf(state.recency, sport, 'LONG') <= elapsed),
     openStimuli,

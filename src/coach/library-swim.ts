@@ -1,0 +1,133 @@
+import type { WorkoutTemplate } from './types.ts'
+import { step, repeat, cooldownSwim, wallRest, warmupSwim } from './library-steps.ts'
+import { perLang, t } from './lang.ts'
+
+/**
+ * Swim targets are percentages of critical swim speed, the pace an athlete can
+ * hold for roughly 30 minutes. Technique work carries as much of the adaptation
+ * as the intervals do, so every set keeps a drill block.
+ */
+export const SWIM: readonly WorkoutTemplate[] = perLang(() => [
+  {
+    id: 'swim-thr-10x100',
+    family: 'swim-threshold',
+    level: 2,
+    sport: 'Swim',
+    stimulus: 'THRESHOLD',
+    name: 'CSS 10x100m',
+    minutes: 50,
+    load: 62,
+    phases: ['BASE', 'BUILD', 'SPECIFIC'],
+    coachNote: t('Die Standardeinheit an der kritischen Schwimmgeschwindigkeit. Gleichmäßig, letzte 100 nicht schneller als die erste.'),
+    blocks: [
+      warmupSwim('300mtr'),
+      repeat(4, [step('50mtr', '55-62% Pace', { label: t('Technik') }), wallRest('20s')]),
+      repeat(10, [step('100mtr', '98-102% Pace'), wallRest('20s')]),
+      cooldownSwim('200mtr', '60% Pace'),
+    ],
+  },
+  {
+    id: 'swim-css-5x200',
+    family: 'swim-threshold',
+    level: 3,
+    sport: 'Swim',
+    stimulus: 'THRESHOLD',
+    name: 'CSS 5x200m',
+    minutes: 55,
+    load: 70,
+    phases: ['BUILD', 'SPECIFIC'],
+    coachNote: t('Längere Intervalle, gleicher Reiz. Näher am Renntempo für alles ab 750 m.'),
+    blocks: [
+      warmupSwim('300mtr'),
+      repeat(4, [step('50mtr', '55-62% Pace', { label: t('Technik') }), wallRest('20s')]),
+      repeat(5, [step('200mtr', '96-100% Pace'), wallRest('30s')]),
+      cooldownSwim('200mtr', '60% Pace'),
+    ],
+  },
+  {
+    id: 'swim-vo2-16x50',
+    sport: 'Swim',
+    stimulus: 'VO2',
+    name: 'VO2max 16x50m',
+    minutes: 45,
+    load: 58,
+    phases: ['BUILD', 'SPECIFIC'],
+    coachNote: t('Kurz und schnell bei sauberer Technik. Sobald der Zug zerfällt, ist die Serie zu Ende — egal wie viele übrig sind.'),
+    blocks: [
+      warmupSwim('300mtr'),
+      repeat(4, [step('50mtr', '55-62% Pace', { label: t('Technik') }), wallRest('20s')]),
+      repeat(16, [step('50mtr', '110-118% Pace'), wallRest('20s')]),
+      cooldownSwim('200mtr', '60% Pace'),
+    ],
+  },
+  {
+    id: 'swim-tempo-3x400',
+    sport: 'Swim',
+    stimulus: 'TEMPO',
+    name: 'Tempo 3x400m',
+    minutes: 50,
+    load: 55,
+    phases: ['BASE', 'BUILD'],
+    coachNote: t('Aerober Block ohne die Kosten harter Intervalle. Gut am Tag nach einer harten Lauf- oder Radeinheit.'),
+    blocks: [
+      warmupSwim('300mtr'),
+      repeat(3, [step('400mtr', '88-93% Pace'), wallRest('45s')]),
+      cooldownSwim('200mtr', '60% Pace'),
+    ],
+  },
+  {
+    id: 'swim-technique',
+    sport: 'Swim',
+    stimulus: 'NEURO',
+    name: t('Technik 40min'),
+    minutes: 40,
+    load: 30,
+    phases: ['BASE', 'BUILD', 'SPECIFIC', 'TAPER', 'RECOVERY'],
+    coachNote: t('Im Schwimmen kommt der Fortschritt aus dem Wasserwiderstand, nicht aus der Kraft. Technik ist hier keine Zusatzeinheit, sondern die eigentliche Arbeit.'),
+    blocks: [
+      warmupSwim('300mtr'),
+      repeat(8, [step('50mtr', '55-62% Pace', { label: t('Technik') }), wallRest('20s')]),
+      repeat(8, [step('50mtr', '95-100% Pace', { label: t('Umsetzen') }), wallRest('30s')]),
+      cooldownSwim('200mtr', '60% Pace'),
+    ],
+  },
+  {
+    id: 'swim-endurance-1500',
+    sport: 'Swim',
+    stimulus: 'ENDURANCE',
+    name: t('Grundlage 1500m'),
+    minutes: 45,
+    load: 40,
+    phases: ['BASE', 'BUILD', 'SPECIFIC', 'RECOVERY'],
+    coachNote: t('Durchgehend locker. Auf gleichmäßige Zugfrequenz achten, nicht auf die Uhr.'),
+    blocks: [warmupSwim('200mtr'), step('1500mtr', '78-85% Pace'), cooldownSwim('200mtr', '60% Pace')],
+  },
+  {
+    id: 'swim-thr-short-6x100',
+    family: 'swim-threshold',
+    level: 1,
+    sport: 'Swim',
+    stimulus: 'THRESHOLD',
+    name: t('CSS kompakt 6x100m'),
+    minutes: 35,
+    load: 45,
+    phases: ['BASE', 'BUILD', 'SPECIFIC', 'TAPER'],
+    coachNote: t('Die 35-Minuten-Version, wenn die Bahn nur kurz frei ist.'),
+    blocks: [
+      warmupSwim('200mtr'),
+      repeat(6, [step('100mtr', '98-102% Pace'), wallRest('20s')]),
+      cooldownSwim('150mtr', '60% Pace'),
+    ],
+  },
+  {
+    id: 'swim-recovery-800',
+    sport: 'Swim',
+    stimulus: 'RECOVERY',
+    name: t('Lockeres Schwimmen 800m'),
+    minutes: 25,
+    load: 18,
+    phases: ['BASE', 'BUILD', 'SPECIFIC', 'TAPER', 'RECOVERY'],
+    coachNote: t('Regeneration im Wasser entlastet die Beine vollständig — nach harten Lauftagen oft die bessere Wahl als ein Regenerationslauf.'),
+    blocks: [step('800mtr', '58-66% Pace')],
+  },
+])

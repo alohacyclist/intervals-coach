@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { planDays } from '../src/coach/engine.ts'
 import { buildState } from '../src/coach/state.ts'
-import { phaseForSport, primaryGoal, seasonBand } from '../src/coach/phase.ts'
+import { primaryGoal } from '../src/coach/phase.ts'
+import { phaseAt, seasonBand } from '../src/coach/season.ts'
 import { recoveryDays } from '../src/coach/goal-race.ts'
 import type { CoachConfig, Goal } from '../src/coach/types.ts'
 import { TODAY, activity, baselineWellness, config, wellness } from './fixtures.ts'
@@ -37,7 +38,7 @@ describe('a side goal', () => {
     const plain = config
     const raced = withGoals(nikolauslauf())
     for (const date of ['2026-11-16', '2026-11-25', '2026-12-04']) {
-      expect([date, phaseForSport(raced, 'Run', date)]).toEqual([date, phaseForSport(plain, 'Run', date)])
+      expect([date, phaseAt(raced, date)]).toEqual([date, phaseAt(plain, date)])
     }
   })
 
@@ -93,8 +94,8 @@ describe('the days around a race goal', () => {
 describe('a main goal’s taper', () => {
   it('is a taper week in every sport', () => {
     // The FTP goal is on 30 November; the run's own goal is in May.
-    expect(phaseForSport(config, 'Ride', '2026-11-27')).toBe('TAPER')
-    expect(phaseForSport(config, 'Run', '2026-11-27')).toBe('TAPER')
+    expect(phaseAt(config, '2026-11-27')).toBe('TAPER')
+    expect(phaseAt(config, '2026-11-27')).toBe('TAPER')
   })
 
   it('can be switched off', () => {
@@ -102,13 +103,13 @@ describe('a main goal’s taper', () => {
       ...config,
       goals: config.goals.map((goal) => (goal.id === 'ftp-300' ? { ...goal, taper: false } : goal)),
     }
-    expect(phaseForSport(untapered, 'Ride', '2026-11-27')).toBe('SPECIFIC')
-    expect(phaseForSport(untapered, 'Run', '2026-11-27')).not.toBe('TAPER')
+    expect(phaseAt(untapered, '2026-11-27')).toBe('SPECIFIC')
+    expect(phaseAt(untapered, '2026-11-27')).not.toBe('TAPER')
   })
 
   it('ends with the goal day', () => {
-    expect(phaseForSport(config, 'Ride', '2026-11-30')).toBe('TAPER')
-    expect(phaseForSport(config, 'Ride', '2026-12-01')).not.toBe('TAPER')
+    expect(phaseAt(config, '2026-11-30')).toBe('TAPER')
+    expect(phaseAt(config, '2026-12-01')).not.toBe('TAPER')
     expect(primaryGoal(config.goals, '2026-12-01')?.id).toBe('10k-sub36')
   })
 })
@@ -167,26 +168,26 @@ describe('the days after a race goal', () => {
 describe('the week after a main race', () => {
   const mainRace = nikolauslauf({ id: 'main', priority: 'A', targetDate: '2026-10-11' })
 
-  it('is a recovery week, and the three-to-one rhythm starts over from it', () => {
-    // From the plan's start, the recovery weeks would be 21 September and 19 October.
-    expect(phaseForSport(config, 'Run', '2026-10-13')).not.toBe('RECOVERY')
-    expect(phaseForSport(config, 'Run', '2026-10-20')).toBe('RECOVERY')
+  it('is a recovery week, and the blocks start over from the week after', () => {
+    // Counted back from the FTP goal, the recovery weeks would be 5 October and 2 November.
+    expect(phaseAt(config, '2026-10-13')).not.toBe('RECOVERY')
+    expect(phaseAt(config, '2026-11-03')).toBe('RECOVERY')
     const raced = withGoals(mainRace)
-    expect(phaseForSport(raced, 'Run', '2026-10-13')).toBe('RECOVERY')
-    expect(phaseForSport(raced, 'Ride', '2026-10-13')).toBe('RECOVERY')
-    expect(phaseForSport(raced, 'Run', '2026-10-20')).not.toBe('RECOVERY')
-    expect(phaseForSport(raced, 'Run', '2026-11-10')).toBe('RECOVERY')
+    expect(phaseAt(raced, '2026-10-13')).toBe('RECOVERY')
+    expect(phaseAt(raced, '2026-10-20')).not.toBe('RECOVERY')
+    // The six weeks left to the FTP goal are counted afresh, without the old recovery week.
+    expect(phaseAt(raced, '2026-11-03')).not.toBe('RECOVERY')
   })
 
   it('leaves the recovery weeks before the race where they were', () => {
     const raced = withGoals(mainRace)
     for (const date of ['2026-09-01', '2026-09-22', '2026-10-01']) {
-      const recovery = (from: CoachConfig) => phaseForSport(from, 'Ride', date) === 'RECOVERY'
+      const recovery = (from: CoachConfig) => phaseAt(from, date) === 'RECOVERY'
       expect([date, recovery(raced)]).toEqual([date, recovery(config)])
     }
   })
 
   it('stays as it was after a side race', () => {
-    expect(phaseForSport(withGoals(nikolauslauf({ targetDate: '2026-10-11' })), 'Run', '2026-10-13')).not.toBe('RECOVERY')
+    expect(phaseAt(withGoals(nikolauslauf({ targetDate: '2026-10-11' })), '2026-10-13')).not.toBe('RECOVERY')
   })
 })

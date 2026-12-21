@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { goalOptions, relabel } from '../src/coach/goal-options.ts'
-import { typicalGainPerWeek } from '../src/coach/feasibility.ts'
-import type { Feasibility, Goal, SportStanding } from '../src/coach/types.ts'
+import { typicalGainPerWeek } from '../src/coach/typical-gain.ts'
+import type { Forecast, Goal, SportStanding } from '../src/coach/types.ts'
 import { addDays } from '../src/coach/dates.ts'
 import { TODAY } from './fixtures.ts'
 
@@ -108,8 +108,18 @@ describe('ways out for a goal that will not happen as set', () => {
 
   it('reads the realism check where no standing covers the goal', () => {
     const goal = tenK({ sport: 'Swim', id: 'swim', label: '1500 m in 24:00', distanceKm: 1.5, targetValue: 1440, currentValue: 1560 })
-    const feasibility: Feasibility = { goalId: 'swim', verdict: 'unrealistic', currentValue: 1560, weeksLeft: 10, message: '' }
-    const [option] = goalOptions([goal], [], [feasibility], TODAY)
+    const forecast: Forecast = {
+      goalId: 'swim',
+      verdict: 'unlikely',
+      currentValue: 1560,
+      weeksLeft: 10,
+      range: { low: 1500, high: 1540 },
+      basis: 'assumption',
+      firstEstimate: true,
+      message: '',
+      options: [],
+    }
+    const [option] = goalOptions([goal], [], [forecast], TODAY)
     expect(option?.basis).toBe('typical')
     expect(option?.value?.label).toMatch(/^1500 m in \d+:\d\d$/)
   })

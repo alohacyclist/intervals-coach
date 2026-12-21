@@ -88,7 +88,7 @@ describe('buildProgress', () => {
 
   it('leaves out the families of sports the athlete does not train', () => {
     const rider = buildProgress([], [], TODAY, 180, 12, {
-      feasibility: [],
+      forecast: [],
       sports: ['Ride'],
     })
     expect(rider.levels.length).toBeGreaterThan(0)

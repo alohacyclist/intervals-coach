@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { isRecoveryWeek, phaseForSport, primaryGoal, weeklyHardBudget, weeksToGoal } from '../src/coach/phase.ts'
+import { primaryGoal, weeklyHardBudget, weeksToGoal } from '../src/coach/phase.ts'
+import { isRecoveryWeek, phaseAt } from '../src/coach/season.ts'
 import { addDays, startOfWeek, weekdayDe } from '../src/coach/dates.ts'
 import { config } from './fixtures.ts'
 
@@ -18,16 +19,18 @@ describe('periodization', () => {
   })
 
   it('moves through base, build, specific and taper as the date approaches', () => {
-    expect(phaseForSport(config, 'Ride', '2026-08-31')).toBe('BASE')
-    expect(phaseForSport(config, 'Ride', '2026-09-28')).toBe('BUILD')
-    expect(phaseForSport(config, 'Ride', '2026-11-10')).toBe('SPECIFIC')
-    expect(phaseForSport(config, 'Ride', '2026-11-27')).toBe('TAPER')
+    expect(phaseAt(config, '2026-08-31')).toBe('BASE')
+    expect(phaseAt(config, '2026-09-28')).toBe('BUILD')
+    expect(phaseAt(config, '2026-11-10')).toBe('SPECIFIC')
+    expect(phaseAt(config, '2026-11-27')).toBe('TAPER')
   })
 
-  it('inserts a recovery week every fourth week', () => {
-    expect(isRecoveryWeek('2026-08-31', '2026-09-01')).toBe(false)
-    expect(isRecoveryWeek('2026-08-31', '2026-09-22')).toBe(true)
-    expect(phaseForSport(config, 'Run', '2026-09-22')).toBe('RECOVERY')
+  it('closes every block before the race block with a recovery week', () => {
+    // Counted back from the goal week: two build blocks start on 14.09. and 12.10.
+    expect(isRecoveryWeek(config, '2026-09-29')).toBe(false)
+    expect(isRecoveryWeek(config, '2026-10-06')).toBe(true)
+    expect(isRecoveryWeek(config, '2026-11-03')).toBe(true)
+    expect(phaseAt(config, '2026-10-06')).toBe('RECOVERY')
   })
 
   /**
@@ -37,10 +40,11 @@ describe('periodization', () => {
   it('keeps the recovery week inside one calendar week, whatever day the plan started', () => {
     for (let weekday = 0; weekday < 7; weekday += 1) {
       const planStart = addDays('2026-06-01', weekday)
+      const noGoal = { ...config, planStart, goals: [] }
       const weeks = new Map<string, number>()
       for (let offset = 0; offset < 112; offset += 1) {
         const date = addDays(planStart, offset)
-        if (!isRecoveryWeek(planStart, date)) continue
+        if (!isRecoveryWeek(noGoal, date)) continue
         const week = startOfWeek(date)
         weeks.set(week, (weeks.get(week) ?? 0) + 1)
       }
@@ -69,18 +73,21 @@ describe('periodization', () => {
     for (let week = 0; week < 12; week += 1) {
       const monday = addDays('2026-06-01', week * 7)
       const phases = new Set(
-        Array.from({ length: 7 }, (_, day) => phaseForSport(openEnded, 'Ride', addDays(monday, day))),
+        Array.from({ length: 7 }, (_, day) => phaseAt(openEnded, addDays(monday, day))),
       )
       expect([monday, [...phases]]).toEqual([monday, [...phases].slice(0, 1)])
     }
 
     // Und die Blöcke wechseln auch wirklich, statt überall dasselbe zu liefern.
     const seen = new Set(
-      Array.from({ length: 12 }, (_, week) =>
-        phaseForSport(openEnded, 'Ride', addDays('2026-06-01', week * 7)),
-      ),
+      Array.from({ length: 12 }, (_, week) => phaseAt(openEnded, addDays('2026-06-01', week * 7))),
     )
     expect([...seen].sort()).toEqual(['BASE', 'BUILD', 'RECOVERY'])
+  })
+
+  it('makes at most every second session a hard one', () => {
+    const withMax = (max: number) => ({ ...config.profile, weeklySessions: { min: 1, max } })
+    expect([1, 2, 3, 4, 5, 6].map((max) => weeklyHardBudget('BUILD', withMax(max)))).toEqual([1, 1, 2, 2, 3, 3])
   })
 
   it('caps the hard budget by weekly volume', () => {

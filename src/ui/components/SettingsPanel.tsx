@@ -38,7 +38,9 @@ export const SettingsPanel = ({ config, onSaved, onClose, canDelete }: Props) =>
   const patchProfile = (patch: Partial<CoachConfig['profile']>) =>
     setDraft((current) => ({ ...current, profile: { ...current.profile, ...patch } }))
 
-  const [goals, setGoals] = useState<readonly GoalDraft[]>(() => config.goals.map(draftFromGoal))
+  const [goals, setGoals] = useState<readonly GoalDraft[]>(() =>
+    config.goals.filter((goal) => goal.outcome === undefined).map(draftFromGoal),
+  )
   const [attempted, setAttempted] = useState(false)
   const today = localIsoDate()
   // A stored goal whose date has passed may stay as it is; a newly set date may not lie behind us.
@@ -64,7 +66,10 @@ export const SettingsPanel = ({ config, onSaved, onClose, canDelete }: Props) =>
       setError(t('Bitte die markierten Felder prüfen.'))
       return
     }
-    void run(() => putConfig({ ...draft, goals: built.filter((goal): goal is Goal => goal !== null) }))
+    // A finished goal is a result, not a setting: it is kept as it is.
+    const finished = config.goals.filter((goal) => goal.outcome !== undefined)
+    const edited = built.filter((goal): goal is Goal => goal !== null)
+    void run(() => putConfig({ ...draft, goals: [...edited, ...finished] }))
   }
 
   const run = async (action: () => Promise<CoachConfig>) => {
