@@ -16,11 +16,12 @@ export type Effort = {
 const trained = (activities: readonly Activity[]): readonly Activity[] =>
   activities.filter((activity) => activity.load > 0)
 
-export const effortsFrom = (activities: readonly Activity[]): readonly Effort[] =>
+/** `ctlBeforeToday` is the fitness carried into the day, against which a big day counts as hard. */
+export const effortsFrom = (activities: readonly Activity[], ctlBeforeToday?: number): readonly Effort[] =>
   trained(activities).map((activity) => ({
     sport: activity.sport,
     load: activity.load,
-    hard: isHardActivity(activity),
+    hard: isHardActivity(activity, ctlBeforeToday),
     stimuli: activity.sport === 'Other' ? [] : deliveredStimuli(activity),
   }))
 

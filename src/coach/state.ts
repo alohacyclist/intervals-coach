@@ -10,15 +10,23 @@ import type {
 } from './types.ts'
 import { ALL_SPORTS } from './types.ts'
 import { addDays, diffDays, startOfWeek } from './dates.ts'
-import { computeFitness, ctlGain, deliveredStimuli, isHardActivity, rampRate } from './fitness.ts'
+import { computeFitness, ctlBefore, ctlGain, deliveredStimuli, isHardActivity, rampRate } from './fitness.ts'
 import { computeReadiness } from './readiness.ts'
 import { raceSamples } from './zrl.ts'
 
 const NEVER = 99
 
-const daysSinceHard = (activities: readonly Activity[], today: string, sport: Sport): number => {
+/** Whether an activity was hard, measured against the fitness the athlete carried into its day. */
+type IsHard = (activity: Activity) => boolean
+
+const hardnessAsOf = (activities: readonly Activity[], today: string): IsHard => {
+  const ctlOn = ctlBefore(activities, today)
+  return (activity) => isHardActivity(activity, ctlOn(activity.date))
+}
+
+const daysSinceHard = (activities: readonly Activity[], today: string, sport: Sport, isHard: IsHard): number => {
   const ages = activities
-    .filter((activity) => activity.sport === sport && isHardActivity(activity))
+    .filter((activity) => activity.sport === sport && isHard(activity))
     .map((activity) => diffDays(activity.date, today))
     .filter((age) => age >= 0)
   return ages.length === 0 ? NEVER : Math.min(...ages)
@@ -29,9 +37,9 @@ const daysSinceHard = (activities: readonly Activity[], today: string, sport: Sp
  * race from a two hour threshold ride. Both block the next hard day; only one of
  * them is worth a rest day. A double day counts by its larger session.
  */
-const lastHardLoad = (activities: readonly Activity[], today: string, sport: Sport): number => {
+const lastHardLoad = (activities: readonly Activity[], today: string, sport: Sport, isHard: IsHard): number => {
   const hard = activities
-    .filter((activity) => activity.sport === sport && isHardActivity(activity))
+    .filter((activity) => activity.sport === sport && isHard(activity))
     .map((activity) => ({ age: diffDays(activity.date, today), load: activity.load }))
     .filter((entry) => entry.age >= 0)
   if (hard.length === 0) return 0
@@ -178,6 +186,7 @@ export const buildState = (
   raceActivities: readonly Activity[] = activities,
 ): TrainingState => {
   const overall = computeFitness(activities, today)
+  const isHard = hardnessAsOf(activities, today)
   const last7 = activities.filter((activity) => {
     const age = diffDays(activity.date, today)
     return age >= 0 && age < 7
@@ -192,10 +201,10 @@ export const buildState = (
     overall,
     bySport: bySport(activities, today),
     daysSinceHard: Object.fromEntries(
-      ALL_SPORTS.map((sport) => [sport, daysSinceHard(activities, today, sport)]),
+      ALL_SPORTS.map((sport) => [sport, daysSinceHard(activities, today, sport, isHard)]),
     ) as Record<Sport, number>,
     lastHardLoad: Object.fromEntries(
-      ALL_SPORTS.map((sport) => [sport, lastHardLoad(activities, today, sport)]),
+      ALL_SPORTS.map((sport) => [sport, lastHardLoad(activities, today, sport, isHard)]),
     ) as Record<Sport, number>,
     longestRecentMinutes: Object.fromEntries(
       ALL_SPORTS.map((sport) => [sport, longestWithin(activities, today, sport, LONGEST_RECENT_DAYS)]),
@@ -204,13 +213,13 @@ export const buildState = (
       ALL_SPORTS.map((sport) => [sport, longestWithin(activities, today, sport, LONGEST_SEASON_DAYS)]),
     ) as Record<Sport, number>,
     sessionsPerWeekRecent: sessionsPerWeek(activities, today),
-    hardSessionsLast7: last7.filter(isHardActivity).length,
-    hardSessionsThisWeek: thisWeek.filter(isHardActivity).length,
+    hardSessionsLast7: last7.filter(isHard).length,
+    hardSessionsThisWeek: thisWeek.filter(isHard).length,
     sessionsThisWeek: thisWeek.filter((activity) => activity.sport !== 'Other').length,
     hardThisWeekBySport: Object.fromEntries(
       ALL_SPORTS.map((sport) => [
         sport,
-        thisWeek.filter((activity) => activity.sport === sport && isHardActivity(activity)).length,
+        thisWeek.filter((activity) => activity.sport === sport && isHard(activity)).length,
       ]),
     ) as Record<Sport, number>,
     raceHistory: raceSamples(raceActivities.filter((activity) => diffDays(activity.date, today) >= 0)),

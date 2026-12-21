@@ -934,7 +934,8 @@ export const planDays = (
 ): readonly PlannedDay[] => {
   const budgetMinutes = config.profile.sessionMinutes.max
   const sports = selectedSports(config.profile)
-  const trainedToday = effortsFrom(doneToday)
+  // The state is the morning's: its fitness is the one carried into today.
+  const trainedToday = effortsFrom(doneToday, state.overall.ctl)
   const morningCompletions = completions.filter((completion) => completion.date < state.today)
   const morningConfig: CoachConfig = {
     ...config,
