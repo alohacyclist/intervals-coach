@@ -197,6 +197,26 @@ export const withProvenWork = (
       : activity
   })
 
+/** The version of a long session for a normal day; anything shorter is an easy hour. */
+const OFFERED_LONG_SEC = 55 * 60
+
+/**
+ * The plan offers its long sessions at an hour too, on a day without more time.
+ * Done under a name of its own such an hour reads as an easy one, and the long
+ * session came back the next morning as missing.
+ */
+export const withOfferedLong = (
+  activities: readonly Activity[],
+  completions: readonly Completion[],
+): readonly Activity[] =>
+  activities.map((activity) => {
+    const completion = completions.find((entry) => entry.activityId === activity.id)
+    const long = completion !== undefined && findTemplate(completion.templateId)?.stimulus === 'LONG'
+    return long && activity.movingTimeSec >= OFFERED_LONG_SEC && !isHardActivity(activity)
+      ? { ...activity, offeredAs: 'LONG' }
+      : activity
+  })
+
 /** Every progression family, with the levels it has. */
 export const familyLevels = (): Readonly<Record<string, readonly number[]>> => {
   const families = [...new Set(LIBRARY.map((template) => template.family).filter(Boolean))] as string[]

@@ -29,6 +29,7 @@ import {
   scheduledFrom,
   toJudge,
   withHeld,
+  withOfferedLong,
   withProvenWork,
 } from '../src/coach/progression.ts'
 import { isRacePlan } from '../src/coach/race-pace.ts'
@@ -303,7 +304,8 @@ const buildPlan = async (
     )
 
   // What counts as hard spaces the days: a session that held its intervals does, whatever its zones add up to.
-  const judged = withProvenWork(activities, recognised(config.proposals))
+  const known = recognised(config.proposals)
+  const judged = withOfferedLong(withProvenWork(activities, known), known)
   const state = buildState(judged, wellness, today, raceActivities)
 
   // Today has to be on record before training done today can be recognised against it.
