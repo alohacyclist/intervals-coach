@@ -1,5 +1,6 @@
 import type { Activity, Fitness, Sport, Stimulus } from './types.ts'
 import { addDays, diffDays } from './dates.ts'
+import { LIBRARY, namesOf } from './library.ts'
 
 export const CTL_DAYS = 42
 export const ATL_DAYS = 7
@@ -138,6 +139,72 @@ const fromIntensity = (activity: Activity): Stimulus => {
 export const inferStimulus = (activity: Activity): Stimulus =>
   activity.proven ?? fromZones(activity) ?? fromIntensity(activity)
 
+/** Repetitions in a session's name: "10x", "8 x 20s", "x10". */
+const REPETITIONS = /\d+\s*[x×]|\b[x×]\s*\d+/i
+/** A climb by name is only a session with repetitions beside it: "Notting Hill Running" is a place. */
+const CLIMB = /\bhills?\b|(?<!\p{L})(?:hügel|berg)(?!\p{L})/iu
+const SPRINTS =
+  /sprints\b|\bhill\s*(?:reps|repeats)\b|(?<!\p{L})(?:hügel|berg)(?:sprints?|läufe|intervalle|wiederholungen)(?!\p{L})/iu
+const STRIDES = /\bstrides\b|(?<!\p{L})(?:steigerungen|steigerungsläufe|antritte)(?!\p{L})/iu
+
+/** Hill repeats and sprints, as the athlete or this app names them. */
+const isSprintSession = (activity: Activity): boolean =>
+  SPRINTS.test(activity.name) || (CLIMB.test(activity.name) && REPETITIONS.test(activity.name))
+
+/**
+ * Short and very fast inside an otherwise easy run: eight times twenty seconds
+ * leave under three minutes in the top pace zone and next to nothing in the one
+ * below, where intervals at threshold pace would leave far more.
+ */
+const hasSprintsInZones = (activity: Activity): boolean =>
+  activity.sport === 'Run' &&
+  secondsIn(activity, 'Z5') >= 100 &&
+  secondsIn(activity, 'Z5') < 6 * MINUTE &&
+  secondsIn(activity, 'Z4') < 5 * MINUTE
+
+const wordsOf = (name: string): string => ` ${(name.toLowerCase().match(/[\p{L}\d]+/gu) ?? []).join(' ')} `
+
+/**
+ * What the sessions of this app are called up to their first number, longest
+ * first. The numbers change with the version sent ("Langer Lauf 60min" for the
+ * 80), the words before them do not.
+ */
+const sessionNames = (() => {
+  let known: readonly { readonly sport: Sport; readonly words: string; readonly stimulus: Stimulus }[] | null = null
+  return () => {
+    known ??= LIBRARY.flatMap((template) =>
+      namesOf(template.id).map((name) => ({
+        sport: template.sport,
+        words: wordsOf(name.replace(/(?<!\p{L})\d.*$/u, '')),
+        stimulus: template.stimulus,
+      })),
+    ).sort((left, right) => right.words.length - left.words.length)
+    return known
+  }
+})()
+
+/** The stimulus of the session an activity is named after, if it is one of this app's. */
+const namedStimulus = (activity: Activity): Stimulus | null => {
+  const words = wordsOf(activity.name)
+  return sessionNames().find((known) => known.sport === activity.sport && words.includes(known.words))?.stimulus ?? null
+}
+
+/**
+ * The named stimulus, as far as the activity bears it out. A name alone is not
+ * hard work: intervals.icu names an easy ride after the intervals it was paired
+ * with. So where zones exist they have to show something hard, and the name only
+ * says what; without zones an average hides every interval, and the name is the
+ * better witness as long as the load is that of a real session.
+ */
+const borneOutByName = (activity: Activity): Stimulus | null => {
+  const named = namedStimulus(activity)
+  if (named === null || !HARD_STIMULI.includes(named)) return named
+  const shown = hasZones(activity)
+    ? HARD_STIMULI.includes(inferStimulus(activity))
+    : activity.load >= MIN_QUALITY_LOAD
+  return shown ? named : null
+}
+
 /**
  * Every stimulus the session actually delivered, not only the dominant one.
  * A run of 3x1km above threshold spends five minutes in Z5 and five in Z4: it
@@ -151,6 +218,10 @@ export const deliveredStimuli = (activity: Activity): readonly Stimulus[] => {
   // all the same: forgetting that is how the plan proposes the next long run the
   // day after.
   const also: Stimulus[] = isLongEnough(activity) ? ['LONG'] : []
+  if (isSprintSession(activity) || STRIDES.test(activity.name) || hasSprintsInZones(activity)) also.push('NEURO')
+  const named = borneOutByName(activity)
+  if (named) also.push(named)
+  if (activity.offeredAs) also.push(activity.offeredAs)
   if (Object.keys(activity.zoneSeconds).length === 0) return [...new Set([dominant, ...also])]
 
   if (secondsIn(activity, 'Z4') >= 5 * MINUTE) also.push('THRESHOLD')
@@ -224,6 +295,9 @@ const hasZones = (activity: Activity): boolean => Object.keys(activity.zoneSecon
  * Intervals held from the first to the last outrank both: five kilometres at
  * threshold split between two zones can miss the minutes asked of either.
  *
+ * Hill repeats and sprints are known by name. The plan spends a quality day on
+ * them, so done they take the slot too — strides after an easy run do not.
+ *
  * A day far bigger than the athlete's usual one is hard too, whatever it was
  * made of: given the fitness carried into the day, load alone decides there.
  */
@@ -231,6 +305,8 @@ export const isHardActivity = (activity: Activity, ctlBeforeDay?: number): boole
   (activity.proven !== undefined && HARD_STIMULI.includes(activity.proven)) ||
   activity.load >= HARD_ON_LOAD_ALONE ||
   standsOut(activity, ctlBeforeDay) ||
+  (isSprintSession(activity) && activity.load >= MIN_QUALITY_LOAD) ||
+  (!hasZones(activity) && HARD_STIMULI.includes(borneOutByName(activity) ?? 'ENDURANCE')) ||
   (!hasZones(activity) && activity.load >= UNZONED_HARD_LOAD) ||
   (HARD_STIMULI.includes(inferStimulus(activity)) &&
     (hasZones(activity) || activity.load >= MIN_QUALITY_LOAD))

@@ -283,6 +283,11 @@ export type Activity = {
    * stimulus of the session that was held, start to finish.
    */
   readonly proven?: Stimulus
+  /**
+   * Set when the activity did the long session of its day in a shorter version:
+   * too short to be read as long by itself, but what the plan had asked for.
+   */
+  readonly offeredAs?: Stimulus
   /** Power and heart rate summary intervals.icu computes per ride; absent without a power meter. */
   readonly rideStats?: RideStats | null
 }
