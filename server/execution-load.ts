@@ -3,6 +3,7 @@ import { compareExecution, plannedBlocks } from '../src/coach/execution.ts'
 import { scheduledFrom } from '../src/coach/progression.ts'
 import { defaultThreshold, thresholdFor } from '../src/coach/thresholds.ts'
 import { buildTrace } from '../src/coach/trace.ts'
+import { buildRoute } from '../src/coach/route.ts'
 import { checkHeart, correctedHeartRate, withHeartCheck } from '../src/coach/heart-check.ts'
 import { garminDevice } from '../src/coach/attribution.ts'
 import { testOutcome } from '../src/coach/test-outcome.ts'
@@ -28,6 +29,8 @@ export const loadExecution = async (
   activityId: string,
   template: WorkoutTemplate,
   date: string | null,
+  /** Only the card draws the route; a sync has no use for where the session went and does not ask. */
+  withRoute = false,
 ): Promise<LoadedExecution> => {
   const threshold = thresholdFor(profile, template.sport) ?? defaultThreshold(template.sport)
   const [activity, intervals, events, streams] = await Promise.all([
@@ -35,10 +38,15 @@ export const loadExecution = async (
     source.intervals(activityId),
     date === null ? Promise.resolve([]) : source.events(date, date),
     // The drawing and the heart check are extra: a missing stream must not take the comparison down with it.
-    source.streams(activityId, template.sport).catch(() => null),
+    // The route is one more thing asked of the same call; refused, the session is read without it.
+    (withRoute
+      ? source.streams(activityId, template.sport, undefined, true).catch(() => source.streams(activityId, template.sport))
+      : source.streams(activityId, template.sport)
+    ).catch(() => null),
   ])
   const pushed = scheduledFrom(events).find((entry) => entry.templateId === template.id)?.minutes ?? null
   const blocks = plannedBlocks(template, threshold, pushed)
+  const trace = streams ? buildTrace(streams, threshold) : null
   const execution: Execution = {
     ...compareExecution({
       activityId,
@@ -50,8 +58,9 @@ export const loadExecution = async (
       load: activity.load,
       movingSeconds: activity.movingTimeSec,
       compliance: activity.compliance,
-      trace: streams ? buildTrace(streams, threshold) : null,
+      trace,
     }),
+    ...(withRoute ? { route: streams && trace ? buildRoute(streams, trace.step, trace.points.length) : null } : {}),
     garmin: garminDevice(activity),
     // A test asks what came of it; the answer belongs under the session, not further down the plan.
     test:

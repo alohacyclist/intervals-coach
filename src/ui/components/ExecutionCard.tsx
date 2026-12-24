@@ -4,6 +4,7 @@ import { SPORT_DONE } from '../../coach/types.ts'
 import { getExecution } from '../api.ts'
 import { ZRL_TEMPLATE_ID } from '../../coach/zrl.ts'
 import { ExecutionTrace } from './ExecutionTrace.tsx'
+import { RouteShape } from './RouteShape.tsx'
 import { ExecutionActions } from './ExecutionActions.tsx'
 import { drawableTrace, intensityWord, isCompared } from '../trace-geometry.ts'
 import { GarminDevice } from './GarminAttribution.tsx'
@@ -267,6 +268,8 @@ export const ExecutionView = ({ execution }: { readonly execution: Execution }) 
   const done = SPORT_DONE[execution.sport]
   const compared = isCompared(execution)
   const trace = drawableTrace(execution)
+  // The moment under the finger on the curve, shown as a place on the route.
+  const [cursor, setCursor] = useState<number | null>(null)
   // What was not done has no place on the clock, so it is named instead.
   const undone = steps.filter((step) => step.actualSeconds === null)
   // Over-unders carry several targets; one label would then name only the first.
@@ -317,10 +320,11 @@ export const ExecutionView = ({ execution }: { readonly execution: Execution }) 
       </dl>
 
       {trace ? (
-        <ExecutionTrace execution={execution} trace={trace} compared={compared} />
+        <ExecutionTrace execution={execution} trace={trace} compared={compared} onCursor={setCursor} />
       ) : (
         <Strip segments={execution.segments} steps={compared ? steps : []} done={done} />
       )}
+      {trace && execution.route && <RouteShape route={execution.route} trace={trace} cursor={cursor} />}
       {trace && compared && undone.length > 0 && (
         <p className="exec__note">
           {t`Nicht ${done}: Intervall ${undone.map((step) => step.index).join(', ')}.`}

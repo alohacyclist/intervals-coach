@@ -1504,4 +1504,8 @@ export const EN: Readonly<Record<string, string>> = {
   "Tag trainiert": "day trained",
   "TSS BELASTUNG": "TSS LOAD",
   "WIE GEPLANT": "AS PLANNED",
+  "Form der Strecke, ohne Karte": "Shape of the route, without a map",
+  "hart": "hard",
+  "locker": "easy",
+  "Nur die Form – ohne Karte, ohne Ort.": "The shape only – no map, no place.",
 }

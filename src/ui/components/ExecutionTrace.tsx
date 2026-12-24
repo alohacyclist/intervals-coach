@@ -34,13 +34,23 @@ import { t } from '../../coach/lang.ts'
 const W = 1000
 const H = 100
 
-type Props = { readonly execution: Execution; readonly trace: Trace; readonly compared: boolean }
+type Props = {
+  readonly execution: Execution
+  readonly trace: Trace
+  readonly compared: boolean
+  /** The point under the finger, for whatever else shows the same moment — the route. */
+  readonly onCursor?: (index: number | null) => void
+}
 
 const at = (seconds: number, total: number): number => (seconds / total) * W
 const percentAt = (seconds: number, total: number): string => `${(seconds / total) * 100}%`
 
-export const ExecutionTrace = ({ execution, trace, compared }: Props) => {
-  const [cursor, setCursor] = useState<number | null>(null)
+export const ExecutionTrace = ({ execution, trace, compared, onCursor }: Props) => {
+  const [cursor, setOwnCursor] = useState<number | null>(null)
+  const setCursor = (index: number | null) => {
+    setOwnCursor(index)
+    onCursor?.(index)
+  }
   const total = trace.seconds
   const ceiling = ceilingFor(execution.steps)
   const y = (percent: number): number => H - heightOf(percent, ceiling) * H

@@ -151,3 +151,65 @@
   gap: 6px;
   justify-items: start;
 }
+
+/* The route of a session: a shape on the sheet, no map under it. */
+.route {
+  margin: 14px 0 0;
+  padding: 12px;
+  border-radius: var(--r-m);
+  background: var(--sunk);
+}
+.route svg {
+  display: block;
+  width: 100%;
+  max-height: 260px;
+}
+.route__line {
+  fill: none;
+  stroke: var(--rule-loud);
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.route__line--hard {
+  stroke: var(--accent);
+}
+.route__start {
+  fill: var(--good);
+  stroke: var(--sunk);
+  stroke-width: 6;
+}
+.route__end {
+  fill: var(--sunk);
+  stroke: var(--text);
+  stroke-width: 6;
+}
+.route__here {
+  fill: var(--text);
+  stroke: var(--sunk);
+  stroke-width: 8;
+}
+.route__key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--dim);
+}
+.route__swatch {
+  width: 14px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--rule-loud);
+}
+.route__swatch:not(:first-child) {
+  margin-left: 8px;
+}
+.route__swatch--hard {
+  background: var(--accent);
+}
+.route__note {
+  margin-left: auto;
+}
