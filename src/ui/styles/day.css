@@ -8,7 +8,8 @@
 
 .badge {
   border: 1px solid var(--rule-loud);
-  padding: 2px 7px;
+  border-radius: 999px;
+  padding: 2px 9px;
   font-family: var(--mono);
   font-size: 12px;
   font-weight: 500;
@@ -86,9 +87,10 @@
 }
 
 .done {
-  padding: 11px 14px;
-  border-bottom: 1px solid var(--rule);
-  border-left: 3px solid var(--good);
+  padding: 12px 14px;
+  border-radius: var(--r-m);
+  background: var(--easy-soft);
+  animation: done-pop 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -131,8 +133,11 @@
   font-size: 12px;
   color: var(--good);
 }
-.session--done {
-  box-shadow: inset 3px 0 0 var(--good);
+@keyframes done-pop {
+  from {
+    transform: scale(0.96);
+    opacity: 0;
+  }
 }
 /* Without hover the dimming could never be lifted, so a touch screen shows them plainly. */
 
@@ -147,7 +152,6 @@
 }
 .session--recommended {
   background: var(--bg-lift);
-  box-shadow: inset 3px 0 0 var(--data);
 }
 .session__head {
   display: flex;
@@ -176,19 +180,19 @@
 
 .variants {
   display: flex;
-  border: 1px solid var(--rule-loud);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--bg-sink);
 }
 .variants__pick {
   flex: 1;
   border: 0;
-  border-right: 1px solid var(--rule-loud);
+  border-radius: 10px;
   padding: 6px 4px;
   font-size: 12px;
   color: var(--faint);
   font-variant-numeric: tabular-nums;
-}
-.variants__pick:last-child {
-  border-right: 0;
 }
 .variants__pick span {
   display: block;
@@ -305,13 +309,13 @@
 .profile__plot {
   display: block;
   width: 100%;
-  height: 52px;
+  height: 84px;
 }
 /* Numbers are not part of the stretched drawing: they are laid over it, placed in
    percent of its width and height, so they keep their shape at any width. */
 .profile__stage {
   position: relative;
-  --plot-height: 52px;
+  --plot-height: 84px;
   /* Room for the number on the tallest block. */
   padding-top: 14px;
 }

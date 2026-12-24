@@ -526,16 +526,38 @@ const HILL_TYPES = ['altitude', 'distance'] as const
  * checking its heart rate. Only what those need is asked for; an hour is still
  * 3600 samples of each.
  */
+/** Where the session went. Asked for only by the card that draws the route, never by the plan or a sync. */
+const POSITION_TYPE = 'latlng'
+
+/**
+ * intervals.icu sends latitude in `data` and longitude in `data2`; some answers pair
+ * them in `data` instead. Both are read, and anything else is no position.
+ */
+const positionsOf = (entry: Record<string, unknown> | undefined): ActivityStreams['position'] => {
+  const first = entry?.['data']
+  const second = entry?.['data2']
+  if (!Array.isArray(first)) return null
+  const pair = (latitude: unknown, longitude: unknown): readonly [number, number] | null => {
+    const lat = nullableNum(latitude)
+    const lng = nullableNum(longitude)
+    return lat === null || lng === null || Math.abs(lat) > 90 || Math.abs(lng) > 180 ? null : [lat, lng]
+  }
+  return Array.isArray(second)
+    ? first.map((latitude, index) => pair(latitude, second[index]))
+    : first.map((sample) => (Array.isArray(sample) ? pair(sample[0], sample[1]) : null))
+}
+
 export const fetchStreams = async (
   auth: IntervalsAuth,
   activityId: string,
   sport: Sport | null = null,
   hills: boolean = sport === 'Run',
+  position: boolean = false,
 ): Promise<ActivityStreams> => {
-  const types = hills ? [...STREAM_TYPES, ...HILL_TYPES] : STREAM_TYPES
+  const types = [...STREAM_TYPES, ...(hills ? HILL_TYPES : []), ...(position ? [POSITION_TYPE] : [])]
   const raw = await request<unknown>(auth, `/activity/${activityId}/streams.json?types=${types.join(',')}`)
   const list = Array.isArray(raw) ? raw.map((entry) => entry as Record<string, unknown>) : []
-  const stream = (type: (typeof types)[number]): readonly (number | null)[] | null => {
+  const stream = (type: string): readonly (number | null)[] | null => {
     const data = list.find((entry) => entry['type'] === type)?.['data']
     return Array.isArray(data) ? data.map(nullableNum) : null
   }
@@ -545,6 +567,7 @@ export const fetchStreams = async (
     speed: stream('velocity_smooth'),
     heartRate: stream('heartrate'),
     ...(hills ? { altitude: stream('altitude'), distance: stream('distance') } : {}),
+    ...(position ? { position: positionsOf(list.find((entry) => entry['type'] === POSITION_TYPE)) } : {}),
   }
   return sport === 'Run' ? withTrustedSpeed(streams) : streams
 }

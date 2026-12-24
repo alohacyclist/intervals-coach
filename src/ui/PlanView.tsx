@@ -195,6 +195,8 @@ export const PlanView = ({ me, onNeedsOnboarding }: Props) => {
         </p>
       )}
 
+      <div className="plan">
+      <div className="plan__main">
       {plan && (
         <WeekLine
           history={plan.history}
@@ -250,7 +252,10 @@ export const PlanView = ({ me, onNeedsOnboarding }: Props) => {
         />
       )}
 
+      </div>
+
       {/* Today leads; what needs fixing, how the week is going and the numbers behind it follow. */}
+      <div className="plan__side">
       {plan?.state.dataIssue && <DataIssueBanner issue={plan.state.dataIssue} />}
 
       {plan && plan.thresholdSuggestions.length > 0 && (
@@ -281,6 +286,9 @@ export const PlanView = ({ me, onNeedsOnboarding }: Props) => {
           }}
         />
       )}
+
+      </div>
+      </div>
 
       {plan && (
         <footer className="footer">

@@ -43,8 +43,8 @@ export type IntervalsSource = {
   readonly activity: (activityId: string) => Promise<Activity>
   readonly intervals: (activityId: string) => Promise<readonly ActualInterval[]>
   readonly workIntervals: (activityId: string) => Promise<readonly WorkInterval[]>
-  /** `hills` adds altitude and distance; a run always gets them. */
-  readonly streams: (activityId: string, sport: Sport | null, hills?: boolean) => Promise<ActivityStreams>
+  /** `hills` adds altitude and distance; a run always gets them. `position` adds where the session went. */
+  readonly streams: (activityId: string, sport: Sport | null, hills?: boolean, position?: boolean) => Promise<ActivityStreams>
   readonly sportSettings: () => Promise<SportSettings>
   readonly destinations: () => Promise<readonly DestinationState[]>
 
@@ -80,7 +80,7 @@ export const httpSource = (auth: IntervalsAuth): IntervalsSource => ({
   activity: (activityId) => fetchActivity(auth, activityId),
   intervals: (activityId) => fetchIntervals(auth, activityId),
   workIntervals: (activityId) => fetchActivityIntervals(auth, activityId),
-  streams: (activityId, sport, hills) => fetchStreams(auth, activityId, sport, hills ?? sport === 'Run'),
+  streams: (activityId, sport, hills, position) => fetchStreams(auth, activityId, sport, hills ?? sport === 'Run', position ?? false),
   sportSettings: () => fetchSportSettings(auth),
   destinations: () => fetchDestinations(auth),
   applyDestinations: (wanted) => applyDestinations(auth, wanted),

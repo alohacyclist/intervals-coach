@@ -544,7 +544,7 @@ export const createApiRoutes = (resolve: DepsResolver): Hono => {
     const { source, store } = deps
     const config = await store.load()
     const day = isIsoDate(date) ? date : null
-    const loaded = await loadExecution(source, config.profile, activityId, template, day)
+    const loaded = await loadExecution(source, config.profile, activityId, template, day, true)
     const estimate = (config.rideEstimates ?? []).find(
       (entry) => entry.activityId === activityId && entry.templateId === template.id,
     )?.estimate

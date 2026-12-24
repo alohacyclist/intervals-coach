@@ -1,140 +1,156 @@
-/* Overpass's own middot sits against the following letter, and the app separates facts with it. */
-@font-face {
-  font-family: 'Middot';
-  src: local('Helvetica Neue'), local('Roboto'), local('Segoe UI'), local('Arial');
-  unicode-range: U+00B7;
-}
-
 /*
- * Direction "Wochenfahrplan": the week is a transit line. Ink on white carries the
- * structure and colour marks one thing only, how hard a day is, so a sport never has
- * a colour of its own.
+ * Direction "Nachtfahrt": a deep navy ground, sheets one step lighter on it, and two
+ * signals. Coral marks effort — a hard day, the one thing to do next. Mint marks what
+ * is easy or done. A sport never has a colour of its own.
  *
- * Light is the default palette on bare :root; dark arrives through the system
- * preference and through an explicit stamp, so both directions of the switch
- * beat the operating system.
+ * Light is the palette on bare :root; dark arrives through the system preference and
+ * through an explicit stamp. The app stamps dark unless the athlete chose otherwise
+ * (see theme.ts), so dark is what a first visit sees.
  */
 
 :root {
-  --page: #ffffff;
+  --page: #f1f3f9;
   --bg: #ffffff;
-  --bg-lift: #f3f5f8;
-  --bg-sink: #f3f5f8;
-  --rule: #dfe4ec;
-  --rule-soft: #eceff4;
-  --rule-loud: #8d9ab0;
+  --bg-lift: #f1f3f9;
+  --bg-sink: #f1f3f9;
+  --rule: #dde2ee;
+  --rule-soft: #e9ecf4;
+  --rule-loud: #8a95b0;
 
-  --ink: #0b1220;
-  --text: #1a2332;
-  --dim: #4f5a6b;
-  --faint: #4f5a6b;
+  --ink: #0a1128;
+  --text: #1b2440;
+  --dim: #4d587a;
+  --faint: #4d587a;
 
-  --data: #0b1220;
+  --data: #0a1128;
   --on-data: #ffffff;
 
-  --ride: #0b1220;
-  --run: #4f5a6b;
-  --swim: #8d9ab0;
+  --ride: #0a1128;
+  --run: #4d587a;
+  --swim: #8a95b0;
 
-  --good: #1c6b4a;
+  /* Effort and the next step. As a fill it carries dark ink in both themes. */
+  --accent: #ff7a59;
+  --on-accent: #1b0d08;
+  /* The same signal where it is text on a sheet. */
+  --accent-text: #b8401f;
+  --good: #0e7a5f;
   --on-good: #ffffff;
-  /* Its own hue, so a warning never reads as the recommendation or the bike. */
-  --warn: #a24a12;
+  /* Its own hue, so a warning never reads as the recommendation. */
+  --warn: #8a5a00;
   --bad: #b3261e;
+  /* Reached: a milestone, a proven gain. */
+  --gold: #ffc857;
+  --on-gold: #2a1c02;
+  --gold-text: #8a5a00;
 
-  --mono: 'Middot', 'Overpass', system-ui, sans-serif;
-  --sans: 'Middot', 'Overpass', system-ui, sans-serif;
+  --display: 'Archivo Variable', 'Instrument Sans Variable', system-ui, sans-serif;
+  --mono: 'Instrument Sans Variable', system-ui, sans-serif;
+  --sans: 'Instrument Sans Variable', system-ui, sans-serif;
+
+  --r-s: 10px;
+  --r-m: 14px;
+  --r-l: 22px;
 
   /* For third-party artwork that ships one file per background, like Strava's logo. */
   --light-only: inline;
   --dark-only: none;
 
-    --easy: #cfe9dc;
-  --easy-ink: #0f2a20;
-  --key: #f5b7a2;
-  --key-ink: #2a0f06;
-  --rest: #dddaee;
-  --rest-ink: #1c1a38;
+  --easy: #bfefe0;
+  --easy-ink: #06302a;
+  --easy-soft: #e2f7f0;
+  --key: #ff7a59;
+  --key-ink: #1b0d08;
+  --key-soft: #ffe4dc;
+  --rest: #dce0f0;
+  --rest-ink: #1c2140;
+  --shadow: 0 1px 2px rgb(10 17 40 / 0.06), 0 8px 24px rgb(10 17 40 / 0.06);
 
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --page: #0b1220;
-    --bg: #0b1220;
-    --bg-lift: #141d2e;
-    --bg-sink: #141d2e;
-    --rule: #243047;
-    --rule-soft: #1a2436;
-    --rule-loud: #5d6c86;
-
-    --ink: #edf1f7;
-    --text: #d9dfe9;
-    --dim: #a3afc2;
-    --faint: #a3afc2;
-
-    --data: #edf1f7;
-    --on-data: #0b1220;
-
-    --ride: #edf1f7;
-    --run: #a3afc2;
-    --swim: #5d6c86;
-
-    --good: #6fd3a2;
-    --on-good: #0b1220;
-    --warn: #f0a36c;
+  --page: #0a1128;
+    --bg: #121b38;
+    --bg-lift: #1a2547;
+    --bg-sink: #0a1128;
+    --rule: #243056;
+    --rule-soft: #1c274a;
+    --rule-loud: #56648f;
+  
+    --ink: #f2f4fa;
+    --text: #dde2f0;
+    --dim: #a9b3cf;
+    --faint: #a9b3cf;
+  
+    --data: #f2f4fa;
+    --on-data: #0a1128;
+  
+    --ride: #f2f4fa;
+    --run: #a9b3cf;
+    --swim: #56648f;
+  
+    --accent-text: #ff8f73;
+    --good: #5ee0c0;
+    --on-good: #062019;
+    --warn: #ffc857;
     --bad: #ff8a80;
-
+    --gold-text: #ffc857;
+  
     --light-only: none;
     --dark-only: inline;
-
-        --easy: #15392e;
-    --easy-ink: #d8f2e6;
-    --key: #5f2615;
-    --key-ink: #ffe3d9;
-    --rest: #2b2948;
-    --rest-ink: #e6e4fa;
-
+  
+    --easy: #5ee0c0;
+    --easy-ink: #062019;
+    --easy-soft: #10362f;
+    --key-soft: #4a2418;
+    --rest: #2b3358;
+    --rest-ink: #e6e9f7;
+    --shadow: none;
+  
     color-scheme: dark;
   }
 }
 
 :root[data-theme='dark'] {
-  --page: #0b1220;
-  --bg: #0b1220;
-  --bg-lift: #141d2e;
-  --bg-sink: #141d2e;
-  --rule: #243047;
-  --rule-soft: #1a2436;
-  --rule-loud: #5d6c86;
+  --page: #0a1128;
+  --bg: #121b38;
+  --bg-lift: #1a2547;
+  --bg-sink: #0a1128;
+  --rule: #243056;
+  --rule-soft: #1c274a;
+  --rule-loud: #56648f;
 
-  --ink: #edf1f7;
-  --text: #d9dfe9;
-  --dim: #a3afc2;
-  --faint: #a3afc2;
+  --ink: #f2f4fa;
+  --text: #dde2f0;
+  --dim: #a9b3cf;
+  --faint: #a9b3cf;
 
-  --data: #edf1f7;
-  --on-data: #0b1220;
+  --data: #f2f4fa;
+  --on-data: #0a1128;
 
-  --ride: #edf1f7;
-  --run: #a3afc2;
-  --swim: #5d6c86;
+  --ride: #f2f4fa;
+  --run: #a9b3cf;
+  --swim: #56648f;
 
-  --good: #6fd3a2;
-  --on-good: #0b1220;
-  --warn: #f0a36c;
+  --accent-text: #ff8f73;
+  --good: #5ee0c0;
+  --on-good: #062019;
+  --warn: #ffc857;
   --bad: #ff8a80;
+  --gold-text: #ffc857;
 
   --light-only: none;
   --dark-only: inline;
 
-    --easy: #15392e;
-  --easy-ink: #d8f2e6;
-  --key: #5f2615;
-  --key-ink: #ffe3d9;
-  --rest: #2b2948;
-  --rest-ink: #e6e4fa;
+  --easy: #5ee0c0;
+  --easy-ink: #062019;
+  --easy-soft: #10362f;
+  --key-soft: #4a2418;
+  --rest: #2b3358;
+  --rest-ink: #e6e9f7;
+  --shadow: none;
 
   color-scheme: dark;
 }
@@ -173,7 +189,10 @@ h3,
 h4 {
   margin: 0;
   color: var(--ink);
-  font-weight: 600;
+  font-family: var(--display);
+  font-stretch: 108%;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 h1 {
@@ -197,16 +216,25 @@ a {
   color: var(--data);
 }
 
-/* Sharp corners everywhere: an instrument has no rounded panels. */
+/* One radius per size of thing: controls, tiles, sheets. */
 button {
   background: transparent;
   color: var(--text);
   border: 1px solid var(--rule-loud);
-  border-radius: 0;
-  padding: 7px 12px;
-  font-family: var(--mono);
-  font-size: 12px;
+  border-radius: var(--r-s);
+  padding: 8px 14px;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    transform 0.12s ease;
+}
+button:active:not(:disabled) {
+  transform: scale(0.98);
 }
 button:hover:not(:disabled) {
   border-color: var(--data);
@@ -249,7 +277,7 @@ select {
   background: var(--bg-sink);
   color: var(--ink);
   border: 1px solid var(--rule-loud);
-  border-radius: 0;
+  border-radius: var(--r-s);
   padding: 7px 9px;
   font-family: var(--mono);
   font-size: 13px;
@@ -296,8 +324,8 @@ label,
 }
 
 :focus-visible {
-  outline: 2px solid var(--data);
-  outline-offset: 1px;
+  outline: 2px solid var(--good);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -378,6 +406,7 @@ label,
   margin: auto;
   padding: 16px;
   border: 1px solid var(--rule-loud);
+  border-radius: var(--r-m);
   background: var(--bg);
   color: var(--text);
   font-family: var(--sans);

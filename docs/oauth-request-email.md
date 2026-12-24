@@ -38,7 +38,9 @@ athlete's own 30-day baseline, and the training phase derived from their goal da
 
 After a session, the app compares what was planned with what was done, interval by
 interval: it reads the activity's detected intervals and its power, pace and heart rate
-streams to show time spent in each target band. It also schedules a threshold test every
+streams to show time spent in each target band. For a session recorded outdoors it also reads
+the position stream to draw the shape of the route; the server turns it into a drawing without
+coordinates, and no map tiles are loaded. It also schedules a threshold test every
 few weeks and reads the result from the test's intervals.
 
 Selected workouts can be written to the intervals.icu calendar as structured workouts,

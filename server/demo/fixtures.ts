@@ -574,7 +574,30 @@ const trendFactor = (trend: DemoSession['heartTrend'], second: number): number =
   trend === 'drift' ? 1 + Math.max(0, second - 600) / 3600 * 0.18 : trend === 'elevated' ? 1.09 : 1
 
 /** Pool swims have no streams, as from a real watch; rides and runs come at one sample per second. */
-export const streamsOf = (session: DemoSession): ActivityStreams => {
+/**
+ * An invented loop around an invented point: out, around and back, its shape drawn from
+ * the session's own seed. No road is followed and no place is meant.
+ */
+const loopOf = (distance: readonly number[], seed: string): readonly (readonly [number, number])[] => {
+  const random = rng(hash(`${seed}-route`))
+  const total = distance[distance.length - 1] ?? 0
+  const radius = total / (2 * Math.PI) / 1.25
+  const wobble = [2, 3, 5].map((waves) => ({ waves, size: 0.08 + random() * 0.14, shift: random() * 2 * Math.PI }))
+  const turn = random() * 2 * Math.PI
+  return distance.map((travelled) => {
+    const angle = total === 0 ? 0 : (travelled / total) * 2 * Math.PI
+    const reach = radius * (1 + wobble.reduce((sum, wave) => sum + wave.size * Math.sin(wave.waves * angle + wave.shift), 0))
+    const east = reach * Math.cos(angle + turn)
+    const north = reach * Math.sin(angle + turn)
+    return [DEMO_LATITUDE + north / 111_320, DEMO_LONGITUDE + east / (111_320 * Math.cos((DEMO_LATITUDE * Math.PI) / 180))] as const
+  })
+}
+
+/** Open water, so the invented loop lies over nothing anyone lives on. */
+const DEMO_LATITUDE = 54.6
+const DEMO_LONGITUDE = 7.2
+
+export const streamsOf = (session: DemoSession, position = false): ActivityStreams => {
   const { sport } = session.template
   if (sport === 'Swim') return { time: [], watts: null, speed: null, heartRate: null }
   const seconds = simulateSeconds(sport, session.pieces, rng(hash(`${session.activity.id}-streams`)))
@@ -591,5 +614,7 @@ export const streamsOf = (session: DemoSession): ActivityStreams => {
     speed: sport === 'Ride' ? null : seconds.speed,
     heartRate,
     ...(sport === 'Run' ? { altitude: seconds.altitude, distance: seconds.distance } : {}),
+    // A session on the trainer went nowhere, as from a real head unit.
+    ...(position ? { position: session.activity.indoor ? null : loopOf(seconds.distance, session.activity.id) } : {}),
   }
 }
