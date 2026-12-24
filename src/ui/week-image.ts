@@ -107,7 +107,7 @@ export const renderWeekImage = async (history: readonly AdherenceDay[]): Promise
   context.fill()
 
   text(context, `${t('MEINE WOCHE')} · ${weekRange(history)}`, MARGIN, 112, `600 28px ${SANS}`, DIM)
-  text(context, `${figures.trained} ${figures.trained === 1 ? t('Tag trainiert') : t('Tage trainiert')}`, MARGIN, 222, `800 92px ${DISPLAY}`, INK)
+  text(context, figures.trained === 1 ? t('1 Tag trainiert') : t`${figures.trained} Tage trainiert`, MARGIN, 222, `800 92px ${DISPLAY}`, INK)
 
   const facts: readonly (readonly [string, string])[] = [
     [String(figures.load), t('TSS BELASTUNG')],

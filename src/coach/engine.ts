@@ -17,7 +17,7 @@ import type {
   WorkoutTemplate,
 } from './types.ts'
 import { ALL_SPORTS, SPORT_LABELS, STIMULUS_LABELS } from './types.ts'
-import { formNote } from './wording.ts'
+import { formNote, variantFor } from './wording.ts'
 import { addDays, diffDays, startOfWeek, weekdayLabel } from './dates.ts'
 import { HARD_ON_LOAD_ALONE, PLATEAU_GAIN, projectFitness } from './fitness.ts'
 import { PHASE_LABELS, goalForSport, phaseForSport, primaryGoal, weeklyHardBudget } from './phase.ts'
@@ -436,7 +436,19 @@ const decideDay = (
   if (readinessRed || (state.readiness.score === 'amber' && dayIndex === 0)) {
     return backOff(t('Erholungswerte unter deiner Baseline'))
   }
-  return plan('KEY', t('Erholt und im Wochenbudget — heute darf es wehtun'))
+  // Said the same way every quality day, the line stops being read; the day picks the wording.
+  return plan(
+    'KEY',
+    variantFor(
+      [
+        t('Erholt und im Wochenbudget — heute darf es wehtun'),
+        t('Erholt und im Wochenbudget — Platz für eine harte Einheit'),
+        t('Erholt und im Wochenbudget — heute darf es brennen'),
+        t('Erholt und im Wochenbudget — Zeit für Qualität'),
+      ],
+      date,
+    ),
+  )
 }
 
 /** Words worth comparing: real terms and rep patterns, not units or filler. */

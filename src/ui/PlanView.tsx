@@ -144,6 +144,7 @@ export const PlanView = ({ me, onNeedsOnboarding }: Props) => {
             tsb: plan.state.overall.tsb,
             dayType: plan.days[0]?.dayType ?? 'EASY',
             trained: (plan.days[0]?.completed.length ?? 0) > 0,
+            date: plan.days[0]?.date,
           })}
           readiness={plan.state.readiness.score}
           busy={busy}
