@@ -4,7 +4,7 @@ import { axisTicks, blockLabels } from '../profile-labels.ts'
 
 /**
  * The workout as a shape. Drawn in viewBox units and stretched to the card's
- * width, so the height stays 52 px on any screen while the time axis fills
+ * width, so the height stays the same on any screen while the time axis fills
  * whatever room there is.
  */
 
@@ -43,6 +43,7 @@ export const WorkoutProfile = ({ profile, minutes }: Props) => {
     const height = heightOf(segment.percent, ceiling)
     const bar = {
       key: `${index}-${segment.seconds}`,
+      index,
       x: cursor,
       // Every block gives up the gap, the last one included; and a block
       // narrower than the gap keeps its own width instead of borrowing the
@@ -95,7 +96,7 @@ export const WorkoutProfile = ({ profile, minutes }: Props) => {
               width={Math.max(0.35, bar.width - 1)}
               height={Math.max(1, bar.height - 1)}
               fill="none"
-              stroke="var(--data)"
+              stroke="var(--accent)"
               strokeWidth="1"
               vectorEffect="non-scaling-stroke"
             />
@@ -106,7 +107,9 @@ export const WorkoutProfile = ({ profile, minutes }: Props) => {
               y={bar.y}
               width={bar.width}
               height={bar.height}
-              fill={bar.intensity === 'hard' ? 'var(--data)' : 'var(--dim)'}
+              className="profile__bar"
+              style={{ animationDelay: `${Math.min(bar.index, 24) * 25}ms` }}
+              fill={bar.intensity === 'hard' ? 'var(--accent)' : 'var(--rule-loud)'}
             />
           ),
         )}

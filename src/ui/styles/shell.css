@@ -1,44 +1,109 @@
 /* Shell: page frame, instrument bar, readouts, week strip, intent switch. */
 
 .app {
-  max-width: 1000px;
+  max-width: 720px;
   margin: 0 auto;
   /* Notched phones in landscape put the page under the cutout without this. */
-  padding: 0 calc(14px + env(safe-area-inset-right)) calc(64px + env(safe-area-inset-bottom))
-    calc(14px + env(safe-area-inset-left));
+  padding: 0 calc(16px + env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom))
+    calc(16px + env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
+}
+/* The tabs sit over the foot of a phone's page: the last thing on it must clear them. */
+.app--tabbed {
+  padding-bottom: calc(104px + env(safe-area-inset-bottom));
 }
 
 .topbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--rule);
+  padding: 14px 0 2px;
 }
-/* With only the theme switch in it the bar keeps its old right-hand look. */
-.topbar > :only-child {
-  margin-left: auto;
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+  color: var(--ink);
+  text-decoration: none;
+  font-family: var(--display);
+  font-stretch: 115%;
+  font-weight: 800;
+  font-size: 19px;
+  letter-spacing: -0.01em;
+}
+.brand svg {
+  width: 26px;
+  height: 26px;
 }
 
-/* A three-position mode switch, the way an instrument carries one. */
+/* The three views. Under the thumb on a phone, beside the name on a wide screen. */
+.tabs {
+  position: fixed;
+  z-index: 20;
+  left: 50%;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(420px, calc(100vw - 24px));
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--bg-lift) 88%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.28);
+}
+.tabs button {
+  min-height: 46px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 17px;
+  color: var(--dim);
+  font-size: 14px;
+}
+.tabs button[aria-pressed='true'] {
+  background: var(--data);
+  color: var(--on-data);
+  font-weight: 700;
+}
+@media (hover: hover) {
+  .tabs button:hover:not(:disabled):not([aria-pressed='true']) {
+    color: var(--ink);
+  }
+  .tabs button[aria-pressed='true']:hover:not(:disabled) {
+    color: var(--on-data);
+  }
+}
+
+/* Language and theme are set once: they wait at the foot of the page. */
+.prefs {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+/* A segmented switch: the chosen position is lit. */
 .mode {
   display: flex;
-  border: 1px solid var(--rule);
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--bg-lift);
 }
 .mode button {
   border: 0;
-  border-right: 1px solid var(--rule);
-  padding: 4px 9px;
+  border-radius: 9px;
+  padding: 5px 11px;
   font-size: 12px;
-  color: var(--faint);
-}
-.mode button:last-child {
-  border-right: 0;
+  color: var(--dim);
 }
 /* Only where a pointer hovers: a tap on a phone leaves :hover stuck, and on the
    chosen button that painted light text onto the light fill in the dark theme. */
@@ -46,11 +111,69 @@
   .mode button:hover:not(:disabled):not([aria-pressed='true']) {
     color: var(--ink);
   }
+  .mode button[aria-pressed='true']:hover:not(:disabled) {
+    color: var(--on-data);
+  }
 }
 .mode button[aria-pressed='true'] {
   background: var(--data);
   color: var(--on-data);
-  font-weight: 600;
+  font-weight: 700;
+}
+
+@media (min-width: 900px) {
+  .app--tabbed {
+    padding-bottom: calc(48px + env(safe-area-inset-bottom));
+  }
+  .tabs {
+    position: static;
+    transform: none;
+    width: auto;
+    margin-right: auto;
+    background: var(--bg-lift);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+    border-radius: 14px;
+    padding: 4px;
+  }
+  .tabs button {
+    min-height: 36px;
+    padding: 0 16px;
+    border-radius: 10px;
+  }
+  .brand {
+    margin-right: 12px;
+  }
+}
+
+/* A wide screen gives the plan two columns: the days, and what frames them. */
+@media (min-width: 1100px) {
+  .app--plan {
+    max-width: 1180px;
+  }
+  .app--plan .plan {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    align-items: start;
+    gap: 20px;
+  }
+  .app--plan .header {
+    grid-template-columns: minmax(0, 1fr) 380px;
+    column-gap: 20px;
+    align-items: end;
+  }
+  .app--plan .header__actions {
+    justify-content: flex-end;
+  }
+  .app--plan .header__summary {
+    grid-column: 1;
+    margin-bottom: 4px;
+  }
+  .app--plan .rings {
+    grid-column: 2;
+    grid-row: 2;
+  }
 }
 
 .header__actions {
@@ -63,8 +186,6 @@
    The edge carries readiness at a glance; the words carry it for everyone. */
 /* The sentence says what it means; colour only makes a warning harder to miss. */
 .header__summary {
-  margin: 0;
-  font-size: 15px;
   color: var(--ink);
 }
 .header__summary--amber {
@@ -200,8 +321,9 @@
 .history__day--done::after {
   background: var(--good);
 }
+/* A day not done is no alarm: it stays quiet, the mark says what happened. */
 .history__day--missed::after {
-  background: var(--bad);
+  background: var(--rule-loud);
 }
 /* Only done and missed carry a colour; the other states are told apart by their
    mark, so sport colours and the recommendation orange keep one meaning each. */
@@ -222,7 +344,7 @@
   color: var(--good);
 }
 .history__day--missed .history__mark {
-  color: var(--bad);
+  color: var(--dim);
 }
 .history__weekday {
   display: block;
@@ -256,7 +378,7 @@
   color: var(--text);
 }
 .history__miss {
-  color: var(--bad);
+  color: var(--text);
 }
 .history__key {
   border-top: 1px solid var(--rule);
@@ -296,7 +418,7 @@
   color: var(--good);
 }
 .history__dot.history__day--missed {
-  color: var(--bad);
+  color: var(--dim);
 }
 
 /* ------------------------------------------------------------ intent switch */
@@ -313,7 +435,7 @@
    the end of its bar on iOS. The fill ends under the thumb's centre, which only
    travels between half a thumb from either end. */
 .more-time input[type='range'] {
-  --thumb: 22px;
+  --thumb: 26px;
   --filled: calc(var(--thumb) / 2 + var(--fill) * (100% - var(--thumb)));
   -webkit-appearance: none;
   appearance: none;
@@ -327,27 +449,29 @@
   cursor: pointer;
 }
 .more-time input[type='range']::-webkit-slider-runnable-track {
-  height: 4px;
-  background: linear-gradient(to right, var(--data) var(--filled), var(--rule) var(--filled));
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--accent) var(--filled), var(--rule) var(--filled));
 }
 .more-time input[type='range']::-moz-range-track {
-  height: 4px;
-  background: linear-gradient(to right, var(--data) var(--filled), var(--rule) var(--filled));
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--accent) var(--filled), var(--rule) var(--filled));
 }
 .more-time input[type='range']::-webkit-slider-thumb {
   -webkit-appearance: none;
   width: var(--thumb);
   height: 26px;
-  margin-top: -11px;
+  margin-top: -10px;
   border: 0;
-  border-radius: 0;
+  border-radius: 50%;
   background: var(--ink);
 }
 .more-time input[type='range']::-moz-range-thumb {
   width: var(--thumb);
   height: 26px;
   border: 0;
-  border-radius: 0;
+  border-radius: 50%;
   background: var(--ink);
 }
 .more-time input[type='range']:focus-visible::-webkit-slider-thumb {
@@ -395,8 +519,7 @@
 }
 
 .footer {
-  padding-top: 14px;
-  border-top: 1px solid var(--rule);
+  padding-top: 8px;
   font-family: var(--mono);
   font-size: 12px;
   color: var(--faint);
@@ -494,10 +617,11 @@
 
 /* Dashed like a placeholder: the data is a stand-in, the app around it is not. */
 .demo-badge {
-  font-family: var(--mono);
+  margin: 0;
   font-size: 11px;
   color: var(--dim);
   border: 1px dashed var(--rule-loud);
-  padding: 3px 8px;
+  border-radius: 999px;
+  padding: 3px 10px;
   white-space: nowrap;
 }

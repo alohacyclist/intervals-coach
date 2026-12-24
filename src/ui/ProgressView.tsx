@@ -7,6 +7,7 @@ import { SeasonBand } from './components/SeasonBand.tsx'
 import { LevelLadder } from './components/LevelLadder.tsx'
 import { GoalsPanel } from './components/GoalsPanel.tsx'
 import { StandingCard } from './components/StandingCard.tsx'
+import { Milestones } from './components/Milestones.tsx'
 import { SPORT_LABELS } from '../coach/types.ts'
 import { DEFAULT_PROGRESS_SPAN, EARLY_DAYS, isProgressSpan, PROGRESS_SPANS, trackedDays } from '../coach/progress.ts'
 import type { ProgressSpan } from '../coach/progress.ts'
@@ -153,6 +154,8 @@ export const ProgressView = ({ onNeedsOnboarding }: Props) => {
         options={progress.goalOptions}
         onAdjusted={() => void load()}
       />
+
+      {!early && <Milestones progress={progress} />}
 
       {early && (
         <section className="totals early">

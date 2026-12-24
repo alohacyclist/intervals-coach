@@ -36,8 +36,8 @@ const RULE = '#1e2526'
 const RULE_LOUD = '#2f3839'
 const SHADE = '#141a1b'
 const FOOTER = t('Geplant und ausgewertet mit Etmal · etmal.coach')
-const MONO = "'Middot', 'Overpass', system-ui, sans-serif"
-const SANS = "'Middot', 'Overpass', system-ui, sans-serif"
+const MONO = "'Instrument Sans Variable', system-ui, sans-serif"
+const SANS = "'Instrument Sans Variable', system-ui, sans-serif"
 
 const PLOT = { x: MARGIN, y: 450, width: SIZE - 2 * MARGIN, height: 310 }
 const HEART = { x: MARGIN, y: 790, width: SIZE - 2 * MARGIN, height: 100 }

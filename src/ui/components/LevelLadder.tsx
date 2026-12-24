@@ -59,7 +59,7 @@ export const LevelLadder = ({ levels, onChoose, saving = null }: Props) => {
             {Array.from({ length: entry.top }, (_, index) => (
               <i
                 key={index}
-                className={`pip ${index < entry.level ? 'pip--on' : ''}`}
+                className={`pip ${index < entry.level ? 'pip--on' : ''} ${entry.level >= entry.top ? 'pip--top' : ''}`}
               />
             ))}
           </span>
@@ -71,6 +71,8 @@ export const LevelLadder = ({ levels, onChoose, saving = null }: Props) => {
           <span className="rung__next">{stateText(entry)}</span>
 
           {onChoose && entry.top > 1 ? (
+            <details className="disclose rung__change" open={entry.chosen !== null}>
+            <summary>{t('Stufe ändern')}</summary>
             <span className="rung__choose" role="group" aria-label={t`Stufe für ${entry.label} wählen`}>
               <button
                 type="button"
@@ -96,6 +98,7 @@ export const LevelLadder = ({ levels, onChoose, saving = null }: Props) => {
               ))}
               {saving === entry.family ? <span className="rung__saving readout">{t('speichert…')}</span> : null}
             </span>
+            </details>
           ) : null}
         </div>
       ))}

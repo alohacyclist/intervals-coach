@@ -25,8 +25,8 @@ const CONFIRMED_PATH = '/warteliste/bestaetigt'
 
 /**
  * Three questions, three pages: what do I do today, am I getting anywhere, and
- * what do my rides say. The switch is the same control the theme already uses,
- * so the app gains a page without gaining a new kind of control.
+ * what do my rides say. On a phone the tabs sit under the thumb, on a wide screen
+ * beside the name.
  */
 const ViewSwitch = ({
   path,
@@ -35,7 +35,7 @@ const ViewSwitch = ({
   readonly path: string
   readonly onGo: (next: string) => void
 }) => (
-  <div className="mode" role="group" aria-label={t('Ansicht')}>
+  <div className="tabs" role="group" aria-label={t('Ansicht')}>
     <button
       type="button"
       aria-pressed={path !== PROGRESS_PATH && path !== DASHBOARD_PATH}
@@ -60,31 +60,49 @@ const ViewSwitch = ({
   </div>
 )
 
-/** Every view carries the mode switch, so the choice is never buried in settings. */
+/** The day's run as a course: where it started, where it stands now. */
+const Brand = () => (
+  <a className="brand" href="/" aria-label="Etmal">
+    <svg viewBox="0 0 26 26" aria-hidden="true">
+      <circle cx="13" cy="13" r="11.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M5 17c3-7 9-10 16-9" fill="none" stroke="var(--accent)" strokeWidth="2.2" strokeLinecap="round" />
+      <circle cx="21" cy="8" r="2.2" fill="var(--accent)" />
+    </svg>
+    <span>Etmal</span>
+  </a>
+)
+
+/** The name leads every view; language and theme are settings and wait at the foot of the page. */
 const Shell = ({
   children,
   nav,
   resetKey,
   demo = false,
   wide = false,
+  plan = false,
 }: {
   readonly children: ReactNode
   readonly nav?: ReactNode
   /** The dashboard's cockpit wants the whole width of a large screen. */
   readonly wide?: boolean
+  /** The plan lays its days and their frame side by side where there is room. */
+  readonly plan?: boolean
   /** The demo deployment says so on every view. */
   readonly demo?: boolean
   /** Switching views remounts the boundary, so one broken page is escapable. */
   readonly resetKey?: string
 }) => (
-  <main className={wide ? 'app app--wide' : 'app'}>
+  <main className={['app', wide ? 'app--wide' : '', plan ? 'app--plan' : '', nav ? 'app--tabbed' : ''].filter(Boolean).join(' ')}>
     <div className="topbar">
+      <Brand />
       {nav}
       {demo && <DemoBadge />}
+    </div>
+    <ErrorBoundary key={resetKey}>{children}</ErrorBoundary>
+    <div className="prefs">
       <LanguageSwitch />
       <ThemeSwitch />
     </div>
-    <ErrorBoundary key={resetKey}>{children}</ErrorBoundary>
   </main>
 )
 
@@ -204,7 +222,7 @@ export const App = () => {
   const needsOnboarding = () => setMe({ ...me, onboarded: false })
 
   return (
-    <Shell nav={<ViewSwitch path={path} onGo={go} />} resetKey={path} demo={demo} wide={path === DASHBOARD_PATH}>
+    <Shell nav={<ViewSwitch path={path} onGo={go} />} resetKey={path} demo={demo} wide={path === DASHBOARD_PATH} plan={path !== DASHBOARD_PATH && path !== PROGRESS_PATH}>
       {path === DASHBOARD_PATH ? (
         <DashboardView onNeedsOnboarding={needsOnboarding} />
       ) : path === PROGRESS_PATH ? (

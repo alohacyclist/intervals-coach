@@ -8,8 +8,8 @@
     <link rel="icon" href="/favicon.png" sizes="64x64" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f1f3f9" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a1128" media="(prefers-color-scheme: dark)" />
     <title>Etmal – Wahl statt Plan</title>
     <meta
       name="description"
@@ -39,12 +39,13 @@
       // Applied before first paint so the page never flashes the other theme.
       // The key is repeated from src/ui/theme.ts: this has to run before any module.
       try {
+        // Dark unless chosen otherwise; "auto" hands the choice to the system.
         var stored = localStorage.getItem('coach:theme')
-        if (stored === 'light' || stored === 'dark') {
-          document.documentElement.setAttribute('data-theme', stored)
+        if (stored !== 'auto') {
+          document.documentElement.setAttribute('data-theme', stored === 'light' ? 'light' : 'dark')
         }
       } catch (error) {
-        /* storage blocked: the system preference decides */
+        document.documentElement.setAttribute('data-theme', 'dark')
       }
     </script>
   </head>
