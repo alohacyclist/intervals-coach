@@ -348,10 +348,10 @@ Athletenprofil lehnt intervals.icu mit 403 ab.
 
 ## Darstellung
 
-Hell, dunkel oder nach Systemeinstellung, umschaltbar in der Kopfzeile jeder Ansicht. Die
+Dunkel (Standard), hell oder nach Systemeinstellung, umschaltbar am Fuß jeder Ansicht. Die
 Wahl liegt im `localStorage` und wird vor dem ersten Rendern angewendet, damit die Seite
 nie kurz im falschen Modus aufblitzt. Die Schriften (Archivo und Instrument Sans)
-ist mit ausgeliefert und wird nicht von Google geladen — bei Gesundheitsdaten auf der
+sind mit ausgeliefert und werden nicht von Google geladen — bei Gesundheitsdaten auf der
 Seite wäre die Übertragung der Besucher-IP an Dritte nicht vertretbar.
 
 ## Ganze Woche
