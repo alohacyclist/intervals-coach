@@ -1,3 +1,4 @@
+import { currentGoals } from '../src/coach/goals.ts'
 import { Hono } from 'hono'
 import { languageMiddleware } from './lang.ts'
 import type { Context } from 'hono'
@@ -189,7 +190,9 @@ const buildProgressView = async (deps: RouteDeps, span: ProgressSpan): Promise<P
     () => new Map<string, IntervalVerdict>(),
   )
   const completions = withHeld(recognised, held)
-  const feasibility = assessGoals(config.goals, config.profile, today)
+  // A goal whose day has passed is neither assessed nor offered for adjustment: there is nothing left to aim at.
+  const aimedAt = currentGoals(config.goals, today)
+  const feasibility = assessGoals(aimedAt, config.profile, today)
   const standing = buildStanding(
     activities,
     wellness,
@@ -213,7 +216,7 @@ const buildProgressView = async (deps: RouteDeps, span: ProgressSpan): Promise<P
     season,
     levelChoices: config.levelChoices,
     standing,
-    goalOptions: goalOptions(config.goals, standing, feasibility, today),
+    goalOptions: goalOptions(aimedAt, standing, feasibility, today),
     ceiling: {
       profile: config.profile,
       breaks: config.breaks,

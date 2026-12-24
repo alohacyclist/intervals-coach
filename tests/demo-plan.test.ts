@@ -65,6 +65,21 @@ describe('planner on demo data', () => {
     expect(progress['levels'].length).toBeGreaterThan(0)
   })
 
+  it('neither assesses a goal whose day has passed nor offers to adjust it', async () => {
+    const { app, data, get } = routesOn('2026-10-21')
+    const [first, ...rest] = data.config.goals
+    await app.request('/api/config', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...data.config, goals: [{ ...first!, targetDate: '2026-10-11' }, ...rest] }),
+    })
+    const progress = await get('/api/progress')
+    const assessed = progress['feasibility'].map((entry: { goalId: string }) => entry.goalId)
+    expect(assessed).not.toContain(first!.id)
+    expect(assessed).toEqual(rest.map((goal) => goal.id))
+    expect(progress['goalOptions'].map((entry: { goalId: string }) => entry.goalId)).not.toContain(first!.id)
+  })
+
   it('compares a session with its plan and finds the faulty heart recording, without offering to write it', async () => {
     const { app, data } = routesOn('2026-10-21')
     const faulty = [...data.sessions.values()].find((session) => session.heartFault)!

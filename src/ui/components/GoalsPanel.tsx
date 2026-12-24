@@ -25,17 +25,25 @@ const remaining = (goal: Goal, weeksLeft: number | null): string => {
 
 type Props = {
   readonly goals: readonly Goal[]
+  /** Nothing is aimed at any more — as opposed to goals the standing above already tells. */
+  readonly none: boolean
+  /** Goals whose day has passed, newest first. */
+  readonly past: readonly Goal[]
   readonly feasibility: readonly Feasibility[]
   readonly options: readonly GoalOption[]
   readonly onAdjusted: () => void
 }
 
-export const GoalsPanel = ({ goals, feasibility, options, onAdjusted }: Props) => (
+const dayOf = (iso: string): string => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`
+
+export const GoalsPanel = ({ goals, none, past, feasibility, options, onAdjusted }: Props) => (
   <section className="goals">
     <h2>{t('Ziele')}</h2>
-    {goals.length === 0 && (
+    {none && (
       <p className="goal__message">
-        {t('Kein konkretes Ziel – fit bleiben. Der Plan wechselt Grundlage und Aufbau in Vier-Wochen-Blöcken; ein Ziel legst du in den Einstellungen an.')}
+        {past.length > 0
+          ? t('Dein Ziel liegt hinter dir – seitdem wechselt der Plan Grundlage und Aufbau in Vier-Wochen-Blöcken. Was als Nächstes kommt, legst du in den Einstellungen an.')
+          : t('Kein konkretes Ziel – fit bleiben. Der Plan wechselt Grundlage und Aufbau in Vier-Wochen-Blöcken; ein Ziel legst du in den Einstellungen an.')}
       </p>
     )}
     {goals.map((goal) => {
@@ -63,5 +71,16 @@ export const GoalsPanel = ({ goals, feasibility, options, onAdjusted }: Props) =
         </article>
       )
     })}
+    {past.length > 0 && (
+      <ul className="goals__past">
+        {past.map((goal) => (
+          <li key={goal.id}>
+            <span className="goals__past-mark" aria-hidden="true">✓</span>
+            <strong>{goal.label}</strong>
+            <span>{t`war am ${dayOf(goal.targetDate ?? '')}`}</span>
+          </li>
+        ))}
+      </ul>
+    )}
   </section>
 )

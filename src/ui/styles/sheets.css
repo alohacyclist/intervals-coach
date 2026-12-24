@@ -213,3 +213,137 @@
 .route__note {
   margin-left: auto;
 }
+
+/* Settings: one group per question, the save bar always in reach. */
+.settings__group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--r-m);
+  background: var(--sunk);
+}
+.settings__group h3 {
+  font-family: var(--display);
+  font-size: 16px;
+  color: var(--ink);
+}
+.settings__lead {
+  margin-top: -6px;
+  font-size: 13px;
+  color: var(--dim);
+}
+.settings__quiet {
+  align-self: flex-start;
+  padding: 6px 12px;
+  font-size: 13px;
+  color: var(--dim);
+  background: transparent;
+}
+.settings__save {
+  position: sticky;
+  bottom: 84px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-m);
+  background: var(--bg-lift);
+  box-shadow: var(--shadow);
+}
+.settings__save .error {
+  flex-basis: 100%;
+}
+.button--primary {
+  flex: 1;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+@media (min-width: 900px) {
+  .settings__save {
+    bottom: 12px;
+  }
+}
+.goal-card {
+  padding: 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-m);
+  background: var(--bg-lift);
+}
+.goal-card .grid--goal {
+  border-top: 0;
+  padding-top: 0;
+}
+.goals-past {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+.goals-past__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.goals-past h4 {
+  font-size: 13px;
+  color: var(--dim);
+}
+.goals-past ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.goals-past li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.goals-past__name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  color: var(--dim);
+}
+.goals-past__name small {
+  font-size: 12px;
+}
+.goals__past {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  font-size: 13px;
+  color: var(--dim);
+}
+.goals__past li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.goals__past-mark {
+  color: var(--good);
+}
+.settings__group .grid {
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+}
+.goals-past li {
+  flex-wrap: wrap;
+}
+@media (max-width: 520px) {
+  .goals-past__name {
+    flex-basis: 100%;
+  }
+}
