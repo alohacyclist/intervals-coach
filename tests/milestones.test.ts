@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { milestonesOf, nextStep, weekStreak } from '../src/coach/milestones.ts'
+import { milestoneDetails, milestonesOf, nextStep, weekStreak } from '../src/coach/milestones.ts'
 import type { Progress, WeekLoad } from '../src/coach/types.ts'
 
 const week = (sessions: number, partial = false, load = sessions * 60): WeekLoad => ({
@@ -72,5 +72,28 @@ describe('milestones', () => {
 
   it('names the step closest to being reached', () => {
     expect(nextStep(progress())).toEqual({ kind: 'hours', current: 118, target: 150 })
+  })
+})
+
+describe('the overview of milestones', () => {
+  const details = Object.fromEntries(milestoneDetails(progress()).map((detail) => [detail.kind, detail]))
+
+  it('lays out every step of what is counted, with what is still missing to the next', () => {
+    expect(details['sessions']).toMatchObject({ current: 114, next: 150, missing: 36 })
+    expect(details['sessions']!.steps!.filter((step) => step.reached).map((step) => step.value)).toEqual([10, 25, 50, 100])
+    expect(details['hours']).toMatchObject({ current: 118, next: 150, missing: 32 })
+  })
+
+  it('gives a personal best only itself to beat', () => {
+    expect(details['week']).toMatchObject({ current: 343, steps: null, next: 344 })
+    expect(details['fitness']).toMatchObject({ current: 39, today: 32, next: 40, missing: 8 })
+  })
+
+  it('has nothing next once every level is at the top, and counts what is missing before', () => {
+    const level = { family: 'f', sport: 'Ride' as const, label: 'VO2max', top: 2, current: null, next: null, chosen: null }
+    const some = milestoneDetails(progress({ levels: [{ ...level, level: 2, earned: 2 }, { ...level, family: 'g', level: 1, earned: 1 }] }))
+    expect(some.find((detail) => detail.kind === 'levels')).toMatchObject({ current: 1, next: 2, missing: 1 })
+    const all = milestoneDetails(progress({ levels: [{ ...level, level: 2, earned: 2 }] }))
+    expect(all.find((detail) => detail.kind === 'levels')).toMatchObject({ current: 1, next: null, missing: null })
   })
 })

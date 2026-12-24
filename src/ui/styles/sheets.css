@@ -347,3 +347,72 @@
     flex-basis: 100%;
   }
 }
+
+/* A badge is a button: it tells its story in the box below when hovered, focused or tapped. */
+button.badge-hex {
+  width: 100%;
+  padding: 4px 0;
+  border: 0;
+  border-radius: var(--r-s);
+  background: transparent;
+  font-weight: 400;
+  cursor: pointer;
+}
+button.badge-hex b {
+  transition: transform 0.15s ease;
+}
+button.badge-hex:is(:hover, :focus-visible, [aria-pressed='true']) b {
+  transform: translateY(-3px) scale(1.06);
+}
+button.badge-hex[aria-pressed='true'] span {
+  color: var(--ink);
+  font-weight: 600;
+}
+.milestones__next {
+  min-height: 92px;
+  align-content: start;
+}
+.milestones__next > strong {
+  color: var(--ink);
+}
+.milestones__way {
+  color: var(--dim);
+}
+.milestones__hint {
+  font-size: 12px;
+  color: var(--faint);
+}
+.milestones__steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.milestones__step {
+  padding: 2px 9px;
+  border: 1px solid var(--rule-loud);
+  border-radius: 999px;
+  font-style: normal;
+  font-size: 12px;
+  color: var(--dim);
+}
+.milestones__step--on {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: var(--on-gold);
+  font-weight: 600;
+}
+.milestones__all ul {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+  font-size: 13px;
+}
+.milestones__all li {
+  display: grid;
+  gap: 4px;
+}
+.milestones__all li > strong {
+  color: var(--ink);
+}
