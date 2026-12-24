@@ -6,6 +6,7 @@ import { WeekBars } from './components/WeekBars.tsx'
 import { SeasonBand } from './components/SeasonBand.tsx'
 import { LevelLadder } from './components/LevelLadder.tsx'
 import { GoalsPanel } from './components/GoalsPanel.tsx'
+import { currentGoals, pastGoals } from '../coach/goals.ts'
 import { StandingCard } from './components/StandingCard.tsx'
 import { Milestones } from './components/Milestones.tsx'
 import { SPORT_LABELS } from '../coach/types.ts'
@@ -122,9 +123,9 @@ export const ProgressView = ({ onNeedsOnboarding }: Props) => {
     .map(([sport, count]) => ({ sport: sport as Sport, count }))
     .sort((left, right) => right.count - left.count)
   const mostSessions = sports[0]?.count ?? 1
-  const openGoals = (config?.goals ?? []).filter(
-    (goal) => !progress.standing.some((entry) => entry.goal?.id === goal.id),
-  )
+  const aimedAt = currentGoals(config?.goals ?? [], progress.today)
+  const behind = pastGoals(config?.goals ?? [], progress.today)
+  const openGoals = aimedAt.filter((goal) => !progress.standing.some((entry) => entry.goal?.id === goal.id))
 
   return (
     <>
@@ -223,9 +224,11 @@ export const ProgressView = ({ onNeedsOnboarding }: Props) => {
       <LevelLadder levels={progress.levels} onChoose={(family, level) => void pickLevel(family, level)} saving={savingLevel} />
 
       {/* Goals the standing already shows with their trend are not told a second time, from older numbers. */}
-      {config && (config.goals.length === 0 || openGoals.length > 0) && (
+      {config && (aimedAt.length === 0 || openGoals.length > 0 || behind.length > 0) && (
         <GoalsPanel
           goals={openGoals}
+          none={aimedAt.length === 0}
+          past={behind}
           feasibility={progress.feasibility}
           options={progress.goalOptions}
           onAdjusted={() => void load()}
