@@ -43,9 +43,12 @@ export const ThresholdCard = ({ suggestions, date, onAdopted }: Props) => {
     }
   }
 
+  // A gain the readings have proven is good news and reads as such; a drop still needs a look.
+  const gained = suggestions.every((suggestion) => suggestion.action === 'adopt' && suggestion.driftPercent > 0)
+
   return (
-    <aside className="issue">
-      <h2>{t('Deine Schwellenwerte stimmen nicht mehr')}</h2>
+    <aside className={gained ? 'issue issue--gain' : 'issue'}>
+      <h2>{gained ? t('Du bist stärker geworden') : t('Deine Schwellenwerte stimmen nicht mehr')}</h2>
       <p>
         {t('Sämtliche Watt- und Pace-Vorgaben werden aus diesen Werten berechnet — und intervals.icu rechnet Belastung und Übereinstimmung mit seinen eigenen. Übernehmen setzt beide Seiten auf denselben Wert.')}
       </p>

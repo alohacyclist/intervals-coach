@@ -16,6 +16,8 @@ export type ActivityStreams = {
   /** Metres, for a run only: pace alone reads a climb as an easy stretch. */
   readonly altitude?: readonly (number | null)[] | null
   readonly distance?: readonly (number | null)[] | null
+  /** Latitude and longitude per sample, only where the route was asked for; null without GPS. */
+  readonly position?: readonly (readonly [number, number] | null)[] | null
 }
 
 /** Enough points for a phone-wide line and a share image, few enough for the payload. */

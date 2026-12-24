@@ -36,7 +36,7 @@ export const fixtureSource = (data: DemoData): IntervalsSource => {
       intervalsOf(session(activityId))
         .filter((interval) => interval.kind === 'work')
         .map(({ seconds, averageWatts, averageSpeedMps }) => ({ seconds, averageWatts, averageSpeedMps })),
-    streams: async (activityId) => streamsOf(session(activityId)),
+    streams: async (activityId, _sport, _hills, position) => streamsOf(session(activityId), position ?? false),
     sportSettings: async () => data.sportSettings,
     destinations: async () => data.destinations,
     applyDestinations: async () => {

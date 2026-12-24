@@ -199,7 +199,7 @@ const Trend = ({ standing }: { readonly standing: SportStanding }) => {
             <polyline
               points={line(projection)}
               fill="none"
-              stroke="var(--data)"
+              stroke="var(--accent)"
               strokeWidth="2"
               strokeDasharray="2 5"
               strokeLinecap="round"
@@ -209,7 +209,7 @@ const Trend = ({ standing }: { readonly standing: SportStanding }) => {
           <polyline
             points={line(series)}
             fill="none"
-            stroke="var(--data)"
+            stroke="var(--accent)"
             strokeWidth="2"
             strokeLinejoin="round"
             vectorEffect="non-scaling-stroke"

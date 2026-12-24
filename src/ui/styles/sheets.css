@@ -1,0 +1,215 @@
+/*
+ * Every block below the day is a sheet on the navy ground: rounded, lifted, no rule
+ * around it. The blocks keep their own insides; this is only the edge they share.
+ */
+.plan__side > :is(.issue, .kpis, .history, .pause, .destinations),
+.app > :is(.totals, .standing, .chart, .ladder, .goals, .settings, .season, .milestones),
+.app > div > :is(.settings, .zrl) {
+  border: 0;
+  border-radius: var(--r-l);
+  box-shadow: var(--shadow);
+  overflow: clip;
+}
+
+/* The work rises into place, once. */
+.profile__bar {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: bar-rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+@keyframes bar-rise {
+  from {
+    transform: scaleY(0.15);
+  }
+}
+
+/* ------------------------------------------------------------- milestones */
+
+.milestones {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  background: var(--bg);
+}
+.milestones__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+  flex-wrap: wrap;
+}
+.milestones__head h2 {
+  font-size: 16px;
+}
+.milestones__head span {
+  font-size: 12px;
+  color: var(--faint);
+}
+.milestones__streak {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.milestones__streak strong {
+  font-family: var(--display);
+  font-stretch: 112%;
+  font-weight: 800;
+  font-size: 44px;
+  line-height: 1;
+  color: var(--accent-text);
+}
+.milestones__streak span {
+  display: grid;
+  font-weight: 600;
+  color: var(--ink);
+}
+.milestones__streak small {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--dim);
+}
+.milestones__marks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+/* A mark passed is gold; one still ahead keeps its shape and waits. */
+.badge-hex {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+  font-size: 11.5px;
+  line-height: 1.25;
+  color: var(--dim);
+}
+.badge-hex b {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 60px;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: var(--bg-lift);
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 15px;
+  color: var(--faint);
+}
+.badge-hex--on {
+  color: var(--text);
+}
+.badge-hex--on b {
+  background: var(--gold);
+  color: var(--on-gold);
+}
+.milestones__next {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--r-m);
+  background: var(--bg-sink);
+  font-size: 13px;
+}
+.milestones__next p {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.milestones__next span {
+  color: var(--dim);
+}
+.milestones__next progress {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--rule);
+}
+.milestones__next progress::-webkit-progress-bar {
+  background: var(--rule);
+}
+.milestones__next progress::-webkit-progress-value {
+  border-radius: 3px;
+  background: var(--gold);
+}
+.milestones__next progress::-moz-progress-bar {
+  border-radius: 3px;
+  background: var(--gold);
+}
+
+/* The week as a picture: one quiet button under the strip it is drawn from. */
+.week-share {
+  padding: 4px 14px 14px;
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+/* The route of a session: a shape on the sheet, no map under it. */
+.route {
+  margin: 14px 0 0;
+  padding: 12px;
+  border-radius: var(--r-m);
+  background: var(--sunk);
+}
+.route svg {
+  display: block;
+  width: 100%;
+  max-height: 260px;
+}
+.route__line {
+  fill: none;
+  stroke: var(--rule-loud);
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.route__line--hard {
+  stroke: var(--accent);
+}
+.route__start {
+  fill: var(--good);
+  stroke: var(--sunk);
+  stroke-width: 6;
+}
+.route__end {
+  fill: var(--sunk);
+  stroke: var(--text);
+  stroke-width: 6;
+}
+.route__here {
+  fill: var(--text);
+  stroke: var(--sunk);
+  stroke-width: 8;
+}
+.route__key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--dim);
+}
+.route__swatch {
+  width: 14px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--rule-loud);
+}
+.route__swatch:not(:first-child) {
+  margin-left: 8px;
+}
+.route__swatch--hard {
+  background: var(--accent);
+}
+.route__note {
+  margin-left: auto;
+}

@@ -812,6 +812,18 @@ export type ExecutionTrace = {
   readonly points: readonly TracePoint[]
 }
 
+/**
+ * Where the session went, as a shape only: projected on the server into a box of its
+ * own, so no coordinate leaves it and the drawing says nothing about where it lies.
+ */
+export type ExecutionRoute = {
+  /** The box the points lie in; the longer side is 1000. */
+  readonly width: number
+  readonly height: number
+  /** One per point of the trace, so a moment on the curve is a place on the route; null without a position then. */
+  readonly points: readonly (readonly [number, number] | null)[]
+}
+
 /** A planned step as drawn in the execution strip. */
 export type ExecutionSegment = Omit<ProfileSegment, 'target'> & {
   readonly state: 'rest' | 'on' | 'off' | 'missing'
@@ -841,6 +853,8 @@ export type Execution = {
   readonly feedback?: readonly string[]
   /** Null without a usable stream: pool swims, or a ride without a meter. */
   readonly trace: ExecutionTrace | null
+  /** Absent or null without GPS, on the trainer, or where the route was not asked for. */
+  readonly route?: ExecutionRoute | null
   /** "Garmin <device>" when the session was recorded on a Garmin; the card and the picture name it. */
   readonly garmin?: string | null
   /** Set when the heart rate recording failed somewhere; the card names it under the session. */

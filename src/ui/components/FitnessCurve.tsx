@@ -123,7 +123,7 @@ export const FitnessCurve = ({ points, ceiling = null }: Props) => {
           <polyline
             points={path((point) => point.ctl)}
             fill="none"
-            stroke="var(--data)"
+            stroke="var(--accent)"
             strokeWidth="2"
             strokeLinejoin="round"
             vectorEffect="non-scaling-stroke"

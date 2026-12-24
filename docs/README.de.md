@@ -348,10 +348,10 @@ Athletenprofil lehnt intervals.icu mit 403 ab.
 
 ## Darstellung
 
-Hell, dunkel oder nach Systemeinstellung, umschaltbar in der Kopfzeile jeder Ansicht. Die
+Dunkel (Standard), hell oder nach Systemeinstellung, umschaltbar am Fuß jeder Ansicht. Die
 Wahl liegt im `localStorage` und wird vor dem ersten Rendern angewendet, damit die Seite
-nie kurz im falschen Modus aufblitzt. Die Schrift (Overpass)
-ist mit ausgeliefert und wird nicht von Google geladen — bei Gesundheitsdaten auf der
+nie kurz im falschen Modus aufblitzt. Die Schriften (Archivo und Instrument Sans)
+sind mit ausgeliefert und werden nicht von Google geladen — bei Gesundheitsdaten auf der
 Seite wäre die Übertragung der Besucher-IP an Dritte nicht vertretbar.
 
 ## Ganze Woche
@@ -649,7 +649,7 @@ worker/        Cloudflare-Worker-Entry
   strava*.ts   Strava: OAuth und API, Speicher, Abgleich, Routen, Cron
   demo.ts      Demo-Betrieb: eigener Login, Sandbox je Besucher, keine echten Zugänge
 src/ui/        React-Oberfläche
-  styles/      Designrichtung „Messgerät“, Tokens für hell und dunkel
+  styles/      Designrichtung „Nachtfahrt“, Tokens für dunkel (Standard) und hell
   theme.ts     Moduswahl, gespeichert je Browser
   dashboard/   Cockpit für breite Bildschirme, einfache Ansicht fürs Handy
   language.ts  Sprache des Browsers, vor dem ersten Rendern gesetzt

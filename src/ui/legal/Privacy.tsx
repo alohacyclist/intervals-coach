@@ -39,7 +39,10 @@ export const Privacy = () => (
         Zeit in den Trainingszonen) und Erholungswerte der letzten 60 Tage
         (Herzratenvariabilität, Ruhepuls, Schlafdauer, subjektives Befinden), für eine absolvierte
         Einheit zusätzlich ihr Verlauf von Leistung, Tempo und Herzfrequenz, bei einem Lauf auch
-        von Höhe und zurückgelegter Strecke (ohne Standort). Für das Dashboard liest die App
+        von Höhe und zurückgelegter Strecke. Für eine im Freien aufgezeichnete Einheit liest die App
+        außerdem ihren Standortverlauf, um die Form der Strecke zu zeichnen: Der Server rechnet ihn
+        dafür in eine Zeichnung ohne Koordinaten um, nur diese erreicht deinen Browser. Kartenmaterial
+        wird nicht geladen, kein Dritter erfährt, wo du trainierst. Für das Dashboard liest die App
         Radfahrten von bis zu 26 Wochen plus 42 Tagen davor und für Fahrten ab 40 Minuten den
         Verlauf von Leistung und Herzfrequenz, um Puls-Drift und erhöhten Puls zu erkennen. Diese Daten werden von
         intervals.icu abgerufen, im Arbeitsspeicher ausgewertet und{' '}

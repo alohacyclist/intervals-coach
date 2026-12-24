@@ -26,10 +26,8 @@
 .settings__head h2,
 .goals h2,
 .history__head h2 {
-  font-family: var(--mono);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--dim);
+  font-size: 16px;
+  color: var(--ink);
 }
 .settings__actions {
   display: flex;
@@ -135,18 +133,38 @@
   border-color: var(--good);
   color: var(--good);
 }
-/* A warning keeps the amber edge; the panel itself stays on the page ground. */
+/* Something to look at: the heading carries the signal, the sheet stays a sheet. */
 .issue {
-  border-color: var(--warn);
-  border-left-width: 3px;
-  padding: 14px;
+  padding: 16px;
   gap: 10px;
 }
 .issue h2 {
-  font-family: var(--mono);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 16px;
   color: var(--warn);
+}
+/* A proven gain is good news, and is dressed as one. */
+.issue--gain h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+}
+.issue--gain h2::before {
+  content: '\2197';
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--gold);
+  color: var(--on-gold);
+  font-family: var(--sans);
+  font-size: 18px;
+}
+.issue--gain .threshold button:last-child {
+  border-color: var(--gold-text);
+  color: var(--gold-text);
 }
 .issue p {
   font-size: 13.5px;

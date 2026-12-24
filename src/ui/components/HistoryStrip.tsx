@@ -1,6 +1,7 @@
 import type { AdherenceDay, AdherenceStatus } from '../../coach/types.ts'
 import { SPORT_LABELS } from '../../coach/types.ts'
 import { ExecutionCard, comparable } from './ExecutionCard.tsx'
+import { WeekShare } from './WeekShare.tsx'
 import { t } from '../../coach/lang.ts'
 
 const STATUS_LABEL: Readonly<Record<AdherenceStatus, string>> = {
@@ -108,6 +109,8 @@ export const HistoryStrip = ({ history }: { readonly history: readonly Adherence
           )}
         </p>
       )}
+
+      <WeekShare history={history} />
 
       {compare && (
         <ExecutionCard activityId={compare.activityId} templateId={compare.templateId} date={compare.date} />

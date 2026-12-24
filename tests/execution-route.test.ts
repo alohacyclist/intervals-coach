@@ -77,6 +77,47 @@ describe('the planned-against-done endpoint', () => {
     expect(body.trace?.points[100]?.percent).toBe(100)
   })
 
+  it('asks for the position and answers with a shape, never with a coordinate', async () => {
+    const calls = intervalsIcu({
+      '/activity/i8/intervals': { icu_intervals: [] },
+      '/activity/i8/streams.json': [
+        { type: 'time', data: Array.from({ length: 3600 }, (_, second) => second) },
+        { type: 'watts', data: Array(3600).fill(watts(70)) },
+        {
+          type: 'latlng',
+          data: Array.from({ length: 3600 }, (_, second) => 50 + second * 0.00002),
+          data2: Array.from({ length: 3600 }, (_, second) => 8 + second * 0.00001),
+        },
+      ],
+      '/activity/i8': { id: 'i8', type: 'Ride', icu_training_load: 40 },
+      '/athlete/i0/events': [],
+    })
+
+    const response = await app.request('/api/execution/i8?template=bike-thr-3x12')
+    const text = await response.text()
+    const body = JSON.parse(text) as Execution
+
+    expect(calls.some((call) => call.includes('streams.json') && call.includes('latlng'))).toBe(true)
+    expect(body.route?.points).toHaveLength(body.trace!.points.length)
+    expect(Math.max(body.route!.width, body.route!.height)).toBe(1000)
+    expect(text).not.toMatch(/50\.0|8\.0\d/)
+  })
+
+  it('has no route for a session without GPS', async () => {
+    intervalsIcu({
+      '/activity/i9/intervals': { icu_intervals: [] },
+      '/activity/i9/streams.json': [
+        { type: 'time', data: Array.from({ length: 600 }, (_, second) => second) },
+        { type: 'watts', data: Array(600).fill(watts(70)) },
+      ],
+      '/activity/i9': { id: 'i9', type: 'Ride', icu_training_load: 10 },
+      '/athlete/i0/events': [],
+    })
+    const body = (await (await app.request('/api/execution/i9?template=bike-thr-3x12')).json()) as Execution
+    expect(body.trace).not.toBeNull()
+    expect(body.route).toBeNull()
+  })
+
   it('still compares when the streams cannot be read', async () => {
     intervalsIcu({
       '/activity/i6/intervals': { icu_intervals: [{ type: 'WORK', moving_time: 720, average_watts: watts(100) }] },
