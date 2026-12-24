@@ -57,7 +57,7 @@ export const HistoryStrip = ({ history }: { readonly history: readonly Adherence
     <section className="history">
       <div className="history__head">
         <h2>{t('Letzte 7 Tage')}</h2>
-        <span className="history__summary">{trained}{t(' Tage trainiert')}</span>
+        <span className="history__summary">{trained === 1 ? t('1 Tag trainiert') : t`${trained} Tage trainiert`}</span>
       </div>
 
       <ol className="history__strip">

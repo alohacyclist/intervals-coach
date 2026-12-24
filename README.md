@@ -13,7 +13,7 @@ Worker are still called `intervals-coach`.
 
 | Plan | Progress | Settings |
 |---|---|---|
-| ![The week as a line of days: today with one session per sport, the days ahead as an outlook](docs/screenshots/plan.png) | ![Fitness and fatigue, the season's phases, weekly load and progression levels](docs/screenshots/progress.png) | ![Sports with thresholds, time budgets and goals, in dark mode](docs/screenshots/settings-dark.png) |
+| ![The week as a line of days: today with one session per sport, the days ahead as an outlook](docs/screenshots/plan.png) | ![Fitness and fatigue, the season's phases, weekly load and progression levels](docs/screenshots/progress.png) | ![Sports with thresholds, time budgets and goals](docs/screenshots/settings-dark.png) |
 
 Taken from the demo, which runs on synthetic data for a fictional athlete.
 

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { formNote, signed, todaySummary } from '../src/coach/wording.ts'
+import { formNote, signed, todaySummary, variantFor, WORDING_KINDS, wordingsOf } from '../src/coach/wording.ts'
+import { addDays } from '../src/coach/dates.ts'
+import { inLang } from '../src/coach/lang.ts'
 import { planDays } from '../src/coach/engine.ts'
 import { buildState } from '../src/coach/state.ts'
 import { activity, baselineWellness, config, TODAY, wellness } from './fixtures.ts'
@@ -78,6 +80,46 @@ describe('todaySummary', () => {
           expect(sentence.split('. ')).toHaveLength(1)
         }
       }
+    }
+  })
+})
+
+describe('the wording of the day', () => {
+  const base = { readiness: 'green', tsb: 8, dayType: 'KEY', trained: false } as const
+
+  it('stays the same all day and changes with the next', () => {
+    const today = todaySummary({ ...base, date: '2026-12-02' })
+    expect(todaySummary({ ...base, date: '2026-12-02' })).toBe(today)
+    expect(todaySummary({ ...base, date: '2026-12-03' })).not.toBe(today)
+  })
+
+  it('goes through every wording before one comes round again', () => {
+    const options = wordingsOf('keyFresh')
+    const seen = options.map((_, offset) => todaySummary({ ...base, date: addDays('2026-12-02', offset) }))
+    expect(new Set(seen).size).toBe(options.length)
+  })
+
+  it('is the plain first wording without a date', () => {
+    expect(variantFor(['a', 'b', 'c'], undefined)).toBe('a')
+  })
+
+  it('keeps every wording to one sentence, in both languages', () => {
+    for (const language of ['de', 'en'] as const) {
+      for (const kind of WORDING_KINDS) {
+        for (const sentence of inLang(language, () => wordingsOf(kind))) {
+          expect(sentence.endsWith('.')).toBe(true)
+          expect(sentence.split('. ')).toHaveLength(1)
+        }
+      }
+    }
+  })
+
+  it('does not joke where the body says stop', () => {
+    for (const offset of [0, 1, 2, 3, 4, 5, 6, 7]) {
+      const date = addDays('2026-12-02', offset)
+      expect(todaySummary({ ...base, readiness: 'red', date })).toContain('schwach')
+      expect(todaySummary({ ...base, readiness: 'amber', date })).toContain('Warnsignale')
+      expect(todaySummary({ ...base, dayType: 'RECOVERY', readiness: 'red', date })).toContain('schwach')
     }
   })
 })

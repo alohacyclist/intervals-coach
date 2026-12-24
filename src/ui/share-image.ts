@@ -21,23 +21,24 @@ import { t } from '../coach/lang.ts'
 /**
  * The session as a square picture for the phone's share sheet: Strava takes no
  * images from outside apps, so the athlete adds it there — or to a story — with
- * one tap. Always the dark instrument look: a shared image has no theme to follow.
+ * one tap. Always the dark look of the app: a shared image has no theme to follow.
  */
 
 const SIZE = 1080
 const MARGIN = 60
-const INK = '#eef2f2'
-const DIM = '#8a9594'
-const FAINT = '#6b7676'
-const DATA = '#ffa62b'
-const BAND = 'rgba(125, 136, 135, 0.26)'
-const HIT = 'rgba(255, 166, 43, 0.45)'
-const RULE = '#1e2526'
-const RULE_LOUD = '#2f3839'
-const SHADE = '#141a1b'
+const INK = '#f2f4fa'
+const DIM = '#a9b3cf'
+const FAINT = '#7f8bb0'
+const DATA = '#ff7a59'
+const BAND = 'rgba(169, 179, 207, 0.2)'
+const HIT = 'rgba(255, 122, 89, 0.42)'
+const RULE = '#1c2748'
+const RULE_LOUD = '#2f3d6b'
+const SHADE = '#121b38'
 const FOOTER = t('Geplant und ausgewertet mit Etmal · etmal.coach')
 const MONO = "'Instrument Sans Variable', system-ui, sans-serif"
 const SANS = "'Instrument Sans Variable', system-ui, sans-serif"
+const DISPLAY = "'Archivo Variable', system-ui, sans-serif"
 
 const PLOT = { x: MARGIN, y: 450, width: SIZE - 2 * MARGIN, height: 310 }
 const HEART = { x: MARGIN, y: 790, width: SIZE - 2 * MARGIN, height: 100 }
@@ -71,7 +72,7 @@ const fittedTitle = (context: CanvasRenderingContext2D, title: string, start: nu
   const sizes = Array.from({ length: start - 39 }, (_, index) => start - index)
   return (
     sizes.find((size) => {
-      context.font = `600 ${size}px ${SANS}`
+      context.font = `800 ${size}px ${DISPLAY}`
       return context.measureText(title).width <= SIZE - 2 * MARGIN
     }) ?? 40
   )
@@ -98,7 +99,7 @@ const drawHeader = (context: CanvasRenderingContext2D, execution: Execution, met
   // Garmin's terms: the device stays named in every picture made from its data.
   if (execution.garmin) text(context, execution.garmin, SIZE - MARGIN, 96, `500 24px ${MONO}`, FAINT, 'right')
   const size = fittedTitle(context, execution.templateName, 66)
-  text(context, execution.templateName, MARGIN, 172, `600 ${size}px ${SANS}`, INK)
+  text(context, execution.templateName, MARGIN, 172, `800 ${size}px ${DISPLAY}`, INK)
 
   figuresOf(execution).forEach(([label, value, unit], index) => {
     const x = MARGIN + index * 330
@@ -136,7 +137,7 @@ const drawTrace = (context: CanvasRenderingContext2D, execution: Execution, trac
   const intensity = intensityLine(trace, ceiling)
   context.save()
   context.translate(PLOT.x, PLOT.y)
-  context.fillStyle = 'rgba(255, 166, 43, 0.13)'
+  context.fillStyle = 'rgba(255, 122, 89, 0.13)'
   context.fill(new Path2D(areaPath(intensity, PLOT.width, PLOT.height)))
   context.restore()
 
@@ -198,12 +199,14 @@ const drawFooter = (context: CanvasRenderingContext2D) => {
 export const renderShareImage = async (execution: Execution, trace: ExecutionTrace, meta: ShareMeta): Promise<Blob> => {
   // The card's fonts, not the fallback: the canvas only draws faces already loaded.
   await document.fonts.ready
+  // A face no element on the page uses yet is not loaded by `ready`; asked for by name, it is.
+  await Promise.all([document.fonts.load(`800 72px ${DISPLAY}`), document.fonts.load(`600 28px ${SANS}`)])
   const canvas = document.createElement('canvas')
   canvas.width = SIZE
   canvas.height = SIZE
   const context = canvas.getContext('2d')
   if (!context) throw new Error(t('Dieser Browser kann kein Bild zeichnen'))
-  context.fillStyle = '#0a0d0e'
+  context.fillStyle = '#0a1128'
   context.fillRect(0, 0, SIZE, SIZE)
   drawHeader(context, execution, meta)
   drawTrace(context, execution, trace)
