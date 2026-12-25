@@ -1585,4 +1585,9 @@ export const EN: Readonly<Record<string, string>> = {
   "eine Woche ohne Training": "one week without training",
   "{0} Wochen ohne Training": "{0} weeks without training",
   "Seitdem: {0}.": "Since then: {0}.",
+  "Nach deinem Training in Reichweite: ein Test zeigt, ob das Ziel schon steht":
+    "Within reach after your training: a test shows whether the goal already stands",
+  "erwartet {0}": "expected {0}",
+  "gezeigt (eFTP)": "shown (eFTP)",
+  "erwartet, daran hängt der Trend": "expected, what the trend follows",
 }

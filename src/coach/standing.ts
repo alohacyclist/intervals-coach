@@ -11,7 +11,7 @@ import type {
 import type { Completion } from './progression.ts'
 import type { RaceResult } from './race-result.ts'
 import { addDays, diffDays } from './dates.ts'
-import { expectedFtp } from './expected-ftp.ts'
+import { EXPECTED_LOOKBACK_DAYS, expectedFtp } from './expected-ftp.ts'
 import { typicalGainPerWeek } from './feasibility.ts'
 import { goalForSport } from './phase.ts'
 import { ftpOf, thresholdFor } from './thresholds.ts'
@@ -27,6 +27,8 @@ import { ftpOf, thresholdFor } from './thresholds.ts'
 const STEP_DAYS = 7
 /** How far back the trend towards the goal is read: long enough to see through a bad week. */
 const TREND_DAYS = 56
+/** Wellness the trend of the expected FTP needs: its oldest reading looks back as far as today's does. */
+export const EXPECTED_TREND_DAYS = TREND_DAYS + EXPECTED_LOOKBACK_DAYS
 /** What "in the last four weeks" means for the change shown under the number. */
 const CHANGE_DAYS = 28
 /** Runs that speak for today's running: six weeks, as a block of training. */
@@ -205,17 +207,22 @@ const changeOver = (points: readonly StandingPoint[], today: string, current: nu
  * brings stands in, and the card says so.
  */
 const forecast = (
+  /** What was shown: only this reaches a goal. */
   current: number,
+  /** Where the line starts: what the training suggests, where that is known, otherwise what was shown. */
+  from: number,
   slope: number | null,
   goal: Goal | null,
   today: string,
   better: 1 | -1,
 ): Pick<SportStanding, 'reachBy' | 'verdict' | 'basis'> => {
   if (goal === null) return { reachBy: null, verdict: null, basis: null }
-  const missing = better * (goal.targetValue - current)
-  if (missing <= 0) return { reachBy: null, verdict: 'reached', basis: null }
+  if (better * (goal.targetValue - current) <= 0) return { reachBy: null, verdict: 'reached', basis: null }
+  const missing = better * (goal.targetValue - from)
+  // Expected is not shown: the goal stands once a test says so.
+  if (missing <= 0) return { reachBy: null, verdict: 'in-reach', basis: null }
   const basis = slope === null ? 'typical' : 'trend'
-  const gaining = slope === null ? typicalGainPerWeek(goal, current) / 7 : better * slope
+  const gaining = slope === null ? typicalGainPerWeek(goal, from) / 7 : better * slope
   if (gaining <= 0) return { reachBy: null, verdict: 'stalled', basis }
   const days = Math.ceil(missing / gaining)
   if (days > LONGEST_FORECAST_DAYS) return { reachBy: null, verdict: 'stalled', basis }
@@ -229,13 +236,24 @@ const goalOf = (goal: Goal | null): SportStanding['goal'] =>
 
 // -------------------------------------------------------------------- sports
 
+/** What a test would likely have shown on each reading day, from what was known on that day. */
+const expectedReadings = (
+  expectedOn: (date: string) => ExpectedFtp | null,
+  today: string,
+  span: number,
+): readonly StandingPoint[] =>
+  readingDays(today, span).flatMap((date) => {
+    const expected = expectedOn(date)
+    return expected === null ? [] : [{ date, value: expected.value }]
+  })
+
 const rideStanding = (
   wellness: readonly Wellness[],
   profile: AthleteProfile,
   goals: readonly Goal[],
   today: string,
   span: number,
-  expected: ExpectedFtp | null,
+  expectedOn: (date: string) => ExpectedFtp | null,
 ): SportStanding | null => {
   const estimates = wellness
     .filter((entry) => entry.eftpBySport.Ride !== undefined && entry.date <= today)
@@ -250,7 +268,12 @@ const rideStanding = (
   const current = series.at(-1)?.value ?? setting
   if (current === null) return null
   const goal = goalForSport(goals.filter((entry) => entry.kind === 'ftp'), 'Ride', today) ?? null
-  const slope = slopePerDay(series, today)
+  const expected = expectedOn(today)
+  // The estimate only moves with an effort that proves more: its line would call weeks of
+  // training no progress. Where the training can be read, the trend follows what it suggests.
+  const expectedSeries = expected === null ? [] : expectedReadings(expectedOn, today, span)
+  const slope = slopePerDay(expected === null ? series : expectedSeries, today)
+  const trendFrom = expected?.value ?? current
   return {
     sport: 'Ride',
     measure: 'ftp',
@@ -261,9 +284,11 @@ const rideStanding = (
     goal: goalOf(goal),
     source: series.length > 0 ? 'eftp' : 'setting',
     race: null,
+    expectedSeries,
+    trendFrom,
     trendPerWeek: slope === null ? null : slope * 7,
     expected,
-    ...forecast(current, slope, goal, today, 1),
+    ...forecast(current, trendFrom, slope, goal, today, 1),
   }
 }
 
@@ -328,10 +353,12 @@ const runStanding = (
     goal: goalOf(goal),
     source: fromRace ? 'race' : series.length > 0 ? 'runs' : 'setting',
     race: fromRace ? raced.race : null,
+    expectedSeries: [],
+    trendFrom: current,
     trendPerWeek: slope === null ? null : slope * 7,
     // The runs are read by pace and heart rate, so easy training already shows in the number itself.
     expected: null,
-    ...forecast(current, slope, goal, today, -1),
+    ...forecast(current, current, slope, goal, today, -1),
   }
 }
 
@@ -356,7 +383,7 @@ export const buildStanding = (
           goals,
           today,
           span,
-          expectedFtp(activities, wellness, completions, ftpOf(profile), today),
+          (date) => expectedFtp(activities, wellness, completions, ftpOf(profile), date),
         )
       : null,
     sports.includes('Run') ? runStanding(activities, wellness, profile, goals, today, span, races) : null,

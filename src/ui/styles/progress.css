@@ -242,6 +242,27 @@
   background: var(--bg);
   border: 2px solid var(--accent);
 }
+/* Which line is which, once there are two. */
+.standing__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 2px 0 0;
+  padding: 0 14px;
+  font-size: 11px;
+  color: var(--faint);
+}
+.standing__key {
+  display: inline-block;
+  width: 16px;
+  margin-right: 4px;
+  border-top: 2px solid var(--accent);
+  vertical-align: middle;
+}
+.standing__key--expected {
+  border-top-style: dashed;
+  opacity: 0.7;
+}
 .standing__expected {
   margin: 6px 14px 0;
   padding: 6px 0 6px 10px;
@@ -294,6 +315,7 @@
   font-weight: 700;
 }
 .standing__verdict--reached span,
+.standing__verdict--in-reach span,
 .standing__verdict--on-track span {
   color: var(--good);
 }

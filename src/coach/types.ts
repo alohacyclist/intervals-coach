@@ -896,8 +896,11 @@ export type StandingPoint = {
   readonly value: number
 }
 
-/** Where the line through the last weeks puts the goal. */
-export type StandingVerdict = 'reached' | 'on-track' | 'late' | 'stalled'
+/**
+ * Where the line through the last weeks puts the goal. in-reach: what the
+ * training suggests is already there, and only a test can show it.
+ */
+export type StandingVerdict = 'reached' | 'in-reach' | 'on-track' | 'late' | 'stalled'
 
 /**
  * What the athlete could do today if it counted, estimated from training: FTP on
@@ -915,6 +918,14 @@ export type SportStanding = {
   /** Weekly, oldest first, the last one today. Empty where only the setting is known. */
   readonly series: readonly StandingPoint[]
   readonly goal: { readonly id: string; readonly value: number; readonly date: string | null } | null
+  /**
+   * For `ftp`: what a test would likely have shown, week by week like `series`. The
+   * trend runs through these where there are any: the estimate stands still while
+   * the athlete trains, and would call that no progress. Empty otherwise.
+   */
+  readonly expectedSeries: readonly StandingPoint[]
+  /** Where the forecast starts: the expected FTP where there is one, otherwise `current`. */
+  readonly trendFrom: number
   /** The line through the last eight weeks, per week in the measure's unit; null with too few readings. */
   readonly trendPerWeek: number | null
   /** When the trend of the last eight weeks reaches the goal — or, without one, typical progress. */

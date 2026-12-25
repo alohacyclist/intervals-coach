@@ -298,6 +298,13 @@ geschätzt aus dem Training, und als Schätzung gekennzeichnet:
   eine Woche nach dem Zieldatum gilt als rechtzeitig: genauer als die wöchentlichen Punkte
   ist die Prognose nicht. Zu wenige Punkte für eine Gerade sind kein Trend, auch kein flacher:
   dann rechnet die Karte mit typischem Fortschritt und sagt das so („Noch kein Trend messbar").
+  Auf dem Rad läuft die Gerade durch die erwartete FTP, Woche für Woche so gerechnet, wie sie
+  an dem Tag gestanden hätte, und beginnt bei der erwarteten FTP von heute: die eFTP allein
+  nennt Wochen sauberen Trainings Stillstand. Die Auswege für ein Ziel, das so nicht klappt,
+  starten vom selben Wert. Im Diagramm steht die erwartete FTP gestrichelt über der eFTP.
+  „Ziel erreicht" heißt es erst, wenn der Wert gezeigt ist; liegt nur die Erwartung am Ziel,
+  steht dort „in Reichweite: ein Test zeigt, ob das Ziel schon steht". Ohne Erwartung (keine
+  eFTP und kein Test) bleibt es bei der Geraden durch die eFTP.
 
 Ziele, die der Leistungsstand schon zeigt, stehen darunter nicht ein zweites Mal.
 

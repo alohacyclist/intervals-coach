@@ -36,8 +36,8 @@ import {
 import { isRacePlan } from '../src/coach/race-pace.ts'
 import type { IntervalVerdict } from '../src/coach/progression.ts'
 import { executionSuggestions, readHeld } from './work-readings.ts'
-import { buildStanding } from '../src/coach/standing.ts'
-import { EXPECTED_LOOKBACK_DAYS, expectedFtp } from '../src/coach/expected-ftp.ts'
+import { buildStanding, EXPECTED_TREND_DAYS } from '../src/coach/standing.ts'
+import { expectedFtp } from '../src/coach/expected-ftp.ts'
 import { goalOptions, relabel } from '../src/coach/goal-options.ts'
 import {
   buildProgress,
@@ -176,9 +176,9 @@ const buildProgressView = async (deps: RouteDeps, span: ProgressSpan): Promise<P
     deps.source.events(addDays(today, -PROGRESSION_DAYS), today),
     // The estimated FTP over the span, and resting heart rate for reading the runs. Optional:
     // without it the standing falls back to the athlete's own values rather than taking the page down.
-    // Never less than the expected FTP looks back, so that number does not change with the span shown.
+    // Never less than the trend of the expected FTP looks back, so neither changes with the span shown.
     deps.source
-      .wellness(addDays(today, -Math.max(span + STANDING_WARMUP_DAYS, EXPECTED_LOOKBACK_DAYS)), today)
+      .wellness(addDays(today, -Math.max(span + STANDING_WARMUP_DAYS, EXPECTED_TREND_DAYS)), today)
       .catch(() => []),
     deps.source.sportSettings().catch(() => null),
   ])

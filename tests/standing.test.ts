@@ -108,6 +108,52 @@ describe('standing on the bike', () => {
   })
 })
 
+describe('trend on the bike', () => {
+  /** 255 W proven eight weeks ago, and the estimate a watt lower every fortnight since: 251 W today. */
+  const provenAndFading = (): readonly Wellness[] =>
+    Array.from({ length: 101 }, (_unused, index) =>
+      wellness(index, {
+        restingHr: 48,
+        eftpBySport: { Ride: index > 56 ? 250 : 255 - Math.floor((56 - index) / 14) },
+      }),
+    )
+  /** Two rides a week with twenty minutes at threshold, ever since the proof. */
+  const hardRides = (): readonly Activity[] =>
+    Array.from({ length: 8 }).flatMap((_unused, week) =>
+      [54 - week * 7, 51 - week * 7].map((daysAgo) =>
+        activity(daysAgo, 'Ride', { id: `hard-${daysAgo}`, load: 80, zoneSeconds: { Z2: 2400, Z4: 1200 } }),
+      ),
+    )
+  const rideOf = (goals: readonly Goal[]) =>
+    standingOf(hardRides(), provenAndFading(), goals).find((entry) => entry.sport === 'Ride')
+
+  it('follows what the training suggests where the estimate stands still', () => {
+    const ride = rideOf([ftpGoal(275, '2026-11-01')])
+    // The estimate alone has lost four watts in eight weeks, and would call that stalled.
+    expect(ride).toMatchObject({ current: 251, trendFrom: 267, verdict: 'on-track', basis: 'trend' })
+    expect(ride?.trendPerWeek).toBeGreaterThan(1)
+    expect(ride?.expectedSeries.at(-1)).toEqual({ date: TODAY, value: 267 })
+    expect(ride!.reachBy! > TODAY && ride!.reachBy! <= '2026-11-01').toBe(true)
+  })
+
+  it('does not call a goal reached that only the training suggests', () => {
+    expect(rideOf([ftpGoal(265)])).toMatchObject({ current: 251, verdict: 'in-reach', reachBy: null })
+  })
+
+  it('calls a goal reached once it was shown', () => {
+    expect(rideOf([ftpGoal(250)])).toMatchObject({ verdict: 'reached' })
+  })
+
+  it('keeps the trend of the estimate where nothing else is known', () => {
+    // No power set, so no test and nothing to add training to: the readings are all there is.
+    const runner: AthleteProfile = { ...profile, sports: profile.sports.filter((setting) => setting.sport === 'Run') }
+    const ride = buildStanding([], [], runner, [], ['Ride', 'Run'], TODAY, 84).find((entry) => entry.sport === 'Ride')
+    expect(ride).toBeUndefined()
+    const [fallback] = standingOf([], rested())
+    expect(fallback).toMatchObject({ expectedSeries: [], trendFrom: 280, trendPerWeek: null })
+  })
+})
+
 describe('standing on foot', () => {
   it('reads the 10 km a runner could do from pace and heart rate', () => {
     const run = standingOf(runsEveryOtherDay(12), rested()).find((entry) => entry.sport === 'Run')

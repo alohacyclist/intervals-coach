@@ -38,6 +38,8 @@ const standingFor = (goal: Goal, overrides: Partial<SportStanding> = {}): SportS
   change: null,
   series: [],
   goal: { id: goal.id, value: goal.targetValue, date: goal.targetDate ?? null },
+  expectedSeries: [],
+  trendFrom: overrides.current ?? goal.currentValue,
   trendPerWeek: null,
   reachBy: null,
   verdict: 'late',
@@ -58,6 +60,18 @@ describe('ways out for a goal that will not happen as set', () => {
     expect(option?.value).toEqual({ targetValue: 270, label: 'FTP 270 W' })
     // 40 W at 1.2 W a week: 34 weeks.
     expect(option?.date).toEqual({ targetDate: addDays(TODAY, 34 * 7) })
+  })
+
+  it('starts where the forecast above it starts: from what the training suggests', () => {
+    const goal = ftpGoal()
+    // 260 W shown, 268 W expected: ten weeks at 1.2 W from there are 280 W.
+    const [option] = goalOptions([goal], [standingFor(goal, { trendPerWeek: 1.2, trendFrom: 268 })], [], TODAY)
+    expect(option).toMatchObject({ current: 268, value: { targetValue: 280 } })
+  })
+
+  it('offers no way out for a goal the training already puts within reach', () => {
+    const goal = ftpGoal()
+    expect(goalOptions([goal], [standingFor(goal, { verdict: 'in-reach', trendFrom: 302 })], [], TODAY)).toEqual([])
   })
 
   it('leans on no more than twice the typical gain', () => {

@@ -37,6 +37,7 @@ const changeText = (standing: SportStanding): string | null => {
 
 const VERDICT_MARK: Readonly<Record<StandingVerdict, string>> = {
   reached: '✓',
+  'in-reach': '↑',
   'on-track': '↗',
   late: '!',
   stalled: '→',
@@ -60,6 +61,7 @@ const typicalText = (standing: SportStanding): string | null => {
 
 const verdictText = (standing: SportStanding): string | null => {
   if (standing.verdict === 'reached') return t('Ziel erreicht')
+  if (standing.verdict === 'in-reach') return t('Nach deinem Training in Reichweite: ein Test zeigt, ob das Ziel schon steht')
   if (standing.basis === 'typical') return typicalText(standing)
   switch (standing.verdict) {
     case 'on-track':
@@ -123,7 +125,9 @@ type Point = { readonly date: string; readonly value: number }
 
 /**
  * The series, and the line on from today to where the trend meets the goal —
- * cut at half the span ahead, so the weeks behind keep most of the width.
+ * cut at half the span ahead, so the weeks behind keep most of the width. On
+ * the bike the trend follows what the training suggests, drawn dashed above
+ * what was shown, and the line ahead starts from there.
  */
 const Trend = ({ standing }: { readonly standing: SportStanding }) => {
   const [hover, setHover] = useState<Point | null>(null)
@@ -142,24 +146,28 @@ const Trend = ({ standing }: { readonly standing: SportStanding }) => {
   const end = addDays(today, ahead)
   const total = behind + ahead
 
+  // What a test would likely have shown, over the same weeks; a single point is no line.
+  const suggested = standing.expectedSeries.filter((point) => point.date >= first.date)
+  const expected = suggested.length >= 2 ? suggested : []
+  const from: Point = { date: today, value: standing.trendFrom }
+  // Only where it stands apart from what was shown: two dots on one spot say nothing.
+  const apart = expected.length > 0 && Math.abs(from.value - last.value) >= 1
+
   // The projection runs from today towards the goal, reaching it at `reachBy` — or cut where the chart ends.
   const projection: readonly Point[] =
     goal !== null && standing.reachBy !== null && ahead > 0
       ? [
-          last,
+          from,
           {
             date: end,
             value:
-              last.value +
-              (goal.value - last.value) * Math.min(1, ahead / Math.max(1, diffDays(today, standing.reachBy))),
+              from.value +
+              (goal.value - from.value) * Math.min(1, ahead / Math.max(1, diffDays(today, standing.reachBy))),
           },
         ]
       : []
 
-  const expected = expectedOf(standing)
-  const values = [...series, ...projection]
-    .map((point) => point.value)
-    .concat(goal ? [goal.value] : [], expected ? [expected.value] : [])
+  const values = [...series, ...expected, ...projection].map((point) => point.value).concat(goal ? [goal.value] : [])
   const low = Math.min(...values)
   const high = Math.max(...values)
   const pad = Math.max((high - low) * 0.12, standing.measure === 'ftp' ? 3 : 15)
@@ -172,6 +180,8 @@ const Trend = ({ standing }: { readonly standing: SportStanding }) => {
   }
   const xOf = (date: string) => Math.round((diffDays(first.date, date) / total) * 10000) / 10
   const line = (points: readonly Point[]) => points.map((point) => `${xOf(point.date)},${yOf(point.value)}`).join(' ')
+
+  const expectedAt = (date: string): number | undefined => expected.find((point) => point.date === date)?.value
 
   const pick = (fraction: number) => {
     const date = addDays(first.date, Math.round(fraction * total))
@@ -237,6 +247,18 @@ const Trend = ({ standing }: { readonly standing: SportStanding }) => {
               vectorEffect="non-scaling-stroke"
             />
           )}
+          {expected.length > 0 && (
+            <polyline
+              points={line(expected)}
+              fill="none"
+              stroke="var(--accent)"
+              strokeWidth="1.5"
+              strokeDasharray="5 4"
+              strokeLinejoin="round"
+              opacity="0.7"
+              vectorEffect="non-scaling-stroke"
+            />
+          )}
           <polyline
             points={line(series)}
             fill="none"
@@ -260,10 +282,10 @@ const Trend = ({ standing }: { readonly standing: SportStanding }) => {
         {/* Markers stay round however the plot is stretched, so they are HTML, not SVG. */}
         <i className="standing__dot" style={{ left: `${xOf(last.date) / 10}%`, top: `${yOf(last.value)}%` }} />
         {/* Above the line where the training suggests more than was shown: the gap a test would close. */}
-        {expected && (
+        {apart && (
           <i
             className="standing__dot standing__dot--expected"
-            style={{ left: `${xOf(last.date) / 10}%`, top: `${yOf(expected.value)}%` }}
+            style={{ left: `${xOf(from.date) / 10}%`, top: `${yOf(from.value)}%` }}
           />
         )}
         {hover && (
@@ -274,10 +296,15 @@ const Trend = ({ standing }: { readonly standing: SportStanding }) => {
             />
             <span
               className="standing__tip readout"
-              style={{ left: `${Math.min(80, Math.max(0, xOf(hover.date) / 10 - 10))}%` }}
+              style={{
+                left: `${Math.min(expectedAt(hover.date) === undefined ? 80 : 40, Math.max(0, xOf(hover.date) / 10 - 10))}%`,
+              }}
             >
               <span>{dayMonth(hover.date)}</span>
               <span>{valueText(standing, hover.value)}</span>
+              {expectedAt(hover.date) !== undefined && (
+                <span>{t`erwartet ${valueText(standing, expectedAt(hover.date)!)}`}</span>
+              )}
             </span>
           </>
         )}
@@ -287,6 +314,16 @@ const Trend = ({ standing }: { readonly standing: SportStanding }) => {
         <span>{t('heute')}</span>
         {ahead > 0 && <span>{dayMonth(end)}</span>}
       </div>
+      {expected.length > 0 && (
+        <p className="standing__legend readout">
+          <span>
+            <i className="standing__key" /> {t('gezeigt (eFTP)')}
+          </span>
+          <span>
+            <i className="standing__key standing__key--expected" /> {t('erwartet, daran hängt der Trend')}
+          </span>
+        </p>
+      )}
     </>
   )
 }

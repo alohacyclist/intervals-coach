@@ -60,7 +60,8 @@ const optionFor = (
 ): GoalOption | null => {
   if (!needsAnotherLook(goal, standing, feasibility)) return null
   const own = standing?.goal?.id === goal.id ? standing : undefined
-  const current = own?.current ?? feasibility?.currentValue ?? goal.currentValue
+  // From where the standing's own forecast starts, so the ways out and the verdict above them agree.
+  const current = own?.trendFrom ?? feasibility?.currentValue ?? goal.currentValue
   const better = betterOf(goal)
   const missing = better * (goal.targetValue - current)
   if (missing <= 0) return null
