@@ -237,6 +237,38 @@
   background: var(--bg);
   border: 2px solid var(--data);
 }
+/* Hollow: expected, not shown. */
+.standing__dot--expected {
+  background: var(--bg);
+  border: 2px solid var(--accent);
+}
+.standing__expected {
+  margin: 6px 14px 0;
+  padding: 6px 0 6px 10px;
+  border-left: 2px solid var(--accent);
+}
+.standing__expected-value {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--dim);
+}
+.standing__expected-value strong {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.standing__expected-band {
+  color: var(--faint);
+}
+.standing__expected-why {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--dim);
+}
 .standing__tip {
   display: flex;
   gap: 8px;

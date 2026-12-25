@@ -606,6 +606,8 @@ export type PlannedSession = {
   readonly race?: RaceDetails
   /** The plan of a race goal's race day, with what the threshold says about its target. */
   readonly racePlan?: RacePlanDetails
+  /** For the FTP test: the number to aim at, from the training since the last proof. */
+  readonly testTarget?: ExpectedFtp
 }
 
 export type RaceVerdict = 'ambitious' | 'fitting' | 'conservative'
@@ -931,6 +933,29 @@ export type SportStanding = {
    * race: a recent run race, measured; setting: the athlete's own value.
    */
   readonly source: 'eftp' | 'runs' | 'race' | 'setting'
+  /** For `ftp`: what a test would likely show, from the training since the last proof. Null where there is none to start from. */
+  readonly expected: ExpectedFtp | null
+}
+
+/**
+ * What an FTP test would likely show today: the best the athlete has proven
+ * lately, plus what the hard rides since usually bring. A number to aim at in the
+ * test, and never a measurement.
+ */
+export type ExpectedFtp = {
+  /** Watts. */
+  readonly value: number
+  /** The band a test can be expected to land in. */
+  readonly low: number
+  readonly high: number
+  /** Where it starts from: a test where one was ridden that day, otherwise the best effort intervals.icu read. */
+  readonly proof: { readonly value: number; readonly date: string; readonly kind: 'test' | 'effort' }
+  /** Hard rides since the proof, as far as they count: no more than two a week. */
+  readonly qualitySessions: number
+  /** Whole weeks since the proof without any training at all. */
+  readonly idleWeeks: number
+  /** The average over the twenty minutes of the test that gives `value`. */
+  readonly testWatts: number
 }
 
 /**

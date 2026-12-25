@@ -10,6 +10,8 @@ const FTP_PERCENT_PER_MONTH = 2.5
 const RACE_PERCENT_PER_MONTH = 0.8
 const MIN_RUN_SESSIONS_FOR_10K = 3
 const WEEKS_PER_MONTH = 4.345
+/** The same gain by the week, for whoever counts training in weeks. */
+export const FTP_PERCENT_PER_WEEK = FTP_PERCENT_PER_MONTH / WEEKS_PER_MONTH
 /**
  * How long each threshold is held all out. Run threshold pace is roughly the
  * hour; critical swim speed roughly thirty minutes, as the library says too.

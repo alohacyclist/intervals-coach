@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { PlannedSession, RaceDetails, SessionTier } from '../../coach/types.ts'
+import type { ExpectedFtp, PlannedSession, RaceDetails, SessionTier } from '../../coach/types.ts'
 import { TIER_LABELS } from '../../coach/types.ts'
 import { pushWorkout } from '../api.ts'
 import { WorkoutProfile } from './WorkoutProfile.tsx'
@@ -7,6 +7,7 @@ import { Term } from './Term.tsx'
 import { SportIcon } from './SportIcon.tsx'
 import { RaceTarget } from './RaceTarget.tsx'
 import { locale, t } from '../../coach/lang.ts'
+import { bandText, proofText, sinceText } from '../expected-ftp-text.ts'
 
 type Props = {
   readonly session: PlannedSession
@@ -36,6 +37,16 @@ type PushState = { readonly status: 'idle' | 'busy' | 'error'; readonly message?
 
 const decimal = (value: number): string =>
   value.toLocaleString(locale(), { maximumFractionDigits: 1 })
+
+/** A test ridden towards a number is paced; one ridden blind is burnt in the first five minutes. */
+const TestTarget = ({ target }: { readonly target: ExpectedFtp }) => (
+  <div className="session__target">
+    <p className="readout">
+      {t`Richtwert: rund ${target.testWatts} W über die 20 Minuten. Das ergäbe eine FTP von ≈ ${target.value} W (${bandText(target)}).`}
+    </p>
+    <p>{[proofText(target), sinceText(target)].filter(Boolean).join(' ')}</p>
+  </div>
+)
 
 /** A race has no push button: it happens on Zwift, not from the calendar. */
 const raceFacts = (race: RaceDetails): string =>
@@ -133,6 +144,7 @@ export const SessionCard = ({
       {/* The pick says why in one line; an alternative keeps it with the rest of the why. */}
       {recommended && <p className="session__reason">{session.reason}</p>}
       {session.race && <p className="session__race readout">{raceFacts(session.race)}</p>}
+      {session.testTarget && !done && <TestTarget target={session.testTarget} />}
       {session.racePlan && onPlanChanged && <RaceTarget details={session.racePlan} onChanged={onPlanChanged} />}
 
       {variants.length > 1 ? (

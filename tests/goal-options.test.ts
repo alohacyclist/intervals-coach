@@ -44,6 +44,7 @@ const standingFor = (goal: Goal, overrides: Partial<SportStanding> = {}): SportS
   basis: 'trend',
   race: null,
   source: 'eftp',
+  expected: null,
   ...overrides,
 })
 

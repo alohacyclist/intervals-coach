@@ -283,6 +283,16 @@ geschätzt aus dem Training, und als Schätzung gekennzeichnet:
   statt geschätzt und steht für heute, über eine andere Distanz umgerechnet (Daniels &
   Gilbert) — aber nur, wenn es schneller ist als die Schätzung: ein langsames Rennen ist der
   Tag, nicht die Form.
+- **Im Test zu erwarten (Rad):** die eFTP steigt nur mit einer Belastung, die mehr beweist,
+  und steht oder sinkt über Wochen sauber gefahrener Intervalle. Daneben steht deshalb, was
+  ein Test heute wohl zeigen würde: der beste Nachweis der letzten 16 Wochen (ein Anstieg
+  der eFTP, oder die eingestellte FTP am Tag der letzten Standortbestimmung) plus das, was
+  die harten Radeinheiten seitdem üblicherweise bringen. Gerechnet wird mit denselben 2,5 %
+  pro Monat wie beim Realismus-Check, verdient mit zwei harten Einheiten pro Woche: knapp
+  0,3 % je Einheit, höchstens zwei je Woche. Eine ganze Woche ohne Training kostet 1 %. Dazu
+  ein Band (mindestens ±2 %, sonst die Hälfte des angerechneten Zuwachses) und die Leistung
+  über die 20 Minuten, die diesen Wert ergibt. Im Plan steht dieselbe Rechnung als Richtwert
+  an der Standortbestimmung. Eine Faustregel zum Anpeilen, kein Messwert.
 - **Trend:** eine Gerade durch die letzten acht Wochen sagt, wann das Ziel bei diesem Tempo
   erreicht wäre — rechtzeitig, zu spät, oder gar nicht, wenn sie nicht zum Ziel zeigt. Bis
   eine Woche nach dem Zieldatum gilt als rechtzeitig: genauer als die wöchentlichen Punkte
@@ -636,6 +646,7 @@ src/coach/     reine Trainingslogik, ohne IO — hier liegt die gesamte Fachlich
   steady-block.ts ruhiger Block einer Fahrt und die zwei Puls-Regeln darauf
   dashboard.ts Wochen, Fahrten und Auswertung für das Dashboard
   standing.ts     Leistungsstand: eFTP und Laufzeit aus Tempo und Puls, Trend zum Ziel
+  expected-ftp.ts Erwartete FTP: letzter Nachweis plus Wirkung der harten Einheiten seitdem
   goal-options.ts Auswege für Ziele, die so nicht klappen: anderer Wert oder anderes Datum
 server/        intervals.icu-Client, HTTP-Routen, Node-Entry für die Entwicklung
   source.ts    IntervalsSource: was die Routen lesen und schreiben, ohne das Wie

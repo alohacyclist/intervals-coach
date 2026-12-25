@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import type { Goal, GoalOption, SportStanding, StandingVerdict } from '../../coach/types.ts'
+import type { ExpectedFtp, Goal, GoalOption, SportStanding, StandingVerdict } from '../../coach/types.ts'
 import { SPORT_LABELS } from '../../coach/types.ts'
 import { addDays, diffDays, formatClock } from '../../coach/dates.ts'
 import { formatDistance } from '../../coach/format.ts'
 import { t } from '../../coach/lang.ts'
+import { bandText, hasTrainingSince, proofText, sinceText } from '../expected-ftp-text.ts'
 import { SportIcon } from './SportIcon.tsx'
 import { GoalAdjust } from './GoalAdjust.tsx'
 
@@ -91,6 +92,33 @@ const sourceText = (standing: SportStanding): string => {
     : t('Aus deiner eingetragenen Schwellenpace — für eine Schätzung fehlen Läufe mit Puls')
 }
 
+/** What a test would likely show, where the training since the last proof has something to say about it. */
+const expectedOf = (standing: SportStanding): ExpectedFtp | null =>
+  standing.expected !== null && hasTrainingSince(standing.expected) ? standing.expected : null
+
+/**
+ * The estimate only knows what was attempted; this is what the training since
+ * suggests a test would show. Its own line, so the two numbers are not confused.
+ */
+const Expected = ({ expected }: { readonly expected: ExpectedFtp }) => (
+  <div className="standing__expected">
+    <p className="standing__expected-value readout">
+      <span className="standing__expected-label">{t('Im Test zu erwarten')}</span>
+      <strong>≈ {expected.value} W</strong>
+      <span className="standing__expected-band">{bandText(expected)}</span>
+    </p>
+    <p className="standing__expected-why">
+      {[
+        proofText(expected),
+        sinceText(expected),
+        t`Im Test wären das rund ${expected.testWatts} W über die 20 Minuten.`,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    </p>
+  </div>
+)
+
 type Point = { readonly date: string; readonly value: number }
 
 /**
@@ -128,7 +156,10 @@ const Trend = ({ standing }: { readonly standing: SportStanding }) => {
         ]
       : []
 
-  const values = [...series, ...projection].map((point) => point.value).concat(goal ? [goal.value] : [])
+  const expected = expectedOf(standing)
+  const values = [...series, ...projection]
+    .map((point) => point.value)
+    .concat(goal ? [goal.value] : [], expected ? [expected.value] : [])
   const low = Math.min(...values)
   const high = Math.max(...values)
   const pad = Math.max((high - low) * 0.12, standing.measure === 'ftp' ? 3 : 15)
@@ -228,6 +259,13 @@ const Trend = ({ standing }: { readonly standing: SportStanding }) => {
         </svg>
         {/* Markers stay round however the plot is stretched, so they are HTML, not SVG. */}
         <i className="standing__dot" style={{ left: `${xOf(last.date) / 10}%`, top: `${yOf(last.value)}%` }} />
+        {/* Above the line where the training suggests more than was shown: the gap a test would close. */}
+        {expected && (
+          <i
+            className="standing__dot standing__dot--expected"
+            style={{ left: `${xOf(last.date) / 10}%`, top: `${yOf(expected.value)}%` }}
+          />
+        )}
         {hover && (
           <>
             <i
@@ -264,6 +302,7 @@ type PanelProps = {
 const SportPanel = ({ standing, goal, option, onAdjusted }: PanelProps) => {
   const change = changeText(standing)
   const verdict = verdictText(standing)
+  const expected = expectedOf(standing)
   const measure =
     standing.measure === 'ftp' ? 'FTP' : formatDistance(standing.sport, standing.distanceKm ?? 10)
   return (
@@ -285,6 +324,7 @@ const SportPanel = ({ standing, goal, option, onAdjusted }: PanelProps) => {
         )}
       </p>
       {change && <p className="standing__change readout">{change}</p>}
+      {expected && <Expected expected={expected} />}
       <Trend standing={standing} />
       {verdict && standing.verdict && (
         <p className={`standing__verdict standing__verdict--${standing.verdict}`}>
