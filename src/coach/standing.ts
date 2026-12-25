@@ -1,6 +1,17 @@
-import type { Activity, AthleteProfile, Goal, Sport, SportStanding, StandingPoint, Wellness } from './types.ts'
+import type {
+  Activity,
+  AthleteProfile,
+  ExpectedFtp,
+  Goal,
+  Sport,
+  SportStanding,
+  StandingPoint,
+  Wellness,
+} from './types.ts'
+import type { Completion } from './progression.ts'
 import type { RaceResult } from './race-result.ts'
 import { addDays, diffDays } from './dates.ts'
+import { expectedFtp } from './expected-ftp.ts'
 import { typicalGainPerWeek } from './feasibility.ts'
 import { goalForSport } from './phase.ts'
 import { ftpOf, thresholdFor } from './thresholds.ts'
@@ -224,6 +235,7 @@ const rideStanding = (
   goals: readonly Goal[],
   today: string,
   span: number,
+  expected: ExpectedFtp | null,
 ): SportStanding | null => {
   const estimates = wellness
     .filter((entry) => entry.eftpBySport.Ride !== undefined && entry.date <= today)
@@ -250,6 +262,7 @@ const rideStanding = (
     source: series.length > 0 ? 'eftp' : 'setting',
     race: null,
     trendPerWeek: slope === null ? null : slope * 7,
+    expected,
     ...forecast(current, slope, goal, today, 1),
   }
 }
@@ -316,6 +329,8 @@ const runStanding = (
     source: fromRace ? 'race' : series.length > 0 ? 'runs' : 'setting',
     race: fromRace ? raced.race : null,
     trendPerWeek: slope === null ? null : slope * 7,
+    // The runs are read by pace and heart rate, so easy training already shows in the number itself.
+    expected: null,
     ...forecast(current, slope, goal, today, -1),
   }
 }
@@ -330,8 +345,19 @@ export const buildStanding = (
   span: number,
   /** Recent run races, measured: the newest stands for today where it beats the estimate. */
   races: readonly RaceResult[] = [],
+  /** What was trained as planned: a completed FTP test dates the FTP set now. */
+  completions: readonly Completion[] = [],
 ): readonly SportStanding[] =>
   [
-    sports.includes('Ride') ? rideStanding(wellness, profile, goals, today, span) : null,
+    sports.includes('Ride')
+      ? rideStanding(
+          wellness,
+          profile,
+          goals,
+          today,
+          span,
+          expectedFtp(activities, wellness, completions, ftpOf(profile), today),
+        )
+      : null,
     sports.includes('Run') ? runStanding(activities, wellness, profile, goals, today, span, races) : null,
   ].filter((entry): entry is SportStanding => entry !== null)

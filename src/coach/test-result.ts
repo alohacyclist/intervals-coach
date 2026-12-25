@@ -16,7 +16,7 @@ const MIN_TEST_SECONDS = 15 * 60
 const MAX_TEST_SECONDS = 25 * 60
 
 /** Twenty minutes all out sits above an hour's power by about this much. */
-const POWER_FACTOR = 0.95
+export const POWER_FACTOR = 0.95
 /** Running is the same idea in reverse: threshold pace is slower than test pace. */
 const PACE_FACTOR = 1.05
 

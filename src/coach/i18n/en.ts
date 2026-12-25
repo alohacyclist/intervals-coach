@@ -1573,4 +1573,16 @@ export const EN: Readonly<Record<string, string>> = {
   "erreicht": "reached",
   "Abzeichen antippen oder überfahren: was es bedeutet und wie du das nächste erreichst.": "Tap or hover a badge: what it means and how to reach the next.",
   "Alle Meilensteine": "All milestones",
+  "Richtwert: rund {0} W über die 20 Minuten. Das ergäbe eine FTP von ≈ {1} W ({2}).":
+    "Aim for about {0} W over the 20 minutes. That would give an FTP of ≈ {1} W ({2}).",
+  "Im Test zu erwarten": "To expect in a test",
+  "Im Test wären das rund {0} W über die 20 Minuten.": "In a test that would be about {0} W over the 20 minutes.",
+  "Dein Test am {0} ergab {1} W.": "Your test on {0} gave {1} W.",
+  "Dein bester Nachweis der letzten Wochen sind {0} W am {1}.":
+    "The best you have shown in the last weeks is {0} W on {1}.",
+  "eine harte Radeinheit": "one hard ride",
+  "{0} harte Radeinheiten": "{0} hard rides",
+  "eine Woche ohne Training": "one week without training",
+  "{0} Wochen ohne Training": "{0} weeks without training",
+  "Seitdem: {0}.": "Since then: {0}.",
 }

@@ -37,6 +37,7 @@ import { isRacePlan } from '../src/coach/race-pace.ts'
 import type { IntervalVerdict } from '../src/coach/progression.ts'
 import { executionSuggestions, readHeld } from './work-readings.ts'
 import { buildStanding } from '../src/coach/standing.ts'
+import { EXPECTED_LOOKBACK_DAYS, expectedFtp } from '../src/coach/expected-ftp.ts'
 import { goalOptions, relabel } from '../src/coach/goal-options.ts'
 import {
   buildProgress,
@@ -50,7 +51,7 @@ import { adoptThreshold, thresholdSuggestions } from '../src/coach/threshold-dri
 import type { ObservedThresholds } from '../src/coach/threshold-drift.ts'
 import { matchedCompletions, mergeCompletions, withScheduled } from '../src/coach/matching.ts'
 import { withProposal } from '../src/coach/proposals.ts'
-import type { DayProposal, PlannedDay, Sport } from '../src/coach/types.ts'
+import type { DayProposal, ExpectedFtp, PlannedDay, Sport } from '../src/coach/types.ts'
 import { readThresholdTests } from './threshold-tests.ts'
 import { raceResults, raceSuggestion, rankSuggestions, weighTestsAgainstRace } from '../src/coach/race-result.ts'
 import { garminAttribution } from '../src/coach/attribution.ts'
@@ -61,7 +62,8 @@ import type { SessionTier } from '../src/coach/types.ts'
 
 const TIERS: readonly SessionTier[] = ['min', 'normal', 'max', 'extra']
 import { activeBreak, endedBefore } from '../src/coach/breaks.ts'
-import { findTemplate } from '../src/coach/library.ts'
+import { findTemplate, thresholdTestFor } from '../src/coach/library.ts'
+import { ftpOf } from '../src/coach/thresholds.ts'
 import { buildSession } from '../src/coach/session.ts'
 import { loadExecution } from './execution-load.ts'
 import { readRideEstimates, rememberRideEstimates, withRideEstimates } from './ride-estimates.ts'
@@ -174,7 +176,10 @@ const buildProgressView = async (deps: RouteDeps, span: ProgressSpan): Promise<P
     deps.source.events(addDays(today, -PROGRESSION_DAYS), today),
     // The estimated FTP over the span, and resting heart rate for reading the runs. Optional:
     // without it the standing falls back to the athlete's own values rather than taking the page down.
-    deps.source.wellness(addDays(today, -span - STANDING_WARMUP_DAYS), today).catch(() => []),
+    // Never less than the expected FTP looks back, so that number does not change with the span shown.
+    deps.source
+      .wellness(addDays(today, -Math.max(span + STANDING_WARMUP_DAYS, EXPECTED_LOOKBACK_DAYS)), today)
+      .catch(() => []),
     deps.source.sportSettings().catch(() => null),
   ])
   // Rides without power are read by the plan; here what it kept stands in.
@@ -207,6 +212,7 @@ const buildProgressView = async (deps: RouteDeps, span: ProgressSpan): Promise<P
     span,
     // A race is the measurement the card's own note asks for: it stands for today, not an estimate.
     raceResults(config.goals, activities, today),
+    completions,
   )
   const season = seasonBand(config, today)
   const thisWeek = season.find((week) => week.current)
@@ -225,6 +231,16 @@ const buildProgressView = async (deps: RouteDeps, span: ProgressSpan): Promise<P
     },
   })
   return { ...progress, garmin: garminAttribution(activities) }
+}
+
+/** An FTP test is ridden blind without a number to aim at: the one the training since the last proof suggests. */
+const withTestTarget = (days: readonly PlannedDay[], target: ExpectedFtp | null): readonly PlannedDay[] => {
+  const test = thresholdTestFor('Ride')?.id
+  if (target === null || test === undefined) return days
+  return days.map((day) => ({
+    ...day,
+    options: day.options.map((session) => (session.template.id === test ? { ...session, testTarget: target } : session)),
+  }))
 }
 
 /** More time today: whole minutes, within what one session can sensibly be. */
@@ -366,7 +382,8 @@ const buildPlan = async (
     history: buildHistory(events, activities, today, ADHERENCE_DAYS, proposals, completions),
     thresholdSuggestions: suggestions,
     destinations,
-    days: planned,
+    // From the wellness the plan reads anyway: a test further back is still known from the calendar.
+    days: withTestTarget(planned, expectedFtp(activities, wellness, completions, ftpOf(config.profile), today)),
     scheduled: scheduled.filter((entry) => entry.date >= today),
     week: weekOutlook(state, config),
     garmin: garminAttribution(activities, wellness, destinations),
