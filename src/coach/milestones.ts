@@ -68,3 +68,45 @@ export const nextStep = (progress: Progress): NextStep | null => {
   ].flatMap((entry) => (entry.target === null ? [] : [{ ...entry, target: entry.target }]))
   return [...candidates].sort((left, right) => right.current / right.target - left.current / left.target)[0] ?? null
 }
+
+/** One milestone laid out in full: where the athlete stands, the steps there are, and the next one. */
+export type MilestoneDetail = {
+  readonly kind: MilestoneKind
+  /** Sessions, hours, the strongest week's load, the best fitness, or the levels at the top. */
+  readonly current: number
+  /** The marks to pass, for what is counted in steps; null for a personal best, which has only itself to beat. */
+  readonly steps: readonly { readonly value: number; readonly reached: boolean }[] | null
+  /** What is aimed at next: the next step, the best to beat, or every level there is. Null when all is reached. */
+  readonly next: number | null
+  /** How far away that is, in the milestone's own unit; null where a count would mean nothing. */
+  readonly missing: number | null
+  /** Fitness only: where it stands today, against the best. */
+  readonly today?: number
+}
+
+const laddered = (kind: 'sessions' | 'hours', steps: readonly number[], count: number): MilestoneDetail => {
+  const { next } = around(steps, count)
+  return {
+    kind,
+    current: Math.floor(count),
+    steps: steps.map((value) => ({ value, reached: value <= count })),
+    next,
+    missing: next === null ? null : Math.ceil(next - count),
+  }
+}
+
+/** Every milestone there is, reached or not — the overview, and what a badge says when asked. */
+export const milestoneDetails = (progress: Progress): readonly MilestoneDetail[] => {
+  const strongest = Math.round(Math.max(0, ...progress.weeks.filter((week) => !week.partial).map((week) => week.load)))
+  const best = Math.round(Math.max(0, ...progress.fitness.map((point) => point.ctl)))
+  const today = Math.round(progress.fitness.at(-1)?.ctl ?? 0)
+  const top = progress.levels.filter((entry) => entry.earned >= entry.top).length
+  const all = progress.levels.length
+  return [
+    laddered('sessions', SESSION_STEPS, progress.totals.sessions),
+    laddered('hours', HOUR_STEPS, progress.totals.hours),
+    { kind: 'week', current: strongest, steps: null, next: strongest + 1, missing: null },
+    { kind: 'fitness', current: best, steps: null, next: best + 1, missing: Math.max(1, best + 1 - today), today },
+    { kind: 'levels', current: top, steps: null, next: top < all ? all : null, missing: top < all ? all - top : null },
+  ]
+}
