@@ -175,6 +175,10 @@ const bestWindow = (samples: readonly Sample[], seconds: number): number | null 
   return best
 }
 
+/** The highest average power of a recording over `seconds`; null without power or where it is shorter. */
+export const bestPower = (streams: ActivityStreams, seconds: number): number | null =>
+  streams.watts?.some(isNumber) ? bestWindow(integrated(streams.time, streams.watts), seconds) : null
+
 export type StreamTest = {
   readonly metric: 'power' | 'pace'
   /** The best twenty minutes as they were: watts, or seconds per kilometre. */
@@ -196,8 +200,7 @@ export const thresholdFromStreams = (
   threshold: SportThreshold,
 ): StreamTest | null => {
   if (sport === 'Ride' && threshold.metric === 'power') {
-    if (!streams.watts?.some(isNumber)) return null
-    const watts = bestWindow(integrated(streams.time, streams.watts), TEST_BLOCK_SECONDS)
+    const watts = bestPower(streams, TEST_BLOCK_SECONDS)
     if (watts === null || watts <= 0) return null
     return {
       metric: 'power',

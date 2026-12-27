@@ -1,6 +1,6 @@
 import type { ActualInterval } from '../src/coach/execution.ts'
 import type { ActivityStreams } from '../src/coach/trace.ts'
-import type { Activity, DestinationState, PlannedEvent, Sport, Wellness, WorkoutDestination } from '../src/coach/types.ts'
+import type { Activity, DestinationState, PlannedEvent, PowerBest, Sport, Wellness, WorkoutDestination } from '../src/coach/types.ts'
 import type { CalendarEvent, IntervalsAuth, SportSettings, WorkInterval } from './intervals.ts'
 import {
   addActivityNote,
@@ -14,6 +14,7 @@ import {
   fetchDestinations,
   fetchEvents,
   fetchIntervals,
+  fetchPowerBests,
   fetchSportSettings,
   fetchStreams,
   fetchWellness,
@@ -45,6 +46,8 @@ export type IntervalsSource = {
   readonly workIntervals: (activityId: string) => Promise<readonly WorkInterval[]>
   /** `hills` adds altitude and distance; a run always gets them. `position` adds where the session went. */
   readonly streams: (activityId: string, sport: Sport | null, hills?: boolean, position?: boolean) => Promise<ActivityStreams>
+  /** Every ride's best average power over the given durations. */
+  readonly powerBests: (oldest: string, newest: string, seconds: readonly number[]) => Promise<readonly PowerBest[]>
   readonly sportSettings: () => Promise<SportSettings>
   readonly destinations: () => Promise<readonly DestinationState[]>
 
@@ -81,6 +84,7 @@ export const httpSource = (auth: IntervalsAuth): IntervalsSource => ({
   intervals: (activityId) => fetchIntervals(auth, activityId),
   workIntervals: (activityId) => fetchActivityIntervals(auth, activityId),
   streams: (activityId, sport, hills, position) => fetchStreams(auth, activityId, sport, hills ?? sport === 'Run', position ?? false),
+  powerBests: (oldest, newest, seconds) => fetchPowerBests(auth, oldest, newest, seconds),
   sportSettings: () => fetchSportSettings(auth),
   destinations: () => fetchDestinations(auth),
   applyDestinations: (wanted) => applyDestinations(auth, wanted),

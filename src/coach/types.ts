@@ -543,9 +543,10 @@ export type WorkoutTemplate = {
   readonly benchmark?: boolean
   /**
    * What the test measures: 'threshold' is the sustained maximal effort that
-   * settles an FTP, a threshold pace or a CSS.
+   * settles an FTP, a threshold pace or a CSS; 'criticalPower' one all-out effort
+   * the power profile is missing. It sets no target.
    */
-  readonly measures?: 'threshold'
+  readonly measures?: 'threshold' | 'criticalPower'
   /** Only offered around a race: the race itself, or the openers the day before. */
   readonly occasion?: 'race' | 'pre-race'
   /**
@@ -958,6 +959,52 @@ export type ExpectedFtp = {
   readonly testWatts: number
 }
 
+/** The highest average power over one duration, and the ride it was held in. */
+export type PowerBest = {
+  readonly seconds: number
+  readonly watts: number
+  readonly date: string
+  readonly activityId: string
+}
+
+export type PowerProfilePoint = PowerBest & {
+  /** What the line through the maximal efforts gives here; null for sprints and without a line. */
+  readonly expected: number | null
+  /** Ridden within the last six weeks. */
+  readonly fresh: boolean
+  /** Clearly under the line: this duration was not ridden all out. */
+  readonly below: boolean
+}
+
+/**
+ * The one all-out effort that would say the most. short and long: without it
+ * there is no number at all; refresh: the one it rests on is old; confirm: a
+ * further ride would show whether it holds.
+ */
+export type PowerNeed = {
+  readonly reason: 'short' | 'long' | 'refresh' | 'confirm'
+  readonly seconds: number
+  /** What to aim at, where there is a line to read it from. */
+  readonly watts: number | null
+}
+
+/** Critical power and the work above it, from the best efforts of the last ninety days. */
+export type PowerProfile = {
+  readonly points: readonly PowerProfilePoint[]
+  readonly model: {
+    readonly cp: number
+    readonly cpError: number
+    readonly wPrimeKj: number
+    readonly wPrimeErrorKj: number
+    /** Different rides the numbers rest on. */
+    readonly rides: number
+    /** Three rides agree and the efforts are recent. */
+    readonly solid: boolean
+  } | null
+  /** Null where nothing is missing. */
+  readonly need: PowerNeed | null
+}
+
 /**
  * Two ways out for a goal that will not happen as set, worked out from the
  * athlete's own trend where there is one: a target the date allows, or a date
@@ -1007,6 +1054,8 @@ export type Progress = {
   readonly feasibility: readonly Feasibility[]
   /** What the athlete could do today, per sport, and how it has moved. */
   readonly standing: readonly SportStanding[]
+  /** From the best efforts on the bike; null without power, or where they could not be read. */
+  readonly powerProfile?: PowerProfile | null
   /** Ways to make the goals that will not happen as set realistic again. */
   readonly goalOptions: readonly GoalOption[]
   readonly season: readonly SeasonWeek[]

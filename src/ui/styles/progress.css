@@ -22,6 +22,7 @@
 
 .totals,
 .standing,
+.power,
 .chart,
 .ladder {
   /* .chart is a figure, which carries a 40px user-agent margin of its own. */
@@ -311,6 +312,86 @@
   margin: 0;
   padding: 10px 14px;
   font-size: 12px;
+  color: var(--faint);
+}
+
+/* ---------------------------------------------------------- power profile */
+
+.power__numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  margin: 0;
+  padding: 12px 0;
+  gap: 12px 0;
+}
+.power__numbers > div {
+  padding: 0 14px;
+}
+.power__numbers dt {
+  font-size: 13px;
+  color: var(--dim);
+}
+.power__numbers dd {
+  margin: 0;
+}
+.power__value {
+  font-size: 30px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.power__band {
+  margin-left: 8px;
+  font-size: 13px;
+  color: var(--faint);
+}
+.power__why {
+  display: block;
+  font-size: 12px;
+  color: var(--dim);
+}
+.power__need {
+  margin: 0 14px 12px;
+  padding: 6px 0 6px 10px;
+  border-left: 2px solid var(--accent);
+  font-size: 13px;
+  color: var(--ink);
+}
+.power__numbers + .power__need {
+  margin-top: 0;
+}
+.totals__head + .power__need {
+  margin-top: 12px;
+}
+.power__table {
+  width: 100%;
+  border-collapse: collapse;
+  border-top: 1px solid var(--rule);
+  font-size: 13px;
+}
+.power__table th,
+.power__table td {
+  padding: 6px 14px;
+  text-align: right;
+  font-weight: 400;
+  color: var(--dim);
+}
+.power__table thead th {
+  font-size: 12px;
+  color: var(--faint);
+}
+.power__table th:first-child {
+  text-align: left;
+}
+.power__table tbody tr {
+  border-top: 1px solid var(--rule-soft);
+}
+.power__table td.power__watts {
+  font-weight: 600;
+  color: var(--ink);
+}
+/* Not ridden all out: the number is real, but it is not what the rider can do. */
+.power__table tr.power__below td.power__watts {
+  font-weight: 400;
   color: var(--faint);
 }
 

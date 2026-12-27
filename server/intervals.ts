@@ -5,6 +5,7 @@ import type {
   Activity,
   DestinationState,
   PlannedEvent,
+  PowerBest,
   RideStats,
   Sport,
   Wellness,
@@ -322,6 +323,41 @@ export const fetchWellness = async (
   )
   return (raw ?? []).map(mapWellness).filter((entry) => entry.date.length === 10)
 }
+
+/**
+ * Every ride's best per duration, as intervals.icu answers it: the durations once,
+ * then a list of watts per ride in the same order, empty past the end of a short ride.
+ */
+export const mapPowerBests = (raw: unknown): readonly PowerBest[] => {
+  const answer = (raw ?? {}) as Record<string, unknown>
+  const durations: readonly unknown[] = Array.isArray(answer['secs']) ? answer['secs'] : []
+  const rides = (Array.isArray(answer['curves']) ? answer['curves'] : []) as readonly Record<string, unknown>[]
+  return rides.flatMap((ride) => {
+    const activityId = String(ride['id'] ?? '')
+    const date = String(ride['start_date_local'] ?? '').slice(0, 10)
+    const watts: readonly unknown[] = Array.isArray(ride['watts']) ? ride['watts'] : []
+    if (activityId === '' || date.length !== 10) return []
+    return durations.flatMap((duration, index) => {
+      const seconds = nullableNum(duration)
+      const value = nullableNum(watts[index])
+      return seconds === null || value === null || value <= 0 ? [] : [{ seconds, watts: value, date, activityId }]
+    })
+  })
+}
+
+/** Ride by ride rather than the records only: a second best can confirm the best, or stand in once that is old. */
+export const fetchPowerBests = async (
+  auth: IntervalsAuth,
+  oldest: string,
+  newest: string,
+  seconds: readonly number[],
+): Promise<readonly PowerBest[]> =>
+  mapPowerBests(
+    await request<unknown>(
+      auth,
+      `/athlete/${auth.athleteId}/activity-power-curves?oldest=${oldest}&newest=${newest}&type=Ride&secs=${seconds.join(',')}`,
+    ),
+  )
 
 /** Planned workouts on the calendar, used to tell what was actually followed. */
 export const fetchEvents = async (

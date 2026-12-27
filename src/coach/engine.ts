@@ -10,6 +10,7 @@ import type {
   Phase,
   PlannedDay,
   PlannedSession,
+  PowerNeed,
   RecentWorkout,
   Sport,
   Stimulus,
@@ -23,7 +24,8 @@ import { HARD_ON_LOAD_ALONE, PLATEAU_GAIN, projectFitness } from './fitness.ts'
 import { PHASE_LABELS, goalForSport, phaseForSport, primaryGoal, weeklyHardBudget } from './phase.ts'
 import { selectedSports } from './thresholds.ts'
 import { breakLimit, returnWindow } from './breaks.ts'
-import { TEST_SPACING_DAYS, daysSinceAnyTest, isThresholdTest, thresholdTestDue } from './threshold-test.ts'
+import { TEST_SPACING_DAYS, daysSinceAnyTest, isMaximalTest, thresholdTestDue } from './threshold-test.ts'
+import { cpTestDue } from './cp-test.ts'
 import { chosenLevel, levelCeilings } from './progression.ts'
 import { completedFrom, effortsFrom } from './done.ts'
 import type { Effort } from './done.ts'
@@ -943,6 +945,8 @@ export const planDays = (
   minutesToday?: number,
   /** The minute the work of today's lengthened session should begin; right after the warm-up without it. */
   coreAt?: number,
+  /** The effort the power profile is missing, as known on the morning of a day. */
+  powerNeed: (date: string) => PowerNeed | null = () => null,
 ): readonly PlannedDay[] => {
   const budgetMinutes = config.profile.sessionMinutes.max
   const sports = selectedSports(config.profile)
@@ -1060,7 +1064,21 @@ export const planDays = (
               budgetMinutes,
               state.daysSinceAnySession,
               daysSinceMeasuringRace(config, sport, date),
-            )
+            ) ??
+            // The threshold comes first: every target hangs on it.
+            (sport === 'Ride'
+              ? cpTestDue(
+                  powerNeed(date),
+                  known,
+                  date,
+                  simulation.fitness,
+                  sportPhase,
+                  returning,
+                  budgetMinutes,
+                  state.daysSinceAnySession,
+                  simulation.daysSinceTest,
+                )
+              : null)
           : null
         if (test) {
           const template = findTemplate(test.templateId)
@@ -1151,11 +1169,11 @@ export const planDays = (
       // A test still open counts as done for the days after, as a test done today does.
       const plannedTests: readonly Sport[] =
         actual.length === 0 || stillOpen
-          ? options.filter((option) => option.template.measures === 'threshold').map((option) => option.sport)
+          ? options.filter((option) => option.template.measures !== undefined).map((option) => option.sport)
           : []
       const doneTests: readonly Sport[] = isToday
         ? completions
-            .filter((completion) => completion.date === date && isThresholdTest(completion.templateId))
+            .filter((completion) => completion.date === date && isMaximalTest(completion.templateId))
             .flatMap((completion) => findTemplate(completion.templateId)?.sport ?? [])
         : []
       const tested = [...plannedTests, ...doneTests]

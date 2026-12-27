@@ -64,7 +64,7 @@ const nextLevel = (template: WorkoutTemplate): WorkoutTemplate | null =>
 
 /** An interval session: where it broke and why, or what holding it unlocks. */
 const intervals = ({ execution, template, maxHr, shortened }: SessionInput): readonly string[] => {
-  if (template.measures === 'threshold') return []
+  if (template.measures !== undefined) return []
   const held = heldEveryInterval(execution)
   if (held === null) return []
   const { steps } = execution

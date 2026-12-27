@@ -210,7 +210,8 @@ und Plyometrie die Rolle der Last.
 einem maximalen Test (siehe *Standortbestimmung*). Eine wiederholte Vergleichseinheit
 dazwischen, die nur den Puls bei gleicher Arbeit vergleicht, gibt es nicht — der Puls
 schwankt von Tag zu Tag stärker als der Fortschritt in acht Wochen, und der Plan passt sich
-ohnehin an jede absolvierte Einheit an (Stufen, *Vorgaben gegen Ausführung*).
+ohnehin an jede absolvierte Einheit an (Stufen, *Vorgaben gegen Ausführung*). Auf dem Rad
+kommt höchstens der eine Versuch dazu, der dem Leistungsprofil fehlt (siehe *CP-Test*).
 
 **Vorgaben gegen Ausführung.** Liegen die letzten zwei erkannten Intervalleinheiten einer
 Sportart (höchstens 28 Tage alt, keine Tests oder Rennen) beide im Schnitt mindestens 3
@@ -231,6 +232,16 @@ Pause, nie über dem angegebenen Zeitbudget und mit mindestens sieben Tagen Abst
 letzten Maximaltest in irgendeiner Sportart — gleich, wo die Kalenderwoche endet, und
 bereits absolvierte Tests mitgezählt. Ein geplanter, noch nicht absolvierter Test gilt in der
 Vorschau als erledigt, damit derselbe Test nicht zweimal hintereinander auftaucht.
+
+**CP-Test.** Fehlt dem *Leistungsprofil Rad* eine Belastung, plant die App genau diese ein:
+3, 5, 8 oder 12 min voll (`src/coach/cp-test.ts`), bei 20 min den FTP-Test, der dann beides
+misst. Es ist dieselbe Belastung, die auf der Verlauf-Seite steht, mit Zielwatt, wo das Profil
+sie hergibt. Es gelten die Bedingungen der Standortbestimmung, dazu: Die Schwelle geht vor,
+zum letzten Maximaltest liegen mindestens 14 Tage, und derselbe Test kommt frühestens nach
+sechs Wochen wieder. Ist das Profil gut belegt, gibt es keinen. Der CP-Test setzt keine
+Vorgabe, die FTP bleibt. Erkannt wird er an der Leistung über die Testdauer (ab dem unteren
+Ende des Bereichs), weil wenige Minuten in den Zonenzeiten kaum auffallen; er zählt dann als
+harter Tag.
 
 **Danach** liest die App das Ergebnis selbst aus: sie holt die Intervalle der absolvierten
 Einheit, nimmt den längsten Block ab 15 Minuten und rechnet daraus die Schwelle — 95 % der
@@ -300,6 +311,28 @@ geschätzt aus dem Training, und als Schätzung gekennzeichnet:
   dann rechnet die Karte mit typischem Fortschritt und sagt das so („Noch kein Trend messbar").
 
 Ziele, die der Leistungsstand schon zeigt, stehen darunter nicht ein zweites Mal.
+
+**Leistungsprofil Rad.** Unter dem Leistungsstand stehen Critical Power und W′ aus den
+Bestwerten der letzten 90 Tage (`src/coach/power-profile.ts`) — ohne Labor und ohne eigenen
+Testtag. Gerechnet wird mit `Watt = CP + W′ ÷ Sekunden` zwischen 3 und 20 Minuten; 5 s und
+1 min stehen nur zur Ansicht dabei. Ein Bestwert ist, was gefahren wurde, nicht, was möglich
+war, deshalb wird vor dem Rechnen geprüft:
+
+- Die Linie muss über allen Bestwerten liegen (2 % Spielraum). Ein Wert darüber beweist, dass
+  eine der Belastungen, auf denen sie ruht, nicht voll gefahren war.
+- W′ muss zwischen 100 und 500 J/kg liegen. Weniger heißt: die kurze Belastung war nicht
+  maximal; mehr: die lange. Dann steht dort kein Wert, sondern welche Belastung fehlt.
+- Bestwerte mehr als 3 % unter der Linie zählen nicht mit und stehen grau in der Tabelle.
+- Mehrere Dauern derselben Fahrt sind eine Belastung und bestätigen einander nicht.
+- Gelesen werden die Bestwerte jeder Fahrt, nicht nur die Rekorde: Ein zweitbester Versuch kann
+  den Wert bestätigen, und ein frischer bis 2 % unter einem alten Rekord tritt an dessen Stelle.
+
+„Gut belegt" heißt: drei verschiedene Fahrten stimmen überein, und die tragenden sind höchstens
+sechs Wochen alt. Sonst steht „grob" und die eine Belastung, die am meisten klären würde, mit
+Zielwatt. Das ± rechnet mit 2 % Fehler je Belastung und wird größer, je näher die Dauern
+beieinanderliegen. Zwei Belastungen, die beide nur knapp unter voll waren, lassen sich nicht
+erkennen; auch dafür ist die dritte da. Die Critical Power ersetzt die FTP nicht: Die Ziele im
+Plan rechnen weiter mit der FTP.
 
 **Ziele anpassen.** Ein Ziel, das so nicht klappt — der Trend kommt zu spät an, zeigt nicht
 zum Ziel, oder ohne Trend sagt es der Realismus-Check —, bekommt zwei Auswege, einen Tipp

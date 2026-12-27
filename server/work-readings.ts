@@ -144,7 +144,7 @@ const holdsTargets = (completion: Completion): boolean => {
   return (
     template !== undefined &&
     template.occasion === undefined &&
-    template.measures !== 'threshold' &&
+    template.measures === undefined &&
     comparesBlocks(template) &&
     // "Similar" only matched the hardness, not this template's intervals.
     completion.evidence !== 'similar'

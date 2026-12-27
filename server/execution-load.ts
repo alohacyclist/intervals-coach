@@ -7,6 +7,7 @@ import { buildRoute } from '../src/coach/route.ts'
 import { checkHeart, correctedHeartRate, withHeartCheck } from '../src/coach/heart-check.ts'
 import { garminDevice } from '../src/coach/attribution.ts'
 import { testOutcome } from '../src/coach/test-outcome.ts'
+import { cpTestOutcome } from '../src/coach/cp-test.ts'
 import { sessionFeedback } from '../src/coach/session-outcome.ts'
 import { comparableIntervals } from './run-intervals.ts'
 import type { IntervalsSource } from './source.ts'
@@ -73,7 +74,7 @@ export const loadExecution = async (
               .filter((interval) => interval.kind === 'work')
               .map(({ seconds, averageWatts, averageSpeedMps }) => ({ seconds, averageWatts, averageSpeedMps })),
           )
-        : null,
+        : cpTestOutcome(template, threshold, streams),
   }
 
   const heart = streams ? checkHeart(streams, threshold, profile.maxHr) : null
