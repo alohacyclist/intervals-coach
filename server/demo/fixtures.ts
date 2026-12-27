@@ -578,7 +578,7 @@ export const intervalsOf = (session: DemoSession): readonly ActualInterval[] => 
 const DEMO_CP = 252
 const DEMO_W_PRIME = 14_500
 /** The newest ride of each template carries one all-out effort of this many seconds. */
-const ALL_OUT: Readonly<Record<string, readonly number[]>> = { 'bike-vo2-5x4': [5, 60, 180], 'bike-thr-3x12': [480] }
+const ALL_OUT: Readonly<Record<string, readonly number[]>> = { 'bike-vo2-5x4': [5, 60, 180], 'bike-thr-3x12': [480], 'bike-sst-3x12': [720] }
 /** Sprints are not limited by W′, so the line says nothing about them. */
 const SPRINT_WATTS: Readonly<Record<number, number>> = { 5: 760, 60: 410 }
 

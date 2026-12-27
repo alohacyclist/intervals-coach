@@ -69,8 +69,9 @@ import { loadExecution } from './execution-load.ts'
 import { readRideEstimates, rememberRideEstimates, withRideEstimates } from './ride-estimates.ts'
 import { loadBlocks, loadDashboardSummary, loadRideTrace } from './dashboard-load.ts'
 import { BLOCK_BATCH, DEFAULT_DASHBOARD_WEEKS, isDashboardWeeks } from '../src/coach/dashboard.ts'
-import type { Intent, Plan, Progress } from '../src/coach/types.ts'
+import type { CoachConfig, Intent, Plan, PowerBest, PowerNeed, Progress } from '../src/coach/types.ts'
 import { PROFILE_DAYS, PROFILE_SECONDS, powerProfile } from '../src/coach/power-profile.ts'
+import { withCpTests } from '../src/coach/cp-test.ts'
 import { t } from '../src/coach/lang.ts'
 
 const ACTIVITY_ID = /^[A-Za-z0-9_-]{1,40}$/
@@ -160,6 +161,19 @@ const rememberProposals = async (store: ConfigStore, days: readonly PlannedDay[]
   if (proposals !== latest.proposals) await store.save(validateConfig({ ...latest, proposals }))
 }
 
+/**
+ * What the power profile is read from: always the same ninety days, on both pages, so
+ * the plan asks for the very effort the profile names. Optional: without it there is no
+ * profile and no CP test, and everything else stands.
+ */
+const readPowerBests = async (source: IntervalsSource, config: CoachConfig, today: string): Promise<readonly PowerBest[]> =>
+  ftpOf(config.profile) === null
+    ? []
+    : source.powerBests(addDays(today, -PROFILE_DAYS), today, PROFILE_SECONDS).catch((error: unknown) => {
+        console.error('Leistungsprofil nicht gelesen', error)
+        return []
+      })
+
 /** The first weekly reading of a run needs six weeks of runs before it. */
 const STANDING_WARMUP_DAYS = 42
 
@@ -182,13 +196,7 @@ const buildProgressView = async (deps: RouteDeps, span: ProgressSpan): Promise<P
       .wellness(addDays(today, -Math.max(span + STANDING_WARMUP_DAYS, EXPECTED_LOOKBACK_DAYS)), today)
       .catch(() => []),
     deps.source.sportSettings().catch(() => null),
-    // Always the same ninety days: what the rider can do does not depend on the span shown.
-    ftpOf(config.profile) === null
-      ? []
-      : deps.source.powerBests(addDays(today, -PROFILE_DAYS), today, PROFILE_SECONDS).catch((error: unknown) => {
-          console.error('Leistungsprofil nicht gelesen', error)
-          return []
-        }),
+    readPowerBests(deps.source, config, today),
   ])
   // Rides without power are read by the plan; here what it kept stands in.
   const activities = withRideEstimates(recorded, config.rideEstimates ?? [])
@@ -278,7 +286,7 @@ const buildPlan = async (
 ): Promise<Plan> => {
   const today = todayFor(deps)
   const config = await deps.store.load()
-  const [recorded, wellness, events, settings, destinations] = await Promise.all([
+  const [recorded, wellness, events, settings, destinations, powerBests] = await Promise.all([
     deps.source.activities(addDays(today, -ACTIVITY_HISTORY_DAYS), today),
     deps.source.wellness(addDays(today, -WELLNESS_HISTORY_DAYS), today),
     // Ahead too, so the plan knows which versions are already on the calendar.
@@ -286,7 +294,15 @@ const buildPlan = async (
     // Optional: a missing scope must not take the whole plan down.
     deps.source.sportSettings().catch(() => null),
     deps.source.destinations().catch(() => []),
+    readPowerBests(deps.source, config, today),
   ])
+  // A day's proposal rests on what was ridden before it, so today's stays what it was in the morning.
+  const powerNeed = (date: string): PowerNeed | null =>
+    powerProfile(
+      powerBests.filter((best) => best.date < date),
+      config.profile.weightKg,
+      today,
+    )?.need ?? null
   // A ride without power and heart rate has no load on intervals.icu: read from speed and the climb, once.
   const readRides = await readRideEstimates(deps.source, config, recorded, events, today).catch((error: unknown) => {
     console.error('Fahrten ohne Leistung nicht gelesen', error)
@@ -324,14 +340,19 @@ const buildPlan = async (
     activities,
   ).catch(() => new Map<string, IntervalVerdict>())
   const recognised = (proposals: readonly DayProposal[]) =>
-    withHeld(
-      mergeCompletions(
-        calendar,
-        matchedCompletions(withScheduled(proposals, scheduled), activities, config.profile),
-        activities,
-        config.profile,
+    withCpTests(
+      withHeld(
+        mergeCompletions(
+          calendar,
+          matchedCompletions(withScheduled(proposals, scheduled), activities, config.profile),
+          activities,
+          config.profile,
+        ),
+        held,
       ),
-      held,
+      withScheduled(proposals, scheduled),
+      powerBests,
+      ftpOf(config.profile),
     )
 
   // What counts as hard spaces the days: a session that held its intervals does, whatever its zones add up to.
@@ -351,6 +372,7 @@ const buildPlan = async (
     raceActivities,
     minutesToday,
     coreAt,
+    powerNeed,
   )
   const proposals = morning ? withProposal(config.proposals, morning) : config.proposals
 
@@ -380,6 +402,7 @@ const buildPlan = async (
     raceActivities,
     minutesToday,
     coreAt,
+    powerNeed,
   )
   // The days ahead are kept too: training on a day the app was not opened is still recognised.
   if (planned.reduce(withProposal, proposals) !== config.proposals) {

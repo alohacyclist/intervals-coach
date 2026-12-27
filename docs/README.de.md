@@ -210,7 +210,8 @@ und Plyometrie die Rolle der Last.
 einem maximalen Test (siehe *Standortbestimmung*). Eine wiederholte Vergleichseinheit
 dazwischen, die nur den Puls bei gleicher Arbeit vergleicht, gibt es nicht — der Puls
 schwankt von Tag zu Tag stärker als der Fortschritt in acht Wochen, und der Plan passt sich
-ohnehin an jede absolvierte Einheit an (Stufen, *Vorgaben gegen Ausführung*).
+ohnehin an jede absolvierte Einheit an (Stufen, *Vorgaben gegen Ausführung*). Auf dem Rad
+kommt höchstens der eine Versuch dazu, der dem Leistungsprofil fehlt (siehe *CP-Test*).
 
 **Vorgaben gegen Ausführung.** Liegen die letzten zwei erkannten Intervalleinheiten einer
 Sportart (höchstens 28 Tage alt, keine Tests oder Rennen) beide im Schnitt mindestens 3
@@ -231,6 +232,16 @@ Pause, nie über dem angegebenen Zeitbudget und mit mindestens sieben Tagen Abst
 letzten Maximaltest in irgendeiner Sportart — gleich, wo die Kalenderwoche endet, und
 bereits absolvierte Tests mitgezählt. Ein geplanter, noch nicht absolvierter Test gilt in der
 Vorschau als erledigt, damit derselbe Test nicht zweimal hintereinander auftaucht.
+
+**CP-Test.** Fehlt dem *Leistungsprofil Rad* eine Belastung, plant die App genau diese ein:
+3, 5, 8 oder 12 min voll (`src/coach/cp-test.ts`), bei 20 min den FTP-Test, der dann beides
+misst. Es ist dieselbe Belastung, die auf der Verlauf-Seite steht, mit Zielwatt, wo das Profil
+sie hergibt. Es gelten die Bedingungen der Standortbestimmung, dazu: Die Schwelle geht vor,
+zum letzten Maximaltest liegen mindestens 14 Tage, und derselbe Test kommt frühestens nach
+sechs Wochen wieder. Ist das Profil gut belegt, gibt es keinen. Der CP-Test setzt keine
+Vorgabe, die FTP bleibt. Erkannt wird er an der Leistung über die Testdauer (ab dem unteren
+Ende des Bereichs), weil wenige Minuten in den Zonenzeiten kaum auffallen; er zählt dann als
+harter Tag.
 
 **Danach** liest die App das Ergebnis selbst aus: sie holt die Intervalle der absolvierten
 Einheit, nimmt den längsten Block ab 15 Minuten und rechnet daraus die Schwelle — 95 % der

@@ -673,10 +673,23 @@ const SWIM: readonly WorkoutTemplate[] = perLang(() => [
   },
 ])
 
+const cpTestNote = (): string =>
+  t('Von Anfang bis Ende so hart, wie du es über die ganze Dauer gerade noch gleichmäßig schaffst. Der Bereich in der Grafik ist nur eine Orientierung. Auf dem Smarttrainer den ERG-Modus ausschalten, sonst bestimmt die Rolle die Leistung und nicht du. Danach darfst du locker weiterfahren.')
+
+/** Long easy riding before the effort, so it starts from a full reserve: that reserve is what is measured. */
+const cpTestBlocks = (duration: string, target: string): readonly Block[] => [
+  warmupBike('12m'),
+  repeat(2, [step('1m', '105%', { cadence: '95-105rpm' }), step('1m', '50%')]),
+  step('7m', '50%'),
+  step(duration, target, { label: t('Maximal, gleichmäßig') }),
+  cooldownBike('10m', '55%'),
+]
+
 /**
  * Tests. They never change and never progress: one sustained maximal effort per
- * sport that settles the threshold every target hangs on. Nothing in between —
- * the plan already adapts to every session as it is done.
+ * sport that settles the threshold every target hangs on, and on the bike the
+ * single efforts the power profile asks for when one is missing. No comparison
+ * sessions in between — the plan already adapts to every session as it is done.
  */
 const TESTS: readonly WorkoutTemplate[] = perLang(() => [
   {
@@ -698,6 +711,58 @@ const TESTS: readonly WorkoutTemplate[] = perLang(() => [
       step('20m', '100-108%', { label: t('Maximal, gleichmäßig') }),
       cooldownBike('6m', '55%'),
     ],
+  },
+  {
+    id: 'test-bike-cp3',
+    sport: 'Ride',
+    stimulus: 'VO2',
+    name: t('CP-Test 3min'),
+    minutes: 36,
+    load: 29,
+    benchmark: true,
+    measures: 'criticalPower',
+    phases: ['BASE', 'BUILD', 'SPECIFIC'],
+    coachNote: cpTestNote(),
+    blocks: cpTestBlocks('3m', '115-135%'),
+  },
+  {
+    id: 'test-bike-cp5',
+    sport: 'Ride',
+    stimulus: 'VO2',
+    name: t('CP-Test 5min'),
+    minutes: 38,
+    load: 33,
+    benchmark: true,
+    measures: 'criticalPower',
+    phases: ['BASE', 'BUILD', 'SPECIFIC'],
+    coachNote: cpTestNote(),
+    blocks: cpTestBlocks('5m', '108-122%'),
+  },
+  {
+    id: 'test-bike-cp8',
+    sport: 'Ride',
+    stimulus: 'VO2',
+    name: t('CP-Test 8min'),
+    minutes: 41,
+    load: 38,
+    benchmark: true,
+    measures: 'criticalPower',
+    phases: ['BASE', 'BUILD', 'SPECIFIC'],
+    coachNote: cpTestNote(),
+    blocks: cpTestBlocks('8m', '103-114%'),
+  },
+  {
+    id: 'test-bike-cp12',
+    sport: 'Ride',
+    stimulus: 'VO2',
+    name: t('CP-Test 12min'),
+    minutes: 45,
+    load: 44,
+    benchmark: true,
+    measures: 'criticalPower',
+    phases: ['BASE', 'BUILD', 'SPECIFIC'],
+    coachNote: cpTestNote(),
+    blocks: cpTestBlocks('12m', '101-109%'),
   },
   {
     id: 'test-run-thr20',

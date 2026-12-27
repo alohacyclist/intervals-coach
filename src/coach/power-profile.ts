@@ -16,7 +16,7 @@ import { addDays, diffDays } from './dates.ts'
 /** Long enough to hold a hard short and a hard long effort, short enough to describe one shape. */
 export const PROFILE_DAYS = 90
 /** An older effort may no longer be what the rider can do today. */
-const FRESH_DAYS = 42
+export const FRESH_DAYS = 42
 
 /** Shown for the picture, but outside what the line describes: a sprint is not limited by W′. */
 const SPRINTS = [5, 60] as const
@@ -163,6 +163,8 @@ export const powerProfile = (bests: readonly PowerBest[], weightKg: number, toda
     .filter((candidate) => perKg(candidate) >= MIN_W_PRIME_PER_KG && perKg(candidate) <= MAX_W_PRIME_PER_KG)
     .sort(
       (left, right) =>
+        // Two recent efforts say more about today than an old one lying further apart.
+        Number([right.short, right.long].every(isFresh)) - Number([left.short, left.long].every(isFresh)) ||
         ridesOf(right.efforts) - ridesOf(left.efforts) ||
         right.long.seconds / right.short.seconds - left.long.seconds / left.short.seconds,
     )

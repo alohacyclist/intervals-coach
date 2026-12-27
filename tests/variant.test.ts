@@ -249,11 +249,13 @@ describe('the threshold test', () => {
     expect(test.measures).toBe('threshold')
   })
 
-  it('is the only test there is: no comparison sessions in between', () => {
+  it('is the only one of its kind per sport, and every other test settles a number too', () => {
     const tests = LIBRARY.filter((template) => template.benchmark === true)
-    expect(tests.every((template) => template.measures === 'threshold')).toBe(true)
+    // No comparison sessions in between: a test measures a threshold or what the power profile lacks.
+    expect(tests.every((template) => template.measures !== undefined)).toBe(true)
     expect(thresholdTestFor('Ride')?.id).toBe('test-bike-ftp20')
-    expect(tests.filter((template) => template.sport === 'Ride').map((template) => template.id)).toEqual(['test-bike-ftp20'])
+    const thresholds = tests.filter((template) => template.sport === 'Ride' && template.measures === 'threshold')
+    expect(thresholds.map((template) => template.id)).toEqual(['test-bike-ftp20'])
   })
 
   it('is prescribed by the plan, not left to the athlete to volunteer', () => {

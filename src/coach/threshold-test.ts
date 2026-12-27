@@ -1,4 +1,4 @@
-import type { Fitness, Phase, Sport } from './types.ts'
+import type { Fitness, Phase, Sport, WorkoutTemplate } from './types.ts'
 import type { Completion } from './progression.ts'
 import { diffDays } from './dates.ts'
 import { findTemplate, thresholdTestFor } from './library.ts'
@@ -47,23 +47,42 @@ const daysSinceLast = (
   return ages[0] ?? null
 }
 
-export const isThresholdTest = (templateId: string): boolean => findTemplate(templateId)?.measures === 'threshold'
+/** Every maximal test, whatever it measures: the legs pay the same for all of them. */
+export const isMaximalTest = (templateId: string): boolean => findTemplate(templateId)?.measures !== undefined
 
 /** Days since the last maximal test in any sport before today; infinite when there was none. */
 export const daysSinceAnyTest = (completions: readonly Completion[], today: string): number => {
   const ages = completions
-    .filter((completion) => isThresholdTest(completion.templateId))
+    .filter((completion) => isMaximalTest(completion.templateId))
     .map((completion) => diffDays(completion.date, today))
     .filter((age) => age > 0)
   return ages.length === 0 ? Number.POSITIVE_INFINITY : Math.min(...ages)
 }
 
 /**
- * Whether today should measure this sport's threshold. Everything that would
- * spoil the measurement rules it out: a taper belongs to the race, a recovery
- * week to recovering, the days after a break to coming back, and deep fatigue
- * to anything but this.
+ * Everything that would spoil a measurement: a taper belongs to the race, a
+ * recovery week to recovering, the days after a break to coming back, and deep
+ * fatigue to anything but this.
  */
+export const spoilsTest = (
+  template: WorkoutTemplate,
+  fitness: Fitness,
+  phase: Phase,
+  returning: boolean,
+  budgetMinutes: number,
+  daysSinceAnySession: number,
+): boolean =>
+  phase === 'TAPER' ||
+  phase === 'RECOVERY' ||
+  returning ||
+  fitness.tsb < MIN_TSB ||
+  // The plan promises never to exceed the stated time budget, and a test is no
+  // reason to break that promise behind the athlete's back.
+  template.minutes > budgetMinutes ||
+  // Straight off a long layoff the number would say more about the layoff.
+  daysSinceAnySession >= LAYOFF_DAYS
+
+/** Whether today should measure this sport's threshold. */
 export const thresholdTestDue = (
   sport: Sport,
   completions: readonly Completion[],
@@ -77,15 +96,7 @@ export const thresholdTestDue = (
   measuredDaysAgo: number | null = null,
 ): ThresholdTest | null => {
   const template = thresholdTestFor(sport)
-  if (!template) return null
-  if (phase === 'TAPER' || phase === 'RECOVERY') return null
-  if (returning) return null
-  if (fitness.tsb < MIN_TSB) return null
-  // The plan promises never to exceed the stated time budget, and a test is no
-  // reason to break that promise behind the athlete's back.
-  if (template.minutes > budgetMinutes) return null
-  // Straight off a long layoff the number would say more about the layoff.
-  if (daysSinceAnySession >= LAYOFF_DAYS) return null
+  if (!template || spoilsTest(template, fitness, phase, returning, budgetMinutes, daysSinceAnySession)) return null
 
   const tested = daysSinceLast(completions, template.id, today)
   const since = tested === null ? measuredDaysAgo : measuredDaysAgo === null ? tested : Math.min(tested, measuredDaysAgo)

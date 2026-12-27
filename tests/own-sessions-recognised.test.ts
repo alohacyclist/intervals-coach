@@ -3,7 +3,8 @@ import { mapPaceZoneTimes } from '../server/intervals.ts'
 import { deliveredStimuli, isHardActivity } from '../src/coach/fitness.ts'
 import { percentages } from '../src/coach/format.ts'
 import { LIBRARY, flattenBlocks, intensityClass, namesOf } from '../src/coach/library.ts'
-import { type Completion, withOfferedLong } from '../src/coach/progression.ts'
+import { allOutSeconds, withCpTests } from '../src/coach/cp-test.ts'
+import { type Completion, withOfferedLong, withProvenWork } from '../src/coach/progression.ts'
 import { buildSession } from '../src/coach/session.ts'
 import type { Activity, SessionVariant, WorkoutTemplate } from '../src/coach/types.ts'
 import { estimateSeconds } from '../src/coach/variant.ts'
@@ -71,9 +72,20 @@ const cases = LIBRARY.flatMap((template) =>
   })),
 )
 
+/** A few minutes all out hardly show as time in zone; the app knows a CP test by its power, as the plan does. */
+const asKnown = (template: WorkoutTemplate, session: Activity): Activity => {
+  const seconds = allOutSeconds(template)
+  if (seconds === null) return session
+  const ftp = BIKE_THRESHOLD.metric === 'power' ? BIKE_THRESHOLD.ftp : 0
+  const best = { seconds, watts: ftp * 1.2, date: session.date, activityId: session.id }
+  const completions = withCpTests([], [{ date: session.date, recommended: null, templateIds: [template.id] }], [best], ftp)
+  return withProvenWork([session], completions)[0]!
+}
+
 describe('every session this app proposes, done as prescribed', () => {
-  it.each(cases)('$label is recognised', ({ template, session }) => {
-    const unzoned = { ...session, zoneSeconds: {} }
+  it.each(cases)('$label is recognised', ({ template, session: ridden }) => {
+    const session = asKnown(template, ridden)
+    const unzoned = asKnown(template, { ...ridden, zoneSeconds: {} })
     expect(deliveredStimuli(session)).toContain(template.stimulus)
     expect(deliveredStimuli(unzoned)).toContain(template.stimulus)
     if (intensityClass(template.stimulus) === 'hard') {

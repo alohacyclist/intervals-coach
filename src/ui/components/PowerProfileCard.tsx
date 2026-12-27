@@ -66,7 +66,11 @@ export const PowerProfileCard = ({ profile }: { readonly profile: PowerProfile }
         <span className="totals__span readout">{trust}</span>
       </div>
       {model && <Numbers model={model} />}
-      {need && <p className="power__need">{needText(need)}</p>}
+      {need && (
+        <p className="power__need">
+          {needText(need)} {t('Der Plan schlägt den Test an einem passenden Qualitätstag vor.')}
+        </p>
+      )}
       <table className="power__table">
         <caption className="sr-only">{t('Bestwerte der letzten 90 Tage')}</caption>
         <thead>

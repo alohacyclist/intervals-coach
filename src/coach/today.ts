@@ -1,4 +1,4 @@
-import type { Activity, CoachConfig, Intent, PlannedDay, Wellness } from './types.ts'
+import type { Activity, CoachConfig, Intent, PlannedDay, PowerNeed, Wellness } from './types.ts'
 import type { Completion } from './progression.ts'
 import { buildState } from './state.ts'
 import { planDays } from './engine.ts'
@@ -22,6 +22,8 @@ export const planFromMorning = (
   minutesToday?: number,
   /** The minute the work of a lengthened session should begin. */
   coreAt?: number,
+  /** The effort the power profile is missing, as known on a day: today's proposal keeps the morning's. */
+  powerNeed?: (date: string) => PowerNeed | null,
 ): readonly PlannedDay[] => {
   const earlier = activities.filter((activity) => activity.date < today)
   const doneToday = activities.filter((activity) => activity.date === today)
@@ -35,5 +37,6 @@ export const planFromMorning = (
     doneToday,
     minutesToday,
     coreAt,
+    powerNeed,
   )
 }

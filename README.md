@@ -40,7 +40,7 @@ be shared as a picture:
   from pace and heart rate of every run, with the trend of the last weeks towards the goal.
 - **Reads critical power and W′ from your best rides** of the last ninety days — and checks
   the efforts first: where one was not all out it shows no number, but names the effort that
-  is missing.
+  is missing, and the plan puts that one test (3 to 20 minutes) on a suitable quality day.
 - **Says when the same training will not bring more.** Fitness closes in on the average
   daily load and stops there, so the last four weeks already show where the curve will
   flatten. Before it does, the progress page names that level, how many minutes of easy

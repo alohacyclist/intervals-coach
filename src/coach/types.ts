@@ -543,9 +543,10 @@ export type WorkoutTemplate = {
   readonly benchmark?: boolean
   /**
    * What the test measures: 'threshold' is the sustained maximal effort that
-   * settles an FTP, a threshold pace or a CSS.
+   * settles an FTP, a threshold pace or a CSS; 'criticalPower' one all-out effort
+   * the power profile is missing. It sets no target.
    */
-  readonly measures?: 'threshold'
+  readonly measures?: 'threshold' | 'criticalPower'
   /** Only offered around a race: the race itself, or the openers the day before. */
   readonly occasion?: 'race' | 'pre-race'
   /**
