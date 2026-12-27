@@ -301,6 +301,28 @@ geschätzt aus dem Training, und als Schätzung gekennzeichnet:
 
 Ziele, die der Leistungsstand schon zeigt, stehen darunter nicht ein zweites Mal.
 
+**Leistungsprofil Rad.** Unter dem Leistungsstand stehen Critical Power und W′ aus den
+Bestwerten der letzten 90 Tage (`src/coach/power-profile.ts`) — ohne Labor und ohne eigenen
+Testtag. Gerechnet wird mit `Watt = CP + W′ ÷ Sekunden` zwischen 3 und 20 Minuten; 5 s und
+1 min stehen nur zur Ansicht dabei. Ein Bestwert ist, was gefahren wurde, nicht, was möglich
+war, deshalb wird vor dem Rechnen geprüft:
+
+- Die Linie muss über allen Bestwerten liegen (2 % Spielraum). Ein Wert darüber beweist, dass
+  eine der Belastungen, auf denen sie ruht, nicht voll gefahren war.
+- W′ muss zwischen 100 und 500 J/kg liegen. Weniger heißt: die kurze Belastung war nicht
+  maximal; mehr: die lange. Dann steht dort kein Wert, sondern welche Belastung fehlt.
+- Bestwerte mehr als 3 % unter der Linie zählen nicht mit und stehen grau in der Tabelle.
+- Mehrere Dauern derselben Fahrt sind eine Belastung und bestätigen einander nicht.
+- Gelesen werden die Bestwerte jeder Fahrt, nicht nur die Rekorde: Ein zweitbester Versuch kann
+  den Wert bestätigen, und ein frischer bis 2 % unter einem alten Rekord tritt an dessen Stelle.
+
+„Gut belegt" heißt: drei verschiedene Fahrten stimmen überein, und die tragenden sind höchstens
+sechs Wochen alt. Sonst steht „grob" und die eine Belastung, die am meisten klären würde, mit
+Zielwatt. Das ± rechnet mit 2 % Fehler je Belastung und wird größer, je näher die Dauern
+beieinanderliegen. Zwei Belastungen, die beide nur knapp unter voll waren, lassen sich nicht
+erkennen; auch dafür ist die dritte da. Die Critical Power ersetzt die FTP nicht: Die Ziele im
+Plan rechnen weiter mit der FTP.
+
 **Ziele anpassen.** Ein Ziel, das so nicht klappt — der Trend kommt zu spät an, zeigt nicht
 zum Ziel, oder ohne Trend sagt es der Realismus-Check —, bekommt zwei Auswege, einen Tipp
 entfernt: der Wert, den das Datum hergibt („270 W bis 24.01.“), oder das Datum, das der Wert

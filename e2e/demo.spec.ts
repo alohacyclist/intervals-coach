@@ -65,6 +65,8 @@ test.describe('in German', () => {
     await page.getByRole('button', { name: 'Verlauf' }).click()
     await expect(page).toHaveURL(/\/verlauf$/)
     await expect(page.getByText('Fitness und Ermüdung')).toBeVisible()
+    await expect(page.locator('.power')).toContainText('Critical Power')
+    await expect(page.locator('.power tbody tr')).toHaveCount(7)
     await expect(page.getByText('Wochenlast')).toBeVisible()
     await expect(page.getByText('Stufen', { exact: true })).toBeVisible()
   })

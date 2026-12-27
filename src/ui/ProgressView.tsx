@@ -8,6 +8,7 @@ import { LevelLadder } from './components/LevelLadder.tsx'
 import { GoalsPanel } from './components/GoalsPanel.tsx'
 import { currentGoals, pastGoals } from '../coach/goals.ts'
 import { StandingCard } from './components/StandingCard.tsx'
+import { PowerProfileCard } from './components/PowerProfileCard.tsx'
 import { Milestones } from './components/Milestones.tsx'
 import { SPORT_LABELS } from '../coach/types.ts'
 import { DEFAULT_PROGRESS_SPAN, EARLY_DAYS, isProgressSpan, PROGRESS_SPANS, trackedDays } from '../coach/progress.ts'
@@ -155,6 +156,8 @@ export const ProgressView = ({ onNeedsOnboarding }: Props) => {
         options={progress.goalOptions}
         onAdjusted={() => void load()}
       />
+
+      {progress.powerProfile && <PowerProfileCard profile={progress.powerProfile} />}
 
       {!early && <Milestones progress={progress} />}
 

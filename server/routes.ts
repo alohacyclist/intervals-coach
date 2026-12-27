@@ -70,6 +70,7 @@ import { readRideEstimates, rememberRideEstimates, withRideEstimates } from './r
 import { loadBlocks, loadDashboardSummary, loadRideTrace } from './dashboard-load.ts'
 import { BLOCK_BATCH, DEFAULT_DASHBOARD_WEEKS, isDashboardWeeks } from '../src/coach/dashboard.ts'
 import type { Intent, Plan, Progress } from '../src/coach/types.ts'
+import { PROFILE_DAYS, PROFILE_SECONDS, powerProfile } from '../src/coach/power-profile.ts'
 import { t } from '../src/coach/lang.ts'
 
 const ACTIVITY_ID = /^[A-Za-z0-9_-]{1,40}$/
@@ -170,7 +171,7 @@ const STANDING_WARMUP_DAYS = 42
 const buildProgressView = async (deps: RouteDeps, span: ProgressSpan): Promise<Progress> => {
   const today = todayFor(deps)
   const config = await deps.store.load()
-  const [recorded, events, wellness, settings] = await Promise.all([
+  const [recorded, events, wellness, settings, powerBests] = await Promise.all([
     // Levels judge the same history as the plan, whatever span is shown.
     deps.source.activities(addDays(today, -Math.max(ACTIVITY_HISTORY_DAYS, span + FITNESS_WARMUP_DAYS)), today),
     deps.source.events(addDays(today, -PROGRESSION_DAYS), today),
@@ -181,6 +182,13 @@ const buildProgressView = async (deps: RouteDeps, span: ProgressSpan): Promise<P
       .wellness(addDays(today, -Math.max(span + STANDING_WARMUP_DAYS, EXPECTED_LOOKBACK_DAYS)), today)
       .catch(() => []),
     deps.source.sportSettings().catch(() => null),
+    // Always the same ninety days: what the rider can do does not depend on the span shown.
+    ftpOf(config.profile) === null
+      ? []
+      : deps.source.powerBests(addDays(today, -PROFILE_DAYS), today, PROFILE_SECONDS).catch((error: unknown) => {
+          console.error('Leistungsprofil nicht gelesen', error)
+          return []
+        }),
   ])
   // Rides without power are read by the plan; here what it kept stands in.
   const activities = withRideEstimates(recorded, config.rideEstimates ?? [])
@@ -230,7 +238,11 @@ const buildProgressView = async (deps: RouteDeps, span: ProgressSpan): Promise<P
       phase: thisWeek?.recovery ? 'RECOVERY' : (thisWeek?.phase ?? 'BASE'),
     },
   })
-  return { ...progress, garmin: garminAttribution(activities) }
+  return {
+    ...progress,
+    powerProfile: powerProfile(powerBests, config.profile.weightKg, today),
+    garmin: garminAttribution(activities),
+  }
 }
 
 /** An FTP test is ridden blind without a number to aim at: the one the training since the last proof suggests. */

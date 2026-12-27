@@ -2,7 +2,7 @@ import type { IntervalsSource } from '../source.ts'
 import { SourceReadOnlyError } from '../source.ts'
 import { IntervalsError } from '../intervals.ts'
 import type { DemoData } from './fixtures.ts'
-import { DEMO_ATHLETE_ID, generateDemo, intervalsOf, streamsOf } from './fixtures.ts'
+import { DEMO_ATHLETE_ID, generateDemo, intervalsOf, powerBestsOf, streamsOf } from './fixtures.ts'
 import { lang, t } from '../../src/coach/lang.ts'
 import type { Lang } from '../../src/coach/lang.ts'
 
@@ -37,6 +37,8 @@ export const fixtureSource = (data: DemoData): IntervalsSource => {
         .filter((interval) => interval.kind === 'work')
         .map(({ seconds, averageWatts, averageSpeedMps }) => ({ seconds, averageWatts, averageSpeedMps })),
     streams: async (activityId, _sport, _hills, position) => streamsOf(session(activityId), position ?? false),
+    powerBests: async (oldest, newest, seconds) =>
+      powerBestsOf([...data.sessions.values()].filter(({ activity }) => activity.date >= oldest && activity.date <= newest), seconds),
     sportSettings: async () => data.sportSettings,
     destinations: async () => data.destinations,
     applyDestinations: async () => {

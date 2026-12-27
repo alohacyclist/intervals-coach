@@ -23,6 +23,7 @@ import type {
   CoachConfig,
   DestinationState,
   PlannedEvent,
+  PowerBest,
   RideStats,
   Sport,
   SportThreshold,
@@ -567,6 +568,43 @@ export const intervalsOf = (session: DemoSession): readonly ActualInterval[] => 
     start += piece.seconds
     return interval
   })
+}
+
+/**
+ * What the demo athlete holds all out: critical power and the work above it. The
+ * library's sessions are ridden on target, so without this nothing in the demo
+ * would ever have been maximal — as for an athlete who never goes all out.
+ */
+const DEMO_CP = 252
+const DEMO_W_PRIME = 14_500
+/** The newest ride of each template carries one all-out effort of this many seconds. */
+const ALL_OUT: Readonly<Record<string, readonly number[]>> = { 'bike-vo2-5x4': [5, 60, 180], 'bike-thr-3x12': [480] }
+/** Sprints are not limited by W′, so the line says nothing about them. */
+const SPRINT_WATTS: Readonly<Record<number, number>> = { 5: 760, 60: 410 }
+
+/** The best average over `seconds`: power is constant within a piece, so the best window starts or ends at an edge. */
+const bestOfPieces = (pieces: readonly Piece[], seconds: number): number => {
+  const edges = pieces.reduce<readonly number[]>((all, piece) => [...all, all.at(-1)! + piece.seconds], [0])
+  const joulesIn = (from: number): number =>
+    pieces.reduce((sum, piece, index) => {
+      const overlap = Math.min(edges[index + 1]!, from + seconds) - Math.max(edges[index]!, from)
+      return sum + (Math.max(0, overlap) * FTP * piece.percent) / 100
+    }, 0)
+  const starts = edges.flatMap((edge) => [edge, edge - seconds]).filter((from) => from >= 0 && from + seconds <= edges.at(-1)!)
+  return Math.max(0, ...starts.map((from) => joulesIn(from) / seconds))
+}
+
+/** Every ride's best per duration, as intervals.icu reports it. */
+export const powerBestsOf = (sessions: readonly DemoSession[], durations: readonly number[]): readonly PowerBest[] => {
+  const rides = sessions.filter((session) => session.template.sport === 'Ride')
+  const allOut = new Set(Object.keys(ALL_OUT).map((id) => rides.filter((ride) => ride.template.id === id).at(-1)?.activity.id))
+  return rides.flatMap((ride) =>
+    durations.flatMap((seconds): readonly PowerBest[] => {
+      const maximal = allOut.has(ride.activity.id) && ALL_OUT[ride.template.id]?.includes(seconds)
+      const watts = maximal ? (SPRINT_WATTS[seconds] ?? DEMO_CP + DEMO_W_PRIME / seconds) : bestOfPieces(ride.pieces, seconds)
+      return watts > 0 ? [{ seconds, watts: Math.round(watts), date: ride.activity.date, activityId: ride.activity.id }] : []
+    }),
+  )
 }
 
 /** About +16 % over an hour for drift, +9 % throughout for a high day: clear of the 5 % and 6 % lines. */
